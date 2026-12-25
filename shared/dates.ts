@@ -1,0 +1,59 @@
+/** Calendar dates travel as "YYYY-MM-DD" and months as "YYYY-MM": no time zones involved. */
+import type { NumberLocale } from "./money";
+
+const MONTHS: Record<NumberLocale, readonly string[]> = {
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  nl: ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"],
+  pap: ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "oct", "nov", "dec"],
+  es: ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
+};
+
+export function isIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+export function isIsoMonth(value: string): boolean {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+}
+
+/** Today in Aruba (UTC-4 all year). */
+export function todayInAruba(now: number): string {
+  return new Date(now - 4 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+export function addDays(date: string, days: number): string {
+  const value = new Date(`${date}T00:00:00Z`);
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+}
+
+export function monthOf(date: string): string {
+  return date.slice(0, 7);
+}
+
+export function addMonths(month: string, count: number): string {
+  const [year = 0, index = 1] = month.split("-").map(Number);
+  return new Date(Date.UTC(year, index - 1 + count, 1)).toISOString().slice(0, 7);
+}
+
+/** The 15th of the month after the given one, moved to Monday when it is a weekend. */
+export function filingDeadline(month: string): string {
+  const deadline = `${addMonths(month, 1)}-15`;
+  const weekday = new Date(`${deadline}T00:00:00Z`).getUTCDay();
+  if (weekday === 6) return addDays(deadline, 2);
+  if (weekday === 0) return addDays(deadline, 1);
+  return deadline;
+}
+
+export function formatDate(date: string, locale: NumberLocale): string {
+  const [year, month, day] = date.split("-");
+  return `${Number(day)} ${MONTHS[locale][Number(month) - 1]} ${year}`;
+}
+
+export function formatMonth(month: string, locale: NumberLocale, withYear = true): string {
+  const [year, index] = month.split("-");
+  const name = MONTHS[locale][Number(index) - 1] ?? "";
+  return withYear ? `${name} ${year}` : name;
+}

@@ -1,0 +1,173 @@
+import { PDFDocument } from "pdf-lib";
+import { describe, expect, it } from "vitest";
+import { accentText, contrast, onColor, WHITE } from "./color";
+import { blockers, checkDocument } from "./compliance";
+import { sampleDocument } from "./fixture";
+import { layoutInvoice, type Operation } from "./layout";
+import { DEFAULT_BRANDING, type Line } from "./model";
+import { pdfFileName, renderInvoicePdf } from "./pdf";
+import { measure, sanitize, wrap } from "./text";
+import { balanceOf, computeTotals, statusOf, taxableShare } from "./totals";
+
+const line = (unitPriceCents: number, taxCategory: Line["taxCategory"] = "taxable"): Line => ({
+  description: "Item",
+  quantityMilli: 1000,
+  unitPriceCents,
+  taxCategory,
+});
+
+describe("totals", () => {
+  it("spreads the discount over taxable and exempt lines without losing a cent", () => {
+    const totals = computeTotals([line(3333), line(6667, "exempt")], 1250, "standard");
+    expect(totals).toEqual({
+      subtotalCents: 10_000,
+      discountCents: 1250,
+      totalCents: 8750,
+      taxableCents: 2916,
+      exemptCents: 5834,
+    });
+  });
+
+  it("has no taxable turnover under the small business exemption", () => {
+    expect(computeTotals([line(5000)], 0, "small")).toMatchObject({
+      taxableCents: 0,
+      exemptCents: 5000,
+    });
+  });
+
+  it("splits partial payments so their taxable parts add up", () => {
+    const totals = { totalCents: 10_000, taxableCents: 3333 };
+    const first = taxableShare(totals, 0, 3333);
+    const second = taxableShare(totals, 3333, 3333);
+    const third = taxableShare(totals, 6666, 3334);
+    expect(first + second + third).toBe(3333);
+  });
+
+  it("derives balance and status", () => {
+    expect(statusOf({ totalCents: 100, paidCents: 0, creditedCents: 0 })).toBe("open");
+    expect(statusOf({ totalCents: 100, paidCents: 60, creditedCents: 40 })).toBe("paid");
+    expect(statusOf({ totalCents: 100, paidCents: 0, creditedCents: 100 })).toBe("credited");
+    expect(balanceOf({ totalCents: 100, paidCents: 100, creditedCents: 40 })).toBe(-40);
+  });
+});
+
+describe("compliance", () => {
+  it("accepts a complete invoice", () => expect(checkDocument(sampleDocument())).toEqual([]));
+
+  it("names every missing legal field", () => {
+    const document = sampleDocument({
+      issuer: { legalName: "", address: " ", persoonsnummer: "" },
+      client: { name: "Someone", address: "" },
+      supplyDate: "",
+      lines: [
+        { ...line(100), description: "" },
+        { ...line(100), quantityMilli: 0 },
+      ],
+    });
+    expect(blockers(checkDocument(document)).map((finding) => finding.code)).toEqual([
+      "issuerName",
+      "issuerAddress",
+      "issuerPersoonsnummer",
+      "clientAddress",
+      "supplyDate",
+      "lineDescription",
+      "lineQuantity",
+    ]);
+  });
+
+  it("warns about invoices sent after the 15th of the next month", () => {
+    const onTime = sampleDocument({ supplyDate: "2026-10-31", issueDate: "2026-11-15" });
+    const late = sampleDocument({ supplyDate: "2026-10-31", issueDate: "2026-11-16" });
+    expect(checkDocument(onTime)).toEqual([]);
+    expect(checkDocument(late)).toEqual([{ code: "lateInvoice", severity: "warning" }]);
+  });
+
+  it("warns when the date goes back behind the last issued document", () => {
+    expect(checkDocument(sampleDocument(), { lastIssueDate: "2026-12-05" })).toEqual([
+      { code: "datedBeforeLast", severity: "warning" },
+    ]);
+  });
+});
+
+describe("text", () => {
+  it("replaces characters the fonts cannot draw", () => {
+    expect(sanitize("Café Ñandú € 🎉", "sans")).toBe("Café Ñandú € ?");
+  });
+
+  it("wraps inside the width and breaks words that are too long", () => {
+    for (const text of wrap(`short words and ${"x".repeat(200)}`, "sans", "regular", 10, 100)) {
+      expect(measure(text, "sans", "regular", 10)).toBeLessThanOrEqual(100);
+    }
+  });
+});
+
+describe("color", () => {
+  it.each(["#F2B705", "#FFFFFF", "#0B6E69", "#000000"])("keeps %s readable", (accent) => {
+    expect(contrast(accentText(accent), WHITE)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(onColor(accent), accent)).toBeGreaterThan(3);
+  });
+});
+
+describe("layout", () => {
+  const texts = (operations: Operation[]) =>
+    operations.flatMap((operation) => (operation.type === "text" ? [operation.text] : []));
+
+  it.each(["clean", "band", "classic"] as const)(
+    "prints every legal field with the %s template",
+    (template) => {
+      const document = sampleDocument({ branding: { ...DEFAULT_BRANDING, template } });
+      const all = texts(layoutInvoice(document).pages.flatMap((page) => page.operations)).join(
+        "\n",
+      );
+      for (const expected of [
+        "INV-00042",
+        "1 Dec 2026",
+        "28 Nov 2026",
+        "Cunucu Studio VBA",
+        "Persoonsnummer 12345678",
+        "Playa Kitchen NV",
+        "Noord, Aruba",
+        "Photography session",
+        "2.5",
+        "120.00",
+        "AWG 2,450.00",
+      ]) {
+        expect(all).toContain(expected);
+      }
+    },
+  );
+
+  it("breaks pages, repeats the table header and stays inside the paper", () => {
+    const lines = Array.from({ length: 60 }, (_, index) => ({
+      ...line(100),
+      description: `Row ${index}`,
+    }));
+    const layout = layoutInvoice(sampleDocument({ lines, notes: "word ".repeat(1500) }));
+    expect(layout.pages.length).toBeGreaterThan(2);
+    expect(texts(layout.pages[1]!.operations)).toContain("Description");
+    for (const page of layout.pages) {
+      for (const operation of page.operations) {
+        if (operation.type !== "text") continue;
+        expect(operation.y).toBeLessThan(layout.height);
+        const end =
+          operation.x + measure(operation.text, layout.font, operation.weight, operation.size);
+        expect(end).toBeLessThanOrEqual(layout.width - 47);
+      }
+    }
+  });
+});
+
+describe("pdf", () => {
+  it("creates a readable file with metadata", async () => {
+    const bytes = await renderInvoicePdf(sampleDocument(), { createdAt: 0 });
+    const pdf = await PDFDocument.load(bytes);
+    expect(pdf.getPageCount()).toBe(1);
+    expect(pdf.getTitle()).toBe("Invoice INV-00042");
+  });
+
+  it("names the file after the number and the client", () => {
+    expect(
+      pdfFileName(sampleDocument({ client: { name: "Café Ñandú & Co.", address: "x" } })),
+    ).toBe("INV-00042_Cafe-Nandu-Co.pdf");
+  });
+});
