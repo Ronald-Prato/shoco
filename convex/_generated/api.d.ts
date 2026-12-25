@@ -13,6 +13,7 @@ import type * as auth from "../auth.js";
 import type * as clients from "../clients.js";
 import type * as companies from "../companies.js";
 import type * as crons from "../crons.js";
+import type * as http from "../http.js";
 import type * as invoices from "../invoices.js";
 import type * as items from "../items.js";
 import type * as lib_documents from "../lib/documents.js";
@@ -40,6 +41,7 @@ declare const fullApi: ApiFromModules<{
   clients: typeof clients;
   companies: typeof companies;
   crons: typeof crons;
+  http: typeof http;
   invoices: typeof invoices;
   items: typeof items;
   "lib/documents": typeof lib_documents;

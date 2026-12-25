@@ -2,7 +2,7 @@
 import type { Finding, FindingField } from "@shared/invoice/compliance";
 import type { creditProblem } from "@shared/invoice/totals";
 import type { Dictionary } from "@/i18n";
-import { type EditorForm, invalidNumbers } from "./form";
+import { type EditorForm, invalidNumbers, isTotalTooLarge } from "./form";
 
 export type ProblemField = FindingField | "discount";
 export type Problem = {
@@ -63,8 +63,16 @@ export function listProblems(
     /** The text alone does not say which field it is about. */
     vague = false,
   ): Problem => {
-    const place = line === undefined ? (vague ? places[field] : null) : e.atLine(line + 1);
-    return { field, line, text, fullText: place ? `${place}: ${text}` : text, wrong };
+    const label = vague ? places[field] : null;
+    const place = [line === undefined ? null : e.atLine(line + 1), label].filter(Boolean);
+    return {
+      field,
+      line,
+      // The message under a line is about any of its fields.
+      text: line !== undefined && label ? `${label}: ${text}` : text,
+      fullText: place.length > 0 ? `${place.join(", ")}: ${text}` : text,
+      wrong,
+    };
   };
 
   const numbers = invalidNumbers(form);
@@ -80,6 +88,9 @@ export function listProblems(
     if (code === "zeroTotal" && unfinished) continue;
     const text = detail ? `${t.findings[code]}: ${detail}` : t.findings[code];
     problems.push(problem(place, text, WRONG.includes(code), code === "unprintable"));
+  }
+  if (numbers.length === 0 && isTotalTooLarge(form)) {
+    problems.push(problem({ field: "lines" }, t.errors.totalTooLarge, true));
   }
   if (badCredit) problems.push(problem({ field: "lines" }, t.errors[badCredit], false));
 

@@ -28,7 +28,7 @@ type Props = {
 
 /** Of the widest digit in the "strong" text. */
 const DIGIT_WIDTH = 9;
-const COLUMNS = { quantity: 76, price: 116, remove: 40 };
+const COLUMNS = { quantity: 76, price: 124, remove: 40 };
 /** With less than this for the description, a line takes two rows. */
 const DESCRIPTION_WIDTH = 180;
 

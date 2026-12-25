@@ -8,6 +8,7 @@ import { centsToInput, parseMoney } from "@shared/money";
 import { useCompany } from "@/features/company/CompanyContext";
 import { useTextError } from "@/features/company/useTextError";
 import { useI18n } from "@/i18n";
+import { focusFirstError } from "@/lib/browser";
 import { useTask } from "@/lib/hooks";
 import { useSyncedForm } from "@/lib/useSyncedForm";
 import { Button } from "@/ui/Button";
@@ -43,7 +44,10 @@ export function ItemDialog({ item, onClose }: { item?: Doc<"items">; onClose: ()
   const unitPriceCents = parseMoney(price);
   const [submit, busy] = useTask(async () => {
     setAttempted(true);
-    if (!description.trim() || unprintable || unitPriceCents === null) return;
+    if (!description.trim() || unprintable || unitPriceCents === null) {
+      focusFirstError();
+      return;
+    }
     if (item) {
       await form.send(({ before, after }) =>
         update({ id: item._id, before: toItem(before), after: toItem(after) }),

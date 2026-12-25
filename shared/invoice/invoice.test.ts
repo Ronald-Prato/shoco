@@ -1,6 +1,6 @@
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import { RATE_SCALE } from "../money";
+import { RATE_SCALE, toAwg } from "../money";
 import { accentText, contrast, onColor, WHITE } from "./color";
 import { blockers, checkDocument } from "./compliance";
 import { documentFacts } from "./facts";
@@ -11,7 +11,14 @@ import { DEFAULT_BRANDING, type Line } from "./model";
 import { pdfFileName } from "./fileName";
 import { renderInvoicePdf } from "./pdf";
 import { measure, sanitize, unprintable, wrap } from "./text";
-import { balanceOf, computeTotals, creditProblem, statusOf, settleEntries } from "./totals";
+import {
+  balanceOf,
+  computeTotals,
+  creditedFlorins,
+  creditProblem,
+  statusOf,
+  settleEntries,
+} from "./totals";
 
 const line = (unitPriceCents: number, taxCategory: Line["taxCategory"] = "taxable"): Line => ({
   description: "Item",
@@ -100,6 +107,12 @@ describe("totals", () => {
     expect(credit(4000, 6001)).toBe("creditTooLarge");
   });
 
+  it("takes off in parts exactly the florins of the whole", () => {
+    const parts = [creditedFlorins(0, 1002, 17_900), creditedFlorins(1002, 1002, 17_900)];
+    expect(parts).toEqual([1794, 1793]);
+    expect(toAwg(2004, 17_900)).toBe(1794 + 1793);
+  });
+
   it("derives balance and status", () => {
     expect(statusOf({ totalCents: 100, paidCents: 0, creditedCents: 0 })).toBe("open");
     expect(statusOf({ totalCents: 100, paidCents: 60, creditedCents: 40 })).toBe("paid");
@@ -113,7 +126,7 @@ describe("compliance", () => {
 
   it("names every missing legal field", () => {
     const document = sampleDocument({
-      issuer: { legalName: "", address: " ", persoonsnummer: "" },
+      issuer: { legalName: "", address: " ", persoonsnummer: "123" },
       client: { name: "Someone", address: "" },
       supplyDate: "",
       lines: [

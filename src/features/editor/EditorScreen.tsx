@@ -187,7 +187,7 @@ function Editor(props: EditorProps) {
   }, [issuedElsewhere, finish, leaveBy, notify, e, router]);
 
   const document = useMemo(
-    () => toDocument(toDraft(form), company, client, credited?.number),
+    () => toDocument(toDraft(form), company, client, credited),
     [form, company, client, credited],
   );
   const lastIssueDate = isCredit ? company.lastCreditDate : company.lastInvoiceDate;

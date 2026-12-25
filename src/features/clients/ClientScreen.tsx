@@ -94,7 +94,7 @@ function ClientDetail({ client }: { client: Doc<"clients"> }) {
 function Fact({ label, value }: { label: string; value: string | undefined }) {
   if (!value) return null;
   return (
-    <View style={{ gap: 2 }}>
+    <View style={{ gap: 2, maxWidth: "100%" }}>
       <Text variant="label" tone="muted">
         {label}
       </Text>

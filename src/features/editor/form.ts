@@ -11,7 +11,7 @@ import {
   type InvoiceDocument,
   type Line,
 } from "@shared/invoice/model";
-import { computeTotals, withinLimit } from "@shared/invoice/totals";
+import { computeTotals, creditedFlorins, withinLimit } from "@shared/invoice/totals";
 import { centsToInput, convert, parseMoney, parsePercent, parseQuantity } from "@shared/money";
 import type { Company } from "@/features/company/CompanyContext";
 import { newKey } from "@/lib/key";
@@ -168,17 +168,22 @@ export function toDocument(
   draft: DraftInput,
   company: Company,
   client: ClientSnapshot | null | undefined,
-  creditOfNumber: string | undefined,
+  credited: { number: string; creditedCents: number } | null,
 ): InvoiceDocument {
+  const awgRate = awgRateOf(draft.currency);
+  const totals = computeTotals(draft.lines, draft.discountBps);
   return {
     ...draft,
-    awgRate: awgRateOf(draft.currency),
+    awgRate,
     kind: draft.creditOf ? "credit" : "invoice",
     issuer: company.issuer,
     client: client ?? { name: "", address: "" },
-    totals: computeTotals(draft.lines, draft.discountBps),
+    totals,
+    awgCents: credited
+      ? creditedFlorins(credited.creditedCents, totals.totalCents, awgRate)
+      : undefined,
     footer: company.invoicing.footer,
-    creditOfNumber,
+    creditOfNumber: credited?.number,
     branding: company.branding,
   };
 }

@@ -5,6 +5,7 @@
  * The editor shows these findings and the backend refuses to issue on any blocker.
  */
 import { addMonths, isIsoDate, monthOf } from "../dates";
+import { isPersoonsnummer } from "../identity";
 import { lineTotal } from "../money";
 import type { InvoiceDocument } from "./model";
 import { isBlank, unprintable } from "./text";
@@ -77,7 +78,7 @@ export function checkDocument(
 
   if (isBlank(document.issuer.legalName)) block("issuerName", "issuer");
   if (isBlank(document.issuer.address)) block("issuerAddress", "issuer");
-  if (isBlank(document.issuer.persoonsnummer)) block("issuerPersoonsnummer", "issuer");
+  if (!isPersoonsnummer(document.issuer.persoonsnummer)) block("issuerPersoonsnummer", "issuer");
   if (isBlank(document.client.name)) block("clientName", "client");
   else if (isBlank(document.client.address)) block("clientAddress", "client");
 

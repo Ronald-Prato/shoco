@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import { useState } from "react";
 import { applyChange, type Change } from "@shared/changes";
 
@@ -26,6 +27,8 @@ export function useSyncedForm<Value extends object>(saved: Value) {
     return (next: Value[Key]) => setValue((before) => ({ ...before, [key]: next }));
   };
   const send = async (save: (change: Change<Value>) => Promise<unknown>) => {
+    // Here and not only in the button, because Enter saves too.
+    if (conflicts.length > 0) throw new ConvexError({ code: "changedElsewhere" });
     setSending(true);
     try {
       await save({ before: baseline, after: value });

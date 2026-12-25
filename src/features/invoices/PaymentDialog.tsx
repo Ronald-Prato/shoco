@@ -6,7 +6,7 @@ import type { Currency, PaymentMethod } from "@shared/invoice/model";
 import { LIMITS } from "@shared/limits";
 import { centsToInput, formatMoney, parseMoney } from "@shared/money";
 import { useI18n } from "@/i18n";
-import { useTask, useToday } from "@/lib/hooks";
+import { useTask, useToday, useWide } from "@/lib/hooks";
 import { newKey } from "@/lib/key";
 import { Button } from "@/ui/Button";
 import { Segmented } from "@/ui/Choice";
@@ -33,6 +33,7 @@ export function PaymentDialog({ invoiceId, currency, balanceCents, receivedOn, o
   const p = t.payment;
   const { notify } = useToast();
   const today = useToday();
+  const wide = useWide();
   const record = useMutation(api.payments.record);
   const refund = balanceCents < 0;
   const [requestId] = useState(newKey);
@@ -94,6 +95,7 @@ export function PaymentDialog({ invoiceId, currency, balanceCents, receivedOn, o
       />
       <Segmented
         label={p.method}
+        paired={!wide}
         value={method}
         onChange={setMethod}
         options={METHODS.map((value) => ({ value, label: p.methods[value] }))}

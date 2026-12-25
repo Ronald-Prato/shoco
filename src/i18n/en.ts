@@ -27,6 +27,7 @@ export const en = {
     download: "Download",
     none: "None",
     required: "This field is required",
+    invalidEmail: "Check this address. It should look like name@example.com",
     notFoundTitle: "Nothing here",
     notFoundText: "This page does not exist or you do not have access to it.",
     goHome: "Go to the start",
@@ -250,7 +251,7 @@ export const en = {
   findings: {
     issuerName: "Your business name is missing",
     issuerAddress: "Your business address is missing",
-    issuerPersoonsnummer: "Your persoonsnummer is missing",
+    issuerPersoonsnummer: "Your persoonsnummer has seven or eight digits",
     clientName: "Choose a client",
     clientAddress: "The client needs an address",
     issueDate: "Add the invoice date",
@@ -279,7 +280,7 @@ export const en = {
     recordPayment: "Record payment",
     recordRefund: "Record refund",
     prepaidText: (date: string) =>
-      `This invoice says you were paid on ${date}, but no payment is recorded. Until you do, it stays open and out of your tax report.`,
+      `This invoice says you were paid on ${date}, but no payment is recorded. Until you do, the balance stays open.`,
     recordPrepayment: "Record the prepayment",
     duplicate: "Duplicate",
     credit: "Create credit note",
@@ -573,7 +574,7 @@ export const en = {
     notDraft: "This document was already issued, so it cannot be edited.",
     draftChanged: "This draft was changed or deleted in another window.",
     changedElsewhere:
-      "Another window changed the same details. Check what you typed and save again.",
+      "Another window changed the same details. Choose what to keep before you save.",
     notIssued: "Issue the document first.",
     incomplete: "Some required details are missing.",
     creditTooLarge: "You cannot credit more than was invoiced.",
