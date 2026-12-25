@@ -27,13 +27,13 @@ const toItem = ({ price, exempt, ...rest }: ItemForm) => ({
 
 /** Mounted while it is open. */
 export function ItemDialog({ item, onClose }: { item?: Doc<"items">; onClose: () => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { tax, invoicing } = useCompany();
   const create = useMutation(api.items.create);
   const update = useMutation(api.items.update);
   const form = useSyncedForm({
     description: item?.description ?? "",
-    price: item ? centsToInput(item.unitPriceCents) : "",
+    price: item ? centsToInput(item.unitPriceCents, locale) : "",
     currency: item?.currency ?? invoicing.currency,
     exempt: item?.taxCategory === "exempt",
   });
@@ -96,7 +96,7 @@ export function ItemDialog({ item, onClose }: { item?: Doc<"items">; onClose: ()
         error={attempted && unitPriceCents === null ? t.payment.invalid : undefined}
         hint={t.items.priceHint}
         inputMode="decimal"
-        placeholder="0.00"
+        placeholder={centsToInput(0, locale)}
         onSubmitEditing={submit}
       />
       <Segmented

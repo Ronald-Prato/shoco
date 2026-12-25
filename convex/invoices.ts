@@ -1,7 +1,8 @@
 import { paginationOptsValidator } from "convex/server";
 import { type Infer, v } from "convex/values";
 import { addDays, monthOf, todayInAruba } from "../shared/dates";
-import { blockers, checkDocument } from "../shared/invoice/compliance";
+import { blockers, checkDocument, omitsAdvance } from "../shared/invoice/compliance";
+import { DOCUMENT_LABELS } from "../shared/invoice/labels";
 import { LIMITS } from "../shared/limits";
 import {
   awgRateOf,
@@ -183,6 +184,17 @@ export const listByClient = companyQuery({
   },
 });
 
+/** When it was first paid, if that was before its date and the document does not say so. */
+async function omittedAdvance(ctx: CompanyQueryCtx, invoice: Doc<"invoices">) {
+  const { paidCents, creditedCents, totals } = invoice;
+  if (paidCents <= 0 || creditedCents >= totals.totalCents) return null;
+  const first = await ctx.db
+    .query("payments")
+    .withIndex("by_invoice_date", (q) => q.eq("invoiceId", invoice._id))
+    .first();
+  return first && omitsAdvance(invoice, first.date) ? first.date : null;
+}
+
 export const get = companyQuery({
   args: { id: v.string() },
   handler: async (ctx, args) => {
@@ -199,6 +211,7 @@ export const get = companyQuery({
       issuedAt: invoice.issuedAt ?? null,
       paidCents: invoice.paidCents,
       creditedCents: invoice.creditedCents,
+      omittedAdvance: await omittedAdvance(ctx, invoice),
       shareToken: invoice.shareToken ?? null,
       pdfUrl: invoice.pdfId ? await ctx.storage.getUrl(invoice.pdfId) : null,
     };
@@ -577,7 +590,7 @@ async function copyLines(
     paidCents: 0,
     creditedCents: 0,
     creditedTaxableCents: 0,
-    searchText: searchTextOf(client?.name, {}),
+    searchText: searchTextOf(client?.name, { reference: fields.reference }),
     ...fields,
   });
 }
@@ -617,6 +630,47 @@ export const startCredit = companyMutation({
       issueDate: today,
       supplyDate: source.supplyDate,
       ...fromCredited(source),
+    });
+    return null;
+  },
+});
+
+/**
+ * Prepares the two documents that correct an invoice that should have said that it was
+ * paid in advance: the credit note that cancels it, and a new invoice with the date.
+ */
+export const startReplacement = companyMutation({
+  args: {
+    id: v.id("invoices"),
+    creditKey: v.string(),
+    invoiceKey: v.string(),
+    prepaidDate: v.string(),
+  },
+  returns: v.null(),
+  handler: async (ctx, { id, creditKey, invoiceKey, prepaidDate }) => {
+    const source = await getCredited(ctx, id);
+    // With money on it, the payments would stay on the cancelled invoice.
+    if (source.paidCents !== 0 || source.creditedCents > 0) fail("invalidInput", "prepaidDate");
+    if (!omitsAdvance(source, prepaidDate)) fail("invalidInput", "prepaidDate");
+    if (await findByKey(ctx, input.clientKey(creditKey))) return null;
+    if (await findByKey(ctx, input.clientKey(invoiceKey))) return null;
+    const today = todayInAruba(Date.now());
+    const dates = { issueDate: today, supplyDate: source.supplyDate };
+    await copyLines(ctx, source, {
+      key: creditKey,
+      kind: "credit",
+      ...dates,
+      creditReason: DOCUMENT_LABELS[source.language].advanceMissing,
+      ...fromCredited(source),
+    });
+    await copyLines(ctx, source, {
+      key: invoiceKey,
+      kind: "invoice",
+      ...dates,
+      dueDate: source.dueDate && source.dueDate < today ? today : source.dueDate,
+      prepaidDate,
+      reference: source.reference,
+      notes: source.notes,
     });
     return null;
   },

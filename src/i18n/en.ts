@@ -28,6 +28,7 @@ export const en = {
     none: "None",
     required: "This field is required",
     invalidEmail: "Check this address. It should look like name@example.com",
+    unfinishedDate: "Complete this date or clear it",
     notFoundTitle: "Nothing here",
     notFoundText: "This page does not exist or you do not have access to it.",
     goHome: "Go to the start",
@@ -223,8 +224,9 @@ export const en = {
     reference: "Reference",
     referenceHint: "For example, a purchase order",
     prepaidDate: "Prepayment date",
-    prepaidHint:
-      "If you were paid before the invoice date. Printed only: record the payment after issuing.",
+    prepaid: "I was paid, in full or in part, before the invoice date",
+    prepaidHint: "The invoice has to show it. Record the payment itself after issuing.",
+    prepaidMissing: "Add the day you were paid",
     paymentInstructions: "Payment details",
     notes: "Notes",
     subtotal: "Subtotal",
@@ -236,12 +238,16 @@ export const en = {
       "It gets its number and cannot be edited afterwards. To correct it later you would issue a credit note.",
     confirmCreditText: (invoice: string) =>
       `It lowers what ${invoice} charges. It gets its number and cannot be edited or undone afterwards.`,
+    replaceStep: (invoice: string) =>
+      `Step 1 of 2. This credit note cancels ${invoice}. Next comes the new invoice, with the date you were paid.`,
+    nowReplace: (credit: string) => `${credit} is ready. Now issue the new invoice.`,
     confirmFor: (client: string, amount: string) => `${amount} for ${client}`,
     missingTitle: "Complete this before issuing",
     moreProblems: (count: number) => `And ${count} more`,
     atLine: (index: number) => `Line ${index}`,
     unreadable: "This is not a valid number",
     invalidNumber: "Check the highlighted numbers",
+    invalidDate: "Check the highlighted dates",
     invalidRate: "Type a rate between 1 and 5",
     delete: "Delete draft",
     deleteTitle: "Delete this draft?",
@@ -257,6 +263,7 @@ export const en = {
     issueDate: "Add the invoice date",
     futureIssueDate: "The invoice date cannot be in the future",
     supplyDate: "Add the delivery date",
+    invalidDate: "This date is not valid. Check the year",
     dueBeforeIssue: "The due date is before the invoice date",
     prepaidAfterIssue: "The prepayment date cannot be after the invoice date",
     noLines: "Add at least one line",
@@ -282,6 +289,8 @@ export const en = {
     prepaidText: (date: string) =>
       `This invoice says you were paid on ${date}, but no payment is recorded. Until you do, the balance stays open.`,
     recordPrepayment: "Record the prepayment",
+    omittedAdvance: (date: string) =>
+      `You were paid on ${date}, before the date of this invoice, and the document does not say so. To correct it, remove that payment and record it again: Shoco will take you through the steps.`,
     duplicate: "Duplicate",
     credit: "Create credit note",
     stopSharing: "Turn off public link",
@@ -332,6 +341,12 @@ export const en = {
     toRefund: (amount: string) => `${amount} to refund`,
     tooMuch: "This is more than the balance",
     invalid: "Type an amount, for example 1250.00",
+    omitted: (number: string, date: string) =>
+      `${number} does not say that you were paid on ${date}`,
+    omittedText:
+      "An invoice has to show the date of an advance payment, and an issued one cannot be edited. To put it right, cancel it with a credit note, issue a new invoice with that date and record the payment there.",
+    omittedPaid: "First remove the payments recorded on this one.",
+    correct: "Correct the invoice",
     date: "Date received",
     refundDate: "Date refunded",
     method: "Method",

@@ -19,6 +19,7 @@ export type FindingCode =
   | "issueDate"
   | "futureIssueDate"
   | "supplyDate"
+  | "invalidDate"
   | "dueBeforeIssue"
   | "prepaidAfterIssue"
   | "noLines"
@@ -84,14 +85,19 @@ export function checkDocument(
 
   const issueDateValid = isIsoDate(document.issueDate);
   const supplyDateValid = isIsoDate(document.supplyDate);
-  if (!issueDateValid) block("issueDate", "issueDate");
+  const dueDateValid = !document.dueDate || isIsoDate(document.dueDate);
+  const prepaidDateValid = !document.prepaidDate || isIsoDate(document.prepaidDate);
+  if (!issueDateValid) block(document.issueDate ? "invalidDate" : "issueDate", "issueDate");
   else if (context.today && document.issueDate > context.today)
     block("futureIssueDate", "issueDate");
   else if (context.creditedIssueDate && document.issueDate < context.creditedIssueDate)
     block("creditBeforeInvoice", "issueDate");
-  if (!supplyDateValid) block("supplyDate", "supplyDate");
-  if (document.dueDate && document.dueDate < document.issueDate) block("dueBeforeIssue", "dueDate");
-  if (document.prepaidDate && document.prepaidDate > document.issueDate)
+  if (!supplyDateValid) block(document.supplyDate ? "invalidDate" : "supplyDate", "supplyDate");
+  if (!dueDateValid) block("invalidDate", "dueDate");
+  else if (issueDateValid && document.dueDate && document.dueDate < document.issueDate)
+    block("dueBeforeIssue", "dueDate");
+  if (!prepaidDateValid) block("invalidDate", "prepaidDate");
+  else if (issueDateValid && document.prepaidDate && document.prepaidDate > document.issueDate)
     block("prepaidAfterIssue", "prepaidDate");
 
   if (document.lines.length === 0) block("noLines", "lines");
@@ -137,6 +143,19 @@ export function checkDocument(
     warn("datedBeforeLast");
   }
   return findings;
+}
+
+/**
+ * Whether money was received before the date of an issued invoice that does not say so.
+ * There is room for one date: once that advance is recorded, more of them are fine.
+ */
+export function omitsAdvance(
+  invoice: Pick<InvoiceDocument, "issueDate" | "prepaidDate"> & { paidCents: number },
+  receivedOn: string,
+): boolean {
+  const { issueDate, prepaidDate, paidCents } = invoice;
+  if (!isIsoDate(receivedOn) || receivedOn >= issueDate) return false;
+  return !prepaidDate || (paidCents === 0 && receivedOn !== prepaidDate);
 }
 
 export function blockers(findings: readonly Finding[]): Finding[] {

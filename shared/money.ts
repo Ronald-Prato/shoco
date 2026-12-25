@@ -128,11 +128,12 @@ export function parseRate(input: string): number | null {
   return rate >= RATE_SCALE && rate <= 5 * RATE_SCALE ? rate : null;
 }
 
-export function rateToInput(rate: number): string {
-  return String(rate / RATE_SCALE);
+/** Editable text for a quantity, a percentage or a rate, with the decimals it needs. */
+export function toInput(value: number, scale: number, locale: NumberLocale): string {
+  return String(value / scale).replace(".", separators(locale).decimal);
 }
 
 /** Editable text for an amount: no currency and no thousands separator. */
-export function centsToInput(cents: number): string {
-  return (cents / 100).toFixed(2);
+export function centsToInput(cents: number, locale: NumberLocale): string {
+  return (cents / 100).toFixed(2).replace(".", separators(locale).decimal);
 }

@@ -8,8 +8,12 @@ const MONTHS: Record<NumberLocale, readonly string[]> = {
   es: ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
 };
 
+/** Any other year is a slip of the keyboard. */
+export const LAST_DATE = "2099-12-31";
+
+/** A real day between 2000 and 2099. */
 export function isIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  if (!/^20\d{2}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
@@ -23,6 +27,7 @@ export function todayInAruba(now: number): string {
   return new Date(now - 4 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
+/** The date has to be a valid one. */
 export function addDays(date: string, days: number): string {
   const value = new Date(`${date}T00:00:00Z`);
   value.setUTCDate(value.getUTCDate() + days);

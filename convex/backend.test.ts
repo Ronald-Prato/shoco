@@ -389,7 +389,7 @@ describe("issuing", () => {
     for (const persoonsnummer of ["123", "123456789", "1234567a"]) {
       await expect(update({ persoonsnummer })).rejects.toThrow("persoonsnummer");
     }
-    await expect(update({ email: "accounts.example.com" })).rejects.toThrow("email");
+    await expect(update({ email: "accounts@-example.com" })).rejects.toThrow("email");
     await update({ persoonsnummer: " 1234567 ", email: "accounts@example.com" });
   });
 
@@ -854,6 +854,46 @@ describe("credit notes", () => {
     expect((await overview(user)).outstandingCents).toBe(0);
     // Only an issued invoice of the same company can be corrected.
     await expect(issue(user, clientId, { creditOf: note.id })).rejects.toThrow("notIssued");
+  });
+
+  it("replaces an invoice that did not mention an advance payment", async () => {
+    const { user, clientId } = await business(backend());
+    const { id } = await issue(user, clientId, { reference: "PO-7", supplyDate: "2026-11-28" });
+    await pay(user, id, 30_000, { date: "2026-11-20" });
+    const omitted = async () => (await user.query(api.invoices.get, { id }))?.omittedAdvance;
+    expect(await omitted()).toBe("2026-11-20");
+    const [creditKey, invoiceKey] = [key(), key()];
+    const replace = (prepaidDate: string) =>
+      user.mutation(api.invoices.startReplacement, { id, creditKey, invoiceKey, prepaidDate });
+    // Its money would stay behind.
+    await expect(replace("2026-11-20")).rejects.toThrow("prepaidDate");
+    const [payment] = await paymentsOf(user, id);
+    await user.mutation(api.payments.remove, { id: payment!._id });
+    expect(await omitted()).toBeNull();
+    await expect(replace("2026-12-01")).rejects.toThrow("prepaidDate");
+    await replace("2026-11-20");
+    await replace("2026-11-20");
+
+    for (const draftKey of [creditKey, invoiceKey]) {
+      const { input, version } = (await user.query(api.invoices.draft, { key: draftKey }))!;
+      await user.mutation(api.invoices.issue, { key: draftKey, base: version, draft: input });
+    }
+    expect(await user.query(api.invoices.get, { id })).toMatchObject({
+      status: "credited",
+      balanceCents: 0,
+    });
+    const { page } = await user.query(api.invoices.list, {
+      search: "INV-00002",
+      paginationOpts: FIRST_PAGE,
+    });
+    const replacement = await user.query(api.invoices.get, { id: page[0]!._id });
+    expect(replacement?.document).toMatchObject({
+      prepaidDate: "2026-11-20",
+      supplyDate: "2026-11-28",
+      reference: "PO-7",
+    });
+    await pay(user, page[0]!._id, 30_000, { date: "2026-11-20" });
+    expect((await user.query(api.invoices.get, { id: page[0]!._id }))?.omittedAdvance).toBeNull();
   });
 
   it("refunds a paid invoice and never credits more than was charged", async () => {

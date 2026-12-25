@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import type { Id } from "@convex/_generated/dataModel";
-import { addDays } from "@shared/dates";
+import { addDays, isIsoDate } from "@shared/dates";
 import type { ClientSnapshot, Currency, InvoiceDocument } from "@shared/invoice/model";
 import { LIMITS } from "@shared/limits";
 import { formatMoney, parseMoney } from "@shared/money";
@@ -12,6 +12,7 @@ import { Button } from "@/ui/Button";
 import { Checkbox, Segmented } from "@/ui/Choice";
 import { DateField } from "@/ui/DateField";
 import { TextField } from "@/ui/Field";
+import { Notice } from "@/ui/Feedback";
 import { Icon } from "@/ui/Icon";
 import { Column, Row, Section } from "@/ui/Section";
 import { Text } from "@/ui/Text";
@@ -32,6 +33,8 @@ type Props = {
   onPickClient: (id: Id<"clients">, client: ClientSnapshot) => void;
   /** To show next to the fields. */
   problems: readonly Problem[];
+  /** About the dates. They do not stop the document from being issued. */
+  warnings: readonly string[];
   isCredit: boolean;
   creditableCents: number | null;
   /** Of the form, in pixels. */
@@ -47,6 +50,7 @@ export function EditorFields({
   client,
   onPickClient,
   problems,
+  warnings,
   isCredit,
   creditableCents,
   width,
@@ -76,11 +80,12 @@ export function EditorFields({
   });
   // Moving the invoice date keeps the days the customer has to pay.
   const setIssueDate = (issueDate: string) => {
-    const days = form.dueDate && form.issueDate ? daysBetween(form.issueDate, form.dueDate) : null;
+    const dates = [form.issueDate, form.dueDate, issueDate];
+    const days = dates.every(isIsoDate) ? daysBetween(form.issueDate, form.dueDate) : null;
     onChange((before) => ({
       ...before,
       issueDate,
-      dueDate: days !== null && issueDate ? addDays(issueDate, days) : before.dueDate,
+      dueDate: days !== null ? addDays(issueDate, days) : before.dueDate,
     }));
   };
   return (
@@ -122,7 +127,7 @@ export function EditorFields({
             </Column>
           )}
         </Row>
-        {isCredit || !form.issueDate ? null : (
+        {isCredit || !isIsoDate(form.issueDate) ? null : (
           <View role="group" aria-label={e.termsLabel} style={styles.chips}>
             {DUE_IN_DAYS.map((days) => {
               const date = addDays(form.issueDate, days);
@@ -143,6 +148,30 @@ export function EditorFields({
             })}
           </View>
         )}
+        {warnings.map((warning) => (
+          <Notice key={warning} tone="warning">
+            {warning}
+          </Notice>
+        ))}
+        {isCredit ? null : (
+          <Checkbox
+            label={e.prepaid}
+            checked={form.prepaid}
+            onChange={(prepaid) => onChange((before) => ({ ...before, prepaid, prepaidDate: "" }))}
+          />
+        )}
+        {form.prepaid ? (
+          <View style={styles.prepaid}>
+            <DateField
+              label={e.prepaidDate}
+              hint={e.prepaidHint}
+              value={form.prepaidDate}
+              max={form.issueDate || undefined}
+              onChange={set("prepaidDate")}
+              {...at("prepaidDate")}
+            />
+          </View>
+        ) : null}
       </View>
       {isCredit ? (
         <TextField
@@ -336,7 +365,7 @@ function Sum({ label, value, strong = false }: { label: string; value: string; s
   );
 }
 
-const FOLDED = ["reference", "prepaidDate", "paymentInstructions", "notes"] as const;
+const FOLDED = ["reference", "paymentInstructions", "notes"] as const;
 
 function MoreOptions({
   form,
@@ -415,30 +444,14 @@ function MoreOptions({
               onClose={() => setChangingTo(null)}
             />
           ) : null}
-          <Row>
-            <Column>
-              <TextField
-                label={e.reference}
-                hint={e.referenceHint}
-                value={form.reference}
-                onChangeText={set("reference")}
-                {...at("reference")}
-                maxLength={LIMITS.reference}
-              />
-            </Column>
-            {isCredit ? null : (
-              <Column>
-                <DateField
-                  label={e.prepaidDate}
-                  hint={e.prepaidHint}
-                  value={form.prepaidDate}
-                  max={form.issueDate}
-                  onChange={set("prepaidDate")}
-                  {...at("prepaidDate")}
-                />
-              </Column>
-            )}
-          </Row>
+          <TextField
+            label={e.reference}
+            hint={e.referenceHint}
+            value={form.reference}
+            onChangeText={set("reference")}
+            {...at("reference")}
+            maxLength={LIMITS.reference}
+          />
           {isCredit ? null : (
             <TextField
               label={e.paymentInstructions}
@@ -469,6 +482,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   group: { gap: space.md },
   field: { gap: 6 },
+  prepaid: { width: "100%", maxWidth: 320 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   chip: {
     minHeight: 36,

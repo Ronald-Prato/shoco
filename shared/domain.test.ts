@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { addMonths, filingDeadline, isIsoDate, todayInAruba } from "./dates";
+import { isEmail } from "./identity";
 import {
   applyBps,
+  centsToInput,
   formatAmount,
   formatQuantity,
   lineTotal,
@@ -9,9 +11,33 @@ import {
   parseMoney,
   parsePercent,
   parseQuantity,
+  QUANTITY_SCALE,
   toAwg,
+  toInput,
 } from "./money";
 import { taxOnTurnover } from "./tax";
+
+describe("email", () => {
+  it.each(["ap@example.com", "a.b+c@mail.example.co", "josé@peña.aw", "o'neil@a-b.example"])(
+    "accepts %s",
+    (text) => expect(isEmail(text)).toBe(true),
+  );
+
+  it.each([
+    "finance@example",
+    "finance@-example.com",
+    "finance@example-.com",
+    "finance@example..com",
+    "finance@exa_mple.com",
+    "finance@example.c",
+    "finance@example.123",
+    ".finance@example.com",
+    "fin..ance@example.com",
+    "fin(ance@example.com",
+    "two@at@example.com",
+    `${"a".repeat(65)}@example.com`,
+  ])("refuses %s", (text) => expect(isEmail(text)).toBe(false));
+});
 
 describe("money", () => {
   it.each([
@@ -62,6 +88,13 @@ describe("money", () => {
     expect(formatQuantity(12_000, "en")).toBe("12");
   });
 
+  it("writes what can be edited as each language reads it", () => {
+    expect(centsToInput(123_450, "en")).toBe("1234.50");
+    expect(centsToInput(123_450, "es")).toBe("1234,50");
+    expect(toInput(2_500, QUANTITY_SCALE, "es")).toBe("2,5");
+    expect(parseQuantity(toInput(1_234, QUANTITY_SCALE, "es"))).toBe(1_234);
+  });
+
   it("rounds half away from zero in both directions", () => {
     expect(lineTotal(1_500, 12_345)).toBe(18_518);
     expect(applyBps(-50, 100)).toBe(-1);
@@ -75,6 +108,8 @@ describe("dates", () => {
   it("validates real calendar days", () => {
     expect(isIsoDate("2028-02-29")).toBe(true);
     expect(isIsoDate("2026-02-29")).toBe(false);
+    // Years on the way to 2026, or past it.
+    for (const year of ["0202", "3026", "20266"]) expect(isIsoDate(`${year}-12-01`)).toBe(false);
   });
 
   it("uses Aruban time", () => {

@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { api } from "@convex/_generated/api";
 import { formatNumber, isPrefix } from "@shared/invoice/totals";
 import { LIMITS } from "@shared/limits";
-import { parseRate, rateToInput } from "@shared/money";
+import { parseRate, RATE_SCALE, toInput } from "@shared/money";
 import { useCompany } from "@/features/company/CompanyContext";
 import { useTextError } from "@/features/company/useTextError";
 import { useI18n } from "@/i18n";
@@ -20,7 +20,7 @@ const wholeNumber = (text: string, min: number, max: number): number | null => {
 };
 
 export function InvoicingSettings() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const s = t.settings;
   const { invoicing, nextInvoice, lastInvoiceDate } = useCompany();
   const textError = useTextError();
@@ -32,7 +32,7 @@ export function InvoicingSettings() {
       nextInvoice: String(nextInvoice),
       termsDays: String(invoicing.termsDays),
       currency: invoicing.currency,
-      usdRate: rateToInput(invoicing.usdRate),
+      usdRate: toInput(invoicing.usdRate, RATE_SCALE, locale),
       language: invoicing.language,
       paymentInstructions: invoicing.paymentInstructions ?? "",
       footer: invoicing.footer ?? "",
