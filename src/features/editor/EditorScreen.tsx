@@ -61,7 +61,7 @@ type Start = {
   id: string;
   form: EditorForm;
   /** The saved draft that the form was based on. */
-  base: { text: string; revision: number | null };
+  base: { text: string; version: string | null };
 };
 
 function DraftLoader({ draftKey, clientId }: { draftKey: string; clientId?: Id<"clients"> }) {
@@ -78,14 +78,14 @@ function DraftLoader({ draftKey, clientId }: { draftKey: string; clientId?: Id<"
     const form = saved ? formFromDraft(saved.input, company) : newForm(company, today, clientId);
     const base = {
       text: JSON.stringify(toDraft(form, company)),
-      revision: saved?.revision ?? null,
+      version: saved?.version ?? null,
     };
-    // Typed in this tab before a reload, and maybe on an older revision.
+    // Typed in this tab before a reload, and maybe on an older version.
     const typed = unsent.read();
     setStart({
       id: newKey(),
       form: { ...form, ...typed?.form },
-      base: typed ? { ...base, revision: typed.revision } : base,
+      base: typed ? { ...base, version: typed.version } : base,
     });
   };
   if (!start) {
@@ -160,7 +160,7 @@ function Editor(props: EditorProps) {
     draft,
     valid: !badNumber,
     start: start.base,
-    remote: remote?.revision ?? null,
+    remote: remote?.version ?? null,
     unsent,
   });
   const { hold, release, finish, outdated } = autosave;
@@ -206,7 +206,7 @@ function Editor(props: EditorProps) {
 
   const title = credited
     ? e.creditFor(credited.number)
-    : start.base.revision === null
+    : start.base.version === null
       ? e.newInvoice
       : e.editInvoice;
 
@@ -319,43 +319,42 @@ function Editor(props: EditorProps) {
         </View>
       )}
       <View style={styles.panes}>
-        {showForm ? (
-          <ScrollView
-            style={styles.pane}
-            contentContainerStyle={wide ? styles.formWide : styles.formNarrow}
-          >
-            <View role="main" style={styles.form}>
-              {attempted && !ready ? (
-                <Notice tone="danger" ref={summary}>
-                  <Text variant="strong">{e.missingTitle}</Text>
-                  {[...new Set(missing.map(describe))].map((text) => (
-                    <Text key={text}>{`• ${text}`}</Text>
-                  ))}
-                  {badNumber ? <Text>{`• ${badNumber}`}</Text> : null}
-                  {badCredit ? <Text>{`• ${t.errors[badCredit]}`}</Text> : null}
-                  {missing.some(({ code }) => code.startsWith("issuer")) ? (
-                    <TextLink href="/settings">{e.completeCompany}</TextLink>
-                  ) : null}
-                </Notice>
-              ) : null}
-              <EditorFields
-                form={form}
-                onChange={setForm}
-                document={document}
-                client={client ?? null}
-                findings={attempted ? missing : []}
-                isCredit={isCredit}
-                creditableCents={credited && credited.creditable.totalCents}
-                width={formWidth}
-              />
-              {warnings.map(({ code }) => (
-                <Notice key={code} tone="warning">
-                  {t.findings[code]}
-                </Notice>
-              ))}
-            </View>
-          </ScrollView>
-        ) : null}
+        {/* Only hidden behind the preview, so it keeps its place and what is open in it. */}
+        <ScrollView
+          style={[styles.pane, !showForm && styles.hidden]}
+          contentContainerStyle={wide ? styles.formWide : styles.formNarrow}
+        >
+          <View role="main" style={styles.form}>
+            {attempted && !ready ? (
+              <Notice tone="danger" ref={summary}>
+                <Text variant="strong">{e.missingTitle}</Text>
+                {[...new Set(missing.map(describe))].map((text) => (
+                  <Text key={text}>{`• ${text}`}</Text>
+                ))}
+                {badNumber ? <Text>{`• ${badNumber}`}</Text> : null}
+                {badCredit ? <Text>{`• ${t.errors[badCredit]}`}</Text> : null}
+                {missing.some(({ code }) => code.startsWith("issuer")) ? (
+                  <TextLink href="/settings">{e.completeCompany}</TextLink>
+                ) : null}
+              </Notice>
+            ) : null}
+            <EditorFields
+              form={form}
+              onChange={setForm}
+              document={document}
+              client={client ?? null}
+              findings={attempted ? missing : []}
+              isCredit={isCredit}
+              creditableCents={credited && credited.creditable.totalCents}
+              width={formWidth}
+            />
+            {warnings.map(({ code }) => (
+              <Notice key={code} tone="warning">
+                {t.findings[code]}
+              </Notice>
+            ))}
+          </View>
+        </ScrollView>
         {showPreview ? (
           <ScrollView
             style={[styles.pane, styles.previewPane]}
@@ -461,6 +460,7 @@ const styles = StyleSheet.create({
   tabs: { alignItems: "center", padding: space.sm },
   panes: { flex: 1, flexDirection: "row" },
   pane: { flex: 1 },
+  hidden: { display: "none" },
   previewPane: { backgroundColor: color.canvas },
   formWide: { padding: space.xxl, paddingBottom: 96 },
   formNarrow: { padding: space.lg, paddingBottom: space.xxxl },

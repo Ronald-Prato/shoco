@@ -71,6 +71,29 @@ async function findByKey(ctx: CompanyQueryCtx, key: string): Promise<Doc<"invoic
     .unique();
 }
 
+/** Where to look for a document number, whole or only its start. Null for any other text. */
+async function numberStart(ctx: CompanyQueryCtx, term: string): Promise<string | null> {
+  if (!/\d/.test(term)) return null;
+  const found = await numberedFrom(ctx, term).first();
+  if (found) return term;
+  // It has the shape of a number of this business, which may not exist or be in capitals.
+  const { prefix, creditPrefix } = ctx.company.invoicing;
+  for (const own of [prefix, creditPrefix]) {
+    const digits = term.slice(own.length);
+    const starts = term.slice(0, own.length).toLowerCase() === own.toLowerCase();
+    if (own && starts && /^\d+$/.test(digits)) return own + digits;
+  }
+  return null;
+}
+
+function numberedFrom(ctx: CompanyQueryCtx, start: string) {
+  return ctx.db
+    .query("invoices")
+    .withIndex("by_company_number", (q) =>
+      q.eq("companyId", ctx.company._id).gte("number", start).lt("number", `${start}\uffff`),
+    );
+}
+
 async function summary(ctx: CompanyQueryCtx, invoice: Doc<"invoices">) {
   const client =
     invoice.client ??
@@ -104,33 +127,43 @@ export const list = companyQuery({
     const companyId = ctx.company._id;
     const invoices = ctx.db.query("invoices");
     const term = search.trim();
+    const number = await numberStart(ctx, term);
     const page = await (
-      term
-        ? invoices
-            .withSearchIndex("search_text", (q) => {
-              const mine = q.search("searchText", term).eq("companyId", companyId);
-              return status ? mine.eq("status", status) : mine;
-            })
-            .filter((q) =>
+      number
+        ? numberedFrom(ctx, number).filter((q) =>
+            q.and(
+              status ? q.eq(q.field("status"), status) : true,
               dueBefore
                 ? q.and(q.gt(q.field("dueDate"), ""), q.lt(q.field("dueDate"), dueBefore))
                 : true,
-            )
-        : status && dueBefore
-          ? invoices.withIndex("by_company_status_due", (q) =>
-              q
-                .eq("companyId", companyId)
-                .eq("status", status)
-                .gt("dueDate", "")
-                .lt("dueDate", dueBefore),
-            )
-          : status
-            ? invoices
-                .withIndex("by_company_status_due", (q) =>
-                  q.eq("companyId", companyId).eq("status", status),
-                )
-                .order("desc")
-            : invoices.withIndex("by_company", (q) => q.eq("companyId", companyId)).order("desc")
+            ),
+          )
+        : term
+          ? invoices
+              .withSearchIndex("search_text", (q) => {
+                const mine = q.search("searchText", term).eq("companyId", companyId);
+                return status ? mine.eq("status", status) : mine;
+              })
+              .filter((q) =>
+                dueBefore
+                  ? q.and(q.gt(q.field("dueDate"), ""), q.lt(q.field("dueDate"), dueBefore))
+                  : true,
+              )
+          : status && dueBefore
+            ? invoices.withIndex("by_company_status_due", (q) =>
+                q
+                  .eq("companyId", companyId)
+                  .eq("status", status)
+                  .gt("dueDate", "")
+                  .lt("dueDate", dueBefore),
+              )
+            : status
+              ? invoices
+                  .withIndex("by_company_status_due", (q) =>
+                    q.eq("companyId", companyId).eq("status", status),
+                  )
+                  .order("desc")
+              : invoices.withIndex("by_company", (q) => q.eq("companyId", companyId)).order("desc")
     ).paginate(paginationOpts);
     return { ...page, page: await Promise.all(page.page.map((row) => summary(ctx, row))) };
   },
@@ -220,6 +253,10 @@ function creditableOf({
   };
 }
 
+/** Names one exact state of one draft. A draft that was deleted and made again is another. */
+const versionOf = ({ _id, revision }: Pick<Doc<"invoices">, "_id" | "revision">) =>
+  `${_id}:${revision}`;
+
 /** The saved draft behind an editor, or null before its first save. */
 export const draft = companyQuery({
   args: { key: v.string() },
@@ -229,7 +266,7 @@ export const draft = companyQuery({
     return {
       _id: invoice._id,
       status: invoice.status,
-      revision: invoice.revision,
+      version: versionOf(invoice),
       input: {
         clientId: invoice.clientId,
         issueDate: invoice.issueDate,
@@ -283,14 +320,14 @@ function fromCredited({ _id, number, client, clientId, currency, awgRate }: Cred
   return { creditOf: { invoiceId: _id, number }, client, clientId, currency, awgRate };
 }
 
-/** `base` is the revision the changes were made on, or null for a new draft. */
+/** `base` is the version the changes were made on, or null for a new draft. */
 async function writeDraft(
   ctx: CompanyMutationCtx,
-  { key, draft, base }: { key: string; draft: DraftInput; base: number | null },
-): Promise<{ id: Id<"invoices">; revision: number }> {
+  { key, draft, base }: { key: string; draft: DraftInput; base: string | null },
+): Promise<{ _id: Id<"invoices">; revision: number }> {
   const existing = await findByKey(ctx, input.clientKey(key));
   if (existing && existing.status !== "draft") fail("notDraft");
-  if ((existing?.revision ?? null) !== base) fail("draftChanged");
+  if ((existing && versionOf(existing)) !== base) fail("draftChanged");
   // A draft never turns from a credit note into an invoice, or the other way around.
   if (existing && existing.creditOf?.invoiceId !== draft.creditOf) fail("invalidInput", "creditOf");
   const original = draft.creditOf && (await getCredited(ctx, draft.creditOf));
@@ -299,7 +336,7 @@ async function writeDraft(
     (draft.clientId ? await getOwned(ctx, "clients", draft.clientId) : undefined);
   const lines = input.lines(draft.lines);
   const discountBps = input.discount(draft.discountBps);
-  const revision = (base ?? 0) + 1;
+  const revision = (existing?.revision ?? 0) + 1;
   const fields = {
     revision,
     clientId: draft.clientId,
@@ -326,9 +363,9 @@ async function writeDraft(
   };
   if (existing) {
     await ctx.db.patch("invoices", existing._id, fields);
-    return { id: existing._id, revision };
+    return { _id: existing._id, revision };
   }
-  const id = await ctx.db.insert("invoices", {
+  const _id = await ctx.db.insert("invoices", {
     companyId: ctx.company._id,
     key,
     kind: original ? "credit" : "invoice",
@@ -338,29 +375,30 @@ async function writeDraft(
     creditedTaxableCents: 0,
     ...fields,
   });
-  return { id, revision };
+  return { _id, revision };
 }
 
-const vDraftSave = { key: v.string(), draft: vDraftInput, base: v.union(v.number(), v.null()) };
+const vBase = v.union(v.string(), v.null());
+const vDraftSave = { key: v.string(), draft: vDraftInput, base: vBase };
 
-/** Returns the new revision, to base the next changes on. */
+/** Returns the new version, to base the next changes on. */
 export const saveDraft = companyMutation({
   args: vDraftSave,
-  returns: v.number(),
+  returns: v.string(),
   handler: async (ctx, args) => {
     await limit(ctx, "saveDraft", ctx.company._id);
-    return (await writeDraft(ctx, args)).revision;
+    return versionOf(await writeDraft(ctx, args));
   },
 });
 
 export const deleteDraft = companyMutation({
-  args: { key: v.string(), base: v.union(v.number(), v.null()) },
+  args: { key: v.string(), base: vBase },
   returns: v.null(),
   handler: async (ctx, { key, base }) => {
     const invoice = await findByKey(ctx, key);
     if (!invoice) return null;
     if (invoice.status !== "draft") fail("notDraft");
-    if (invoice.revision !== base) fail("draftChanged");
+    if (versionOf(invoice) !== base) fail("draftChanged");
     await ctx.db.delete("invoices", invoice._id);
     return null;
   },
@@ -371,6 +409,8 @@ function nextNumber({ invoicing, nextCredit, nextInvoice }: Doc<"companies">, cr
     ? formatNumber(invoicing.creditPrefix, nextCredit)
     : formatNumber(invoicing.prefix, nextInvoice);
 }
+
+type FlorinsInvoiced = { awgCents: number; awgTaxableCents: number };
 
 /** Moves the counter on. It changes in the same transaction as the document. */
 async function takeNumber(ctx: CompanyMutationCtx, invoice: Doc<"invoices">): Promise<void> {
@@ -388,13 +428,17 @@ async function takeNumber(ctx: CompanyMutationCtx, invoice: Doc<"invoices">): Pr
   );
 }
 
-/** Applies an issued credit note to the invoice it corrects. */
+/**
+ * Applies an issued credit note to the invoice it corrects. Returns what it takes off
+ * the florins invoiced: the difference between two running totals, so all the credit
+ * notes of an invoice together take off exactly what it added.
+ */
 async function applyCredit(
   ctx: CompanyMutationCtx,
   credit: Doc<"invoices">,
   original: Doc<"invoices">,
   number: string,
-) {
+): Promise<FlorinsInvoiced> {
   const left = creditableOf(original);
   const problem = creditProblem(credit.totals, left);
   if (problem) fail(problem);
@@ -420,6 +464,13 @@ async function applyCredit(
     amountCents: credit.totals.totalCents,
     detail: number,
   });
+  const { creditedCents, creditedTaxableCents, awgRate } = original;
+  const moved = (before: number, change: number) =>
+    toAwg(before, awgRate) - toAwg(before + change, awgRate);
+  return {
+    awgCents: moved(creditedCents, credit.totals.totalCents),
+    awgTaxableCents: moved(creditedTaxableCents, taxable),
+  };
 }
 
 /**
@@ -435,7 +486,7 @@ export const issue = companyMutation({
     if (existing?.number) return { id: existing._id, number: existing.number };
     await limit(ctx, "issue", company._id);
 
-    const { id } = await writeDraft(ctx, args);
+    const { _id: id } = await writeDraft(ctx, args);
     const invoice = (await ctx.db.get("invoices", id)) ?? fail("notFound");
     const original = invoice.creditOf && (await getCredited(ctx, invoice.creditOf.invoiceId));
     const number = nextNumber(company, Boolean(original));
@@ -472,18 +523,20 @@ export const issue = companyMutation({
       searchText: [number, document.client.name, document.reference].filter(Boolean).join(" "),
     });
 
-    const sign = original ? -1 : 1;
+    const florins = original
+      ? await applyCredit(ctx, invoice, original, number)
+      : {
+          awgCents: toAwg(invoice.totals.totalCents, invoice.awgRate),
+          awgTaxableCents: toAwg(invoice.totals.taxableCents, invoice.awgRate),
+        };
+    await ctx.db.patch("invoices", id, florins);
     await addToMonth(
       ctx,
       company._id,
       { month, saleMonth },
-      {
-        invoicedCents: sign * toAwg(invoice.totals.totalCents, invoice.awgRate),
-        invoicedTaxableCents: sign * toAwg(invoice.totals.taxableCents, invoice.awgRate),
-      },
+      { invoicedCents: florins.awgCents, invoicedTaxableCents: florins.awgTaxableCents },
     );
-    if (original) await applyCredit(ctx, invoice, original, number);
-    else await trackOwed(ctx, invoice);
+    if (!original) await trackOwed(ctx, invoice);
 
     await ctx.db.insert("events", {
       companyId: company._id,
@@ -669,8 +722,8 @@ export const listByMonth = companyQuery({
           clientName: invoice.client?.name ?? "",
           currency: invoice.currency,
           amountCents: sign * invoice.totals.totalCents,
-          awgCents: sign * toAwg(invoice.totals.totalCents, invoice.awgRate),
-          awgTaxableCents: sign * toAwg(invoice.totals.taxableCents, invoice.awgRate),
+          awgCents: invoice.awgCents ?? 0,
+          awgTaxableCents: invoice.awgTaxableCents ?? 0,
         };
       }),
     };

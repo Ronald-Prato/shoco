@@ -89,7 +89,10 @@ export function ItemsScreen() {
         />
       )}
       {open ? (
-        <ItemDialog item={open === "new" ? undefined : open} onClose={() => setOpen(null)} />
+        <ItemDialog
+          item={open === "new" ? undefined : (results.find(({ _id }) => _id === open._id) ?? open)}
+          onClose={() => setOpen(null)}
+        />
       ) : null}
     </Page>
   );

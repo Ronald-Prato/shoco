@@ -118,7 +118,7 @@ export default defineSchema({
     key: v.string(),
     kind: vDocumentKind,
     status: vInvoiceStatus,
-    /** Goes up with every save of a draft, so two windows never overwrite each other. */
+    /** Goes up with every save of a draft. With its id, it tells every version apart. */
     revision: v.number(),
 
     clientId: v.optional(v.id("clients")),
@@ -142,6 +142,9 @@ export default defineSchema({
     issuedAt: v.optional(v.number()),
     /** The month of the sale. For a credit note, the month of the invoice it corrects. */
     saleMonth: v.optional(v.string()),
+    /** What issuing it added to the florins invoiced, and to their taxable part. */
+    awgCents: v.optional(v.number()),
+    awgTaxableCents: v.optional(v.number()),
     /** Drafts of credit notes have it too: they name who the invoice was made out to. */
     client: v.optional(vClientSnapshot),
     issuer: v.optional(vIssuer),

@@ -34,11 +34,14 @@ export function InvoicingSettings() {
       paymentInstructions: invoicing.paymentInstructions ?? "",
       footer: invoicing.footer ?? "",
     },
-    async ({ nextInvoice: next, termsDays, ...rest }) => {
-      await update({
+    async ({ before, after }) => {
+      const settings = ({ nextInvoice: next, termsDays, ...rest }: typeof before) => ({
+        ...rest,
         nextInvoice: Number(next),
-        invoicing: { ...rest, termsDays: Number(termsDays), usdRate: invoicing.usdRate },
+        termsDays: Number(termsDays),
+        usdRate: invoicing.usdRate,
       });
+      await update({ before: settings(before), after: settings(after) });
     },
   );
   const { value, set } = form;

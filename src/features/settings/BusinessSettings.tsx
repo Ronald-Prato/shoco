@@ -13,9 +13,7 @@ export function BusinessSettings() {
   const { t } = useI18n();
   const { issuer } = useCompany();
   const update = useMutation(api.companies.updateIssuer);
-  const form = useSettingsForm({ ...EMPTY_ISSUER, ...issuer }, async (next) => {
-    await update({ issuer: next });
-  });
+  const form = useSettingsForm({ ...EMPTY_ISSUER, ...issuer }, update);
   return (
     <View style={{ maxWidth: 640, gap: space.xl }}>
       <Text tone="muted">{t.settings.businessText}</Text>

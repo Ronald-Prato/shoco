@@ -34,23 +34,27 @@ export const get = companyQuery({
   },
 });
 
-/** Issued documents keep the details they were issued with. Drafts pick up the change. */
-export const save = companyMutation({
-  args: { id: v.optional(v.id("clients")), client: vClientSnapshot },
+export const create = companyMutation({
+  args: { client: vClientSnapshot },
   returns: v.id("clients"),
-  handler: async (ctx, { id, client }) => {
-    const fields = input.client(client);
-    if (id) {
-      const existing = await getOwned(ctx, "clients", id);
-      const { companyId, archived } = existing;
-      await ctx.db.replace("clients", id, { companyId, archived, ...fields });
-      return id;
-    }
+  handler: async (ctx, { client }) => {
     return await ctx.db.insert("clients", {
       companyId: ctx.company._id,
       archived: false,
-      ...fields,
+      ...input.client(client),
     });
+  },
+});
+
+/** Issued documents keep the details they were issued with. Drafts pick up the change. */
+export const update = companyMutation({
+  args: { id: v.id("clients"), before: vClientSnapshot, after: vClientSnapshot },
+  returns: v.null(),
+  handler: async (ctx, { id, ...change }) => {
+    const { name, address, email, phone, taxId } = await getOwned(ctx, "clients", id);
+    const current = { name, address, email, phone, taxId };
+    await ctx.db.patch("clients", id, input.client(input.changed(current, change)));
+    return null;
   },
 });
 

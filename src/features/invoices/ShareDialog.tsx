@@ -53,9 +53,10 @@ export function ShareDialog({ invoiceId, shareToken, source, onClose }: Props) {
 
   const { client, issuer, number = "" } = source.document;
   const from = issuer.tradeName ?? issuer.legalName;
-  /** The link only starts to work once it is used for something. */
-  const activate = () => {
-    if (!shareToken) share({ id: invoiceId, token }).catch(reportError);
+  /** The link is only created once it is used for something, and not used until it works. */
+  const activate = async () => {
+    if (!shareToken) await share({ id: invoiceId, token });
+    return url;
   };
   const handedOff = (channel: Channel) => {
     recordHandoff({ id: invoiceId, channel }).catch(reportError);
@@ -63,10 +64,16 @@ export function ShareDialog({ invoiceId, shareToken, source, onClose }: Props) {
   const [sendFile] = useTask(async () => {
     if (pdf && (await shareFile(pdf, pdfFileName(source.document)))) handedOff("file");
   });
-  const [copy] = useTask(async () => {
-    activate();
-    if (await copyText(url)) notify(t.share.copied);
+  const [copy, copying] = useTask(async () => {
+    if (await copyText(activate())) notify(t.share.copied);
   });
+  const [open, opening] = useTask(async (link: string, channel?: Channel) => {
+    await activate();
+    // After waiting for long, the browser wants another press. The link is ready by then.
+    if (!openLink(link)) notify(t.share.blocked, "error");
+    else if (channel) handedOff(channel);
+  });
+  const activating = !shareToken && (copying || opening);
   const message = t.share.message(number, from, url);
   return (
     <Dialog visible title={t.share.title} onClose={onClose}>
@@ -75,37 +82,31 @@ export function ShareDialog({ invoiceId, shareToken, source, onClose }: Props) {
           icon="message-circle"
           label={t.share.whatsapp}
           detail={client.phone}
-          onPress={() => {
-            activate();
-            openLink(whatsappLink(client.phone, message));
-            handedOff("whatsapp");
-          }}
+          ready={!activating}
+          onPress={() => open(whatsappLink(client.phone, message), "whatsapp")}
         />
         <Option
           icon="mail"
           label={t.share.email}
           detail={client.email}
-          onPress={() => {
-            activate();
-            openLink(mailLink(client.email, t.share.subject(number, from), message));
-            handedOff("email");
-          }}
+          ready={!activating}
+          onPress={() =>
+            open(mailLink(client.email, t.share.subject(number, from), message), "email")
+          }
         />
         {canShareFiles() ? (
           <Option icon="file-text" label={t.share.file} ready={pdf !== null} onPress={sendFile} />
         ) : null}
-        <Option icon="copy" label={t.share.copy} onPress={copy} />
+        <Option icon="copy" label={t.share.copy} ready={!activating} onPress={copy} />
         <Option
           icon="external-link"
           label={t.share.open}
-          onPress={() => {
-            activate();
-            openLink(url);
-          }}
+          ready={!activating}
+          onPress={() => open(url)}
         />
       </List>
-      <Text variant="small" tone="muted">
-        {t.share.linkText}
+      <Text variant="small" tone="muted" live>
+        {activating ? t.share.activating : t.share.linkText}
       </Text>
     </Dialog>
   );

@@ -47,7 +47,8 @@ export function Page({ title, text, before, actions, children }: PageProps) {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
+  // A control that takes the focus stops above the bar that saves the settings.
+  scroll: { flex: 1, scrollPaddingBottom: 96 } as object,
   wide: { paddingHorizontal: space.xxxl, paddingTop: 40, paddingBottom: 80 },
   narrow: { paddingHorizontal: space.lg, paddingTop: space.xl, paddingBottom: space.xxxl },
   content: { width: "100%", maxWidth: 1080, alignSelf: "center", gap: space.xl },

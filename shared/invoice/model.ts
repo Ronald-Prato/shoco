@@ -27,6 +27,8 @@ export const vLine = v.object({
   description: v.string(),
   quantityMilli: v.number(),
   unitPriceCents: v.number(),
+  /** Only in drafts: nobody typed a price yet, which is not the same as free. */
+  unpriced: v.optional(v.literal(true)),
   taxCategory: vTaxCategory,
 });
 

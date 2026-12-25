@@ -174,7 +174,8 @@ describe("layout", () => {
       "Cunucu services and supplies ".repeat(30).slice(0, length - 4) + " END";
     const pages = (["clean", "band", "classic"] as const).flatMap((template) =>
       (["a4", "letter"] as const).flatMap((paper) =>
-        (["en", "nl", "pap"] as const).flatMap((language) => {
+        (["en", "nl", "pap"] as const).flatMap((language, turn) => {
+          const font = turn % 2 === 0 ? ("serif" as const) : ("sans" as const);
           const document = sampleDocument({
             kind: "credit",
             language,
@@ -182,26 +183,44 @@ describe("layout", () => {
             reference: long(LIMITS.reference),
             prepaidDate: "2026-11-15",
             creditOfNumber: "INVOICE-202699999",
-            branding: { ...DEFAULT_BRANDING, template, paper },
+            branding: { ...DEFAULT_BRANDING, template, paper, font },
           });
-          document.issuer.legalName = long(LIMITS.name);
-          document.issuer.tradeName = long(LIMITS.name);
+          document.issuer = {
+            legalName: long(LIMITS.name),
+            tradeName: long(LIMITS.name),
+            address: long(LIMITS.address),
+            persoonsnummer: long(LIMITS.registration),
+            kvkNumber: long(LIMITS.registration),
+            email: long(LIMITS.email),
+            phone: long(LIMITS.phone),
+            website: long(LIMITS.website),
+          };
+          document.client = {
+            name: long(LIMITS.name),
+            address: long(LIMITS.address),
+            email: long(LIMITS.email),
+            phone: long(LIMITS.phone),
+            taxId: long(LIMITS.registration),
+          };
           const layout = layoutInvoice(document);
           const all = texts(layout.pages.flatMap((page) => page.operations)).join(" ");
-          // The footer, the reference and both names, in the header, the sender and the foot.
-          expect(all.match(/END/g)?.length, `${template} ${paper} ${language}`).toBeGreaterThan(4);
-          return layout.pages.map(({ operations }) => ({ operations, height: layout.height }));
+          // Every text above to its end, and some of them again in the header and the foot.
+          expect(all.match(/END/g)?.length, `${template} ${paper} ${language}`).toBeGreaterThan(15);
+          return layout.pages.map(({ operations }) => ({
+            operations,
+            height: layout.height,
+            font,
+          }));
         }),
       ),
     );
-    for (const { operations, height } of pages) {
+    for (const { operations, height, font } of pages) {
       const boxes = operations.flatMap((operation) =>
         operation.type === "text"
           ? [
               {
                 ...operation,
-                end:
-                  operation.x + measure(operation.text, "sans", operation.weight, operation.size),
+                end: operation.x + measure(operation.text, font, operation.weight, operation.size),
               },
             ]
           : [],

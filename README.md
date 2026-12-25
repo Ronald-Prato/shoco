@@ -59,8 +59,11 @@ backend and the production build at http://localhost:4173, with a test sign-in.
   notes. The original PDF is archived by the backend.
 - **Requests can be repeated.** The client makes the key of a draft and of a payment,
   so a retry never creates a second one or uses a second number.
-- **Drafts have a revision.** A save names the revision it changes. If another window saved
-  first, the backend refuses it and the editor asks which version to keep.
+- **Nothing is saved over what somebody else changed.** A draft is saved on the exact version
+  it was typed on, and a draft that was deleted and kept again is another one. If another window
+  saved meanwhile, the editor asks which version to keep. Settings, clients and items send what
+  they started from and what they became (`shared/changes.ts`): only the edited fields change,
+  and the same field edited twice is refused.
 - **Totals are kept, not recomputed.** `lib/ledger.ts` updates a few rows per month, and the
   Convex aggregate component keeps what is owed sorted by due date. The dashboard is exact
   and costs the same with ten invoices or ten thousand.

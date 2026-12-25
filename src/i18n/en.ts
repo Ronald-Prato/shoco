@@ -213,8 +213,11 @@ export const en = {
     language: "Document language",
     currency: "Currency",
     rate: "Florins per dollar",
-    pricesKept: (currency: string) => `The prices kept their numbers and are now in ${currency}.`,
-    convertPrices: (currency: string, rate: string) => `Convert them to ${currency} at ${rate}`,
+    currencyTitle: (currency: string) => `Change to ${currency}?`,
+    currencyText: (currency: string) =>
+      `This invoice already has prices. Convert them to ${currency}, or keep the numbers as they are?`,
+    convertPrices: "Convert prices",
+    keepPrices: "Keep the numbers",
     rateHint: "Used for your tax report",
     reference: "Reference",
     referenceHint: "For example, a purchase order",
@@ -254,6 +257,7 @@ export const en = {
     noLines: "Add at least one line",
     lineDescription: "Describe what you are charging for",
     lineQuantity: "The quantity must be more than zero",
+    linePrice: "Add a price, or 0 if it is free",
     zeroTotal: "The total must be more than zero",
     creditReason: "Explain the reason for the correction",
     creditBeforeInvoice: "The credit note cannot be dated before the invoice it corrects",
@@ -335,10 +339,11 @@ export const en = {
     file: "Send the PDF file",
     copy: "Copy link",
     copied: "Link copied",
+    activating: "Turning the link on. It does not work yet.",
+    blocked: "The link is ready, but your browser stopped the new window. Press again.",
     open: "Open as your client",
     linkText:
       "WhatsApp, email and the link open a page that anyone with the link can see. You can turn it off at any time.",
-    failed: "Your browser did not allow it. Try downloading the PDF.",
     message: (number: string, issuer: string, url: string) =>
       `Hello! Here is ${number} from ${issuer}: ${url}`,
     subject: (number: string, issuer: string) => `${number} from ${issuer}`,
@@ -550,6 +555,8 @@ export const en = {
     invalidInput: "Something is not valid. Check the fields and try again.",
     notDraft: "This document was already issued, so it cannot be edited.",
     draftChanged: "This draft was changed or deleted in another window.",
+    changedElsewhere:
+      "Another window changed the same details. Check what you typed and save again.",
     notIssued: "Issue the document first.",
     incomplete: "Some required details are missing.",
     creditTooLarge: "You cannot credit more than was invoiced.",

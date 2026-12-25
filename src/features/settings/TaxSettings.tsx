@@ -19,8 +19,9 @@ export function TaxSettings() {
   const update = useMutation(api.companies.updateTax);
   // Before the first invoice there are no past months to keep.
   const from: From = lastInvoiceDate ? "now" : "always";
-  const form = useSettingsForm({ ...tax, from }, async ({ from: start, ...next }) => {
-    await update({ tax: next, from: start });
+  const form = useSettingsForm({ ...tax, from }, async ({ before, after }) => {
+    const settings = ({ regime, basis }: typeof before) => ({ regime, basis });
+    await update({ before: settings(before), after: settings(after), from: after.from });
   });
   return (
     <View style={{ maxWidth: 640, gap: space.xl }}>
