@@ -13,17 +13,14 @@ export function BusinessSettings() {
   const { t } = useI18n();
   const { issuer } = useCompany();
   const update = useMutation(api.companies.updateIssuer);
-  const form = useSettingsForm({ ...EMPTY_ISSUER, ...issuer }, (next) => update({ issuer: next }));
+  const form = useSettingsForm({ ...EMPTY_ISSUER, ...issuer }, async (next) => {
+    await update({ issuer: next });
+  });
   return (
     <View style={{ maxWidth: 640, gap: space.xl }}>
       <Text tone="muted">{t.settings.businessText}</Text>
       <IssuerForm value={form.value} onChange={form.setValue} showErrors={form.changed} />
-      <SaveBar
-        changed={form.changed}
-        saving={form.saving}
-        onSave={form.submit}
-        blocked={!issuerComplete(form.value)}
-      />
+      <SaveBar form={form} blocked={!issuerComplete(form.value)} />
     </View>
   );
 }

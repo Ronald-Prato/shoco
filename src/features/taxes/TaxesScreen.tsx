@@ -6,7 +6,6 @@ import { api } from "@convex/_generated/api";
 import { toCsv } from "@shared/csv";
 import { addMonths, formatDate, formatMonth, isIsoMonth, monthOf } from "@shared/dates";
 import { BPS_SCALE, formatMoney } from "@shared/money";
-import { useCompany } from "@/features/company/CompanyContext";
 import { useI18n } from "@/i18n";
 import { openLink, saveFile } from "@/lib/browser";
 import { useTask, useToday, useWide } from "@/lib/hooks";
@@ -32,17 +31,14 @@ type TaxEntry = FunctionReturnType<
 export function TaxesScreen() {
   const { t, locale } = useI18n();
   const router = useRouter();
-  const { tax } = useCompany();
   const current = monthOf(useToday());
   const params = useLocalSearchParams<{ month?: string }>();
   const month = params.month && isIsoMonth(params.month) ? params.month : current;
   const report = useQuery(api.reports.month, { month });
-  const entries = tax.basis === "cash" ? api.payments.listByMonth : api.invoices.listByMonth;
-  const { results, status, loadMore } = usePaginatedQuery(
-    entries,
-    { month },
-    { initialNumItems: PAGE_SIZE },
-  );
+  const entries = report?.basis === "invoice" ? api.invoices.listByMonth : api.payments.listByMonth;
+  const { results, status, loadMore } = usePaginatedQuery(entries, report ? { month } : "skip", {
+    initialNumItems: PAGE_SIZE,
+  });
   const convex = useConvex();
   const [exportCsv, exporting] = useTask(async () => {
     const rows = await fetchAll<TaxEntry>((paginationOpts) =>
@@ -130,12 +126,22 @@ export function TaxesScreen() {
                     {entry.clientName}
                   </Text>
                   <Text variant="small" tone="muted">
-                    {`${entry.number} · ${formatDate(entry.date, locale)}`}
+                    {[
+                      entry.number,
+                      formatDate(entry.date, locale),
+                      entry.kind === "adjustment" ? t.taxes.adjustment : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </Text>
                 </View>
                 <View>
                   <Text variant="strong" align="right">
-                    {formatMoney(entry.awgCents, "AWG", locale)}
+                    {formatMoney(
+                      entry.kind === "adjustment" ? entry.awgTaxableCents : entry.awgCents,
+                      "AWG",
+                      locale,
+                    )}
                   </Text>
                   {entry.currency === "AWG" ? null : (
                     <Text variant="small" tone="muted" align="right">
@@ -150,7 +156,7 @@ export function TaxesScreen() {
           <EmptyState
             icon="receipt"
             title={t.taxes.noEntries}
-            text={tax.regime === "standard" ? t.taxes.noEntriesText : undefined}
+            text={report?.regime === "standard" ? t.taxes.noEntriesText : undefined}
           />
         )}
         <LoadMore status={status} loadMore={loadMore} />

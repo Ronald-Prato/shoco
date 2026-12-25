@@ -39,12 +39,14 @@ export function pickImage(): Promise<File | null> {
 
 const MAX_SIDE = 800;
 
+export type LogoImage = { bytes: ArrayBuffer; url: string; width: number; height: number };
+
 /** Any image the browser can show, as a PNG small enough for a crisp logo. Null if unreadable. */
-export async function toLogoPng(file: File): Promise<ArrayBuffer | null> {
-  const url = URL.createObjectURL(file);
+export async function toLogoPng(file: File): Promise<LogoImage | null> {
+  const source = URL.createObjectURL(file);
   try {
     const image = new Image();
-    image.src = url;
+    image.src = source;
     await image.decode();
     const scale = Math.min(1, MAX_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement("canvas");
@@ -52,11 +54,13 @@ export async function toLogoPng(file: File): Promise<ArrayBuffer | null> {
     canvas.height = Math.round(image.naturalHeight * scale);
     canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
-    return blob ? await blob.arrayBuffer() : null;
+    if (!blob) return null;
+    const { width, height } = canvas;
+    return { bytes: await blob.arrayBuffer(), url: URL.createObjectURL(blob), width, height };
   } catch {
     return null;
   } finally {
-    URL.revokeObjectURL(url);
+    URL.revokeObjectURL(source);
   }
 }
 

@@ -49,12 +49,14 @@ export function EditorFields({
   const e = t.editor;
   const { tax } = useCompany();
   const { totals, currency } = document;
-  const [showExempt, setShowExempt] = useState(() => form.lines.some((line) => line.exempt));
+  const [offerExempt, setOfferExempt] = useState(false);
+  // A saved item may bring its own exemption.
+  const showExempt = offerExempt || form.lines.some((line) => line.exempt);
   const set = <Key extends keyof EditorForm>(key: Key) => {
     return (value: EditorForm[Key]) => onChange((before) => ({ ...before, [key]: value }));
   };
   const toggleExempt = (shown: boolean) => {
-    setShowExempt(shown);
+    setOfferExempt(shown);
     if (!shown) {
       onChange((before) => ({
         ...before,

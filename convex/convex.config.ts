@@ -1,6 +1,7 @@
 import google from "@convex-dev/auth/components/google/convex.config.js";
 import password from "@convex-dev/auth/components/password/convex.config.js";
 import username from "@convex-dev/auth/components/username/convex.config.js";
+import aggregate from "@convex-dev/aggregate/convex.config.js";
 import auth from "@convex-dev/auth/convex.config.js";
 import rateLimiter from "@convex-dev/rate-limiter/convex.config.js";
 import { defineApp } from "convex/server";
@@ -21,6 +22,7 @@ app.use(auth);
 app.use(password);
 app.use(username);
 app.use(rateLimiter);
+app.use(aggregate);
 // Google's redirect URI is <deployment>.convex.site/oauth/google/callback.
 app.use(google, {
   httpPrefix: "/oauth/google",

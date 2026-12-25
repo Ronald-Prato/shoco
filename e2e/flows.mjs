@@ -127,9 +127,22 @@ export const flows = {
     await chooser.setFiles({ name: "logo.png", mimeType: "image/png", buffer: LOGO });
     await button(page, "Remove logo").waitFor();
     await page.getByRole("radio", { name: "Classic" }).click();
-    await page.getByRole("radio", { name: "Editorial" }).click();
+    // Keys work as in any other group of options.
+    await page.getByRole("radio", { name: "Modern" }).focus();
+    await page.keyboard.press("ArrowRight");
+    const editorial = page.getByRole("radio", { name: "Editorial", checked: true });
+    await editorial.waitFor();
+    // Nothing is saved yet, so a link asks first.
+    await page.getByRole("link", { name: "Clients" }).click();
+    await button(page.getByRole("dialog", { name: "Leave without saving?" }), "Cancel").click();
+    await editorial.waitFor();
     await button(page, "Save").click();
     await page.getByText("Saved", { exact: true }).waitFor();
+    await page.getByRole("link", { name: "Clients" }).click();
+    await page.getByRole("heading", { name: "Clients", level: 1 }).waitFor();
+    await page.goto(`${APP_URL}/settings?section=design`);
+    await button(page, "Remove logo").waitFor();
+    await editorial.waitFor();
 
     await page.goto(`${APP_URL}/settings?section=invoicing`);
     await field(page, "Invoice prefix").fill("2026-");
@@ -144,7 +157,19 @@ export const flows = {
     await page.getByRole("radio", { name: "USD" }).click();
     await page.getByRole("radio", { name: "Papiamento" }).click();
     await page.getByText("Draft saved").waitFor();
+
+    // A number that cannot be read is never saved as another one.
+    await field(page, "Price, line 1").fill("12..50");
+    await page.getByText("Not saved: check the highlighted numbers").waitFor();
+    // The problems come into view wherever the page is.
+    await field(page, "Notes").scrollIntoViewIfNeeded();
+    await button(page, "Issue invoice").click();
+    const problems = page.getByRole("alert");
+    await problems.getByText("Check the highlighted numbers").waitFor();
+    const { y } = await problems.boundingBox();
+    assert.ok(y >= 0 && y < 700, `The problems are out of sight, at ${y}`);
     await page.reload();
+    assert.equal(await field(page, "Price, line 1").inputValue(), "25.50");
     assert.equal(await field(page, "Description, line 1").inputValue(), "Coffee beans");
     await issue(page);
     await page.getByRole("heading", { name: "2026-00118" }).first().waitFor();

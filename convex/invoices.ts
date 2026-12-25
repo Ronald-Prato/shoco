@@ -9,7 +9,13 @@ import {
   vInvoiceStatus,
   vLine,
 } from "../shared/invoice/model";
-import { balanceOf, computeTotals, formatNumber, statusOf } from "../shared/invoice/totals";
+import {
+  balanceOf,
+  computeTotals,
+  type Creditable,
+  creditProblem,
+  formatNumber,
+} from "../shared/invoice/totals";
 import { RATE_SCALE, toAwg } from "../shared/money";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -24,7 +30,7 @@ import {
   getOwned,
 } from "./lib/functions";
 import * as input from "./lib/input";
-import { addToMonth, moveBalance } from "./lib/ledger";
+import { addToMonth, settle, trackOwed } from "./lib/ledger";
 import { limit } from "./lib/limits";
 
 export const vDraftInput = v.object({
@@ -94,10 +100,16 @@ export const list = companyQuery({
     const term = search.trim();
     const page = await (
       term
-        ? invoices.withSearchIndex("search_text", (q) => {
-            const mine = q.search("searchText", term).eq("companyId", companyId);
-            return status ? mine.eq("status", status) : mine;
-          })
+        ? invoices
+            .withSearchIndex("search_text", (q) => {
+              const mine = q.search("searchText", term).eq("companyId", companyId);
+              return status ? mine.eq("status", status) : mine;
+            })
+            .filter((q) =>
+              dueBefore
+                ? q.and(q.gt(q.field("dueDate"), ""), q.lt(q.field("dueDate"), dueBefore))
+                : true,
+            )
         : status && dueBefore
           ? invoices.withIndex("by_company_status_due", (q) =>
               q
@@ -138,25 +150,10 @@ export const get = companyQuery({
     const id = ctx.db.normalizeId("invoices", args.id);
     const invoice = id && (await ctx.db.get("invoices", id));
     if (!invoice || invoice.companyId !== ctx.company._id) return null;
-    const [payments, events, credits] = await Promise.all([
-      ctx.db
-        .query("payments")
-        .withIndex("by_invoice", (q) => q.eq("invoiceId", invoice._id))
-        .take(200),
-      ctx.db
-        .query("events")
-        .withIndex("by_invoice", (q) => q.eq("invoiceId", invoice._id))
-        .order("desc")
-        .take(50),
-      ctx.db
-        .query("invoices")
-        .withIndex("by_credited_invoice", (q) => q.eq("creditOf.invoiceId", invoice._id))
-        .take(50),
-    ]);
     return {
       ...(await summary(ctx, invoice)),
       document: await documentOf(ctx, invoice, ctx.company),
-      logo: await logoView(ctx, invoice.logo ?? ctx.company.logo),
+      logo: await logoView(ctx, invoice.logo),
       clientId: invoice.clientId ?? null,
       creditOf: invoice.creditOf ?? null,
       issuedAt: invoice.issuedAt ?? null,
@@ -164,30 +161,58 @@ export const get = companyQuery({
       creditedCents: invoice.creditedCents,
       shareToken: invoice.shareToken ?? null,
       pdfUrl: invoice.pdfId ? await ctx.storage.getUrl(invoice.pdfId) : null,
-      payments: payments.map(({ _id, date, amountCents, method, reference }) => ({
-        _id,
-        date,
-        amountCents,
-        method,
-        reference: reference ?? null,
-      })),
-      events: events.map(({ _id, _creationTime, type, amountCents, detail }) => ({
+    };
+  },
+});
+
+/** The credit notes of an invoice, drafts included, newest first. */
+export const listCredits = companyQuery({
+  args: { id: v.id("invoices"), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { id, paginationOpts }) => {
+    await getOwned(ctx, "invoices", id);
+    const page = await ctx.db
+      .query("invoices")
+      .withIndex("by_credited_invoice", (q) => q.eq("creditOf.invoiceId", id))
+      .order("desc")
+      .paginate(paginationOpts);
+    return { ...page, page: await Promise.all(page.page.map((row) => summary(ctx, row))) };
+  },
+});
+
+/** What happened to a document, newest first. */
+export const listEvents = companyQuery({
+  args: { id: v.id("invoices"), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { id, paginationOpts }) => {
+    await getOwned(ctx, "invoices", id);
+    const page = await ctx.db
+      .query("events")
+      .withIndex("by_invoice", (q) => q.eq("invoiceId", id))
+      .order("desc")
+      .paginate(paginationOpts);
+    return {
+      ...page,
+      page: page.page.map(({ _id, _creationTime, type, amountCents, detail }) => ({
         _id,
         at: _creationTime,
         type,
         amountCents: amountCents ?? null,
         detail: detail ?? null,
       })),
-      credits: credits.map(({ _id, key, number, status, totals }) => ({
-        _id,
-        key,
-        number: number ?? null,
-        status,
-        totalCents: totals.totalCents,
-      })),
     };
   },
 });
+
+function creditableOf({
+  totals,
+  creditedCents,
+  creditedTaxableCents,
+}: Doc<"invoices">): Creditable {
+  return {
+    totalCents: totals.totalCents - creditedCents,
+    taxableCents: totals.taxableCents - creditedTaxableCents,
+    exemptCents: totals.exemptCents - (creditedCents - creditedTaxableCents),
+  };
+}
 
 /** The saved draft behind an editor, or null before its first save. */
 export const draft = companyQuery({
@@ -202,7 +227,7 @@ export const draft = companyQuery({
       status: invoice.status,
       creditOf: invoice.creditOf ?? null,
       /** The most a credit note may still take off its invoice. */
-      creditableCents: original ? original.totals.totalCents - original.creditedCents : null,
+      creditable: original && creditableOf(original),
       input: {
         clientId: invoice.clientId,
         issueDate: invoice.issueDate,
@@ -240,7 +265,7 @@ async function writeDraft(ctx: CompanyMutationCtx, key: string, draft: DraftInpu
     language: draft.language,
     lines,
     discountBps,
-    totals: computeTotals(lines, discountBps, ctx.company.tax.regime),
+    totals: computeTotals(lines, discountBps),
     reference: input.optional(draft.reference, "reference"),
     notes: input.longText(draft.notes, "notes"),
     paymentInstructions: input.longText(draft.paymentInstructions, "paymentInstructions"),
@@ -258,6 +283,7 @@ async function writeDraft(ctx: CompanyMutationCtx, key: string, draft: DraftInpu
     status: "draft",
     paidCents: 0,
     creditedCents: 0,
+    creditedTaxableCents: 0,
     ...fields,
   });
 }
@@ -307,13 +333,36 @@ async function applyCredit(ctx: CompanyMutationCtx, credit: Doc<"invoices">, num
   if (original.currency !== credit.currency || original.awgRate !== credit.awgRate) {
     fail("invalidInput", "currency");
   }
-  const creditedCents = original.creditedCents + credit.totals.totalCents;
-  const { totalCents } = original.totals;
-  if (creditedCents > totalCents) fail("creditTooLarge");
-  const after = { ...original, creditedCents };
-  const status = statusOf({ totalCents, paidCents: original.paidCents, creditedCents });
-  await ctx.db.patch("invoices", original._id, { creditedCents, status });
-  await moveBalance(ctx, ctx.company._id, original, after);
+  const left = creditableOf(original);
+  const problem = creditProblem(credit.totals, left);
+  if (problem) fail(problem);
+  // Within the rounding that creditProblem allows, never beyond what the invoice had.
+  const taxable = Math.min(
+    left.taxableCents,
+    Math.max(credit.totals.taxableCents, credit.totals.totalCents - left.exemptCents),
+  );
+  const { awgCents, awgTaxableCents } = await settle(ctx, original, {
+    creditedCents: original.creditedCents + credit.totals.totalCents,
+    creditedTaxableCents: original.creditedTaxableCents + taxable,
+  });
+  // What was already paid now pays for other lines, so its taxable part may change.
+  if (awgTaxableCents !== 0) {
+    await ctx.db.insert("payments", {
+      companyId: ctx.company._id,
+      invoiceId: original._id,
+      requestId: credit.key,
+      kind: "adjustment",
+      date: credit.issueDate,
+      amountCents: 0,
+      awgCents,
+      awgTaxableCents,
+      reference: number,
+    });
+    await addToMonth(ctx, ctx.company._id, credit.issueDate, {
+      collectedCents: awgCents,
+      collectedTaxableCents: awgTaxableCents,
+    });
+  }
   await ctx.db.insert("events", {
     companyId: ctx.company._id,
     invoiceId: original._id,
@@ -370,7 +419,7 @@ export const issue = companyMutation({
       invoicedTaxableCents: sign * toAwg(invoice.totals.taxableCents, invoice.awgRate),
     });
     if (invoice.kind === "credit") await applyCredit(ctx, invoice, number);
-    else await moveBalance(ctx, company._id, null, invoice);
+    else await trackOwed(ctx, invoice);
 
     await ctx.db.insert("events", {
       companyId: company._id,
@@ -403,6 +452,7 @@ async function copyLines(
     paymentInstructions: source.paymentInstructions,
     paidCents: 0,
     creditedCents: 0,
+    creditedTaxableCents: 0,
     searchText: source.client?.name ?? "",
     ...fields,
   });
@@ -493,8 +543,8 @@ export const unshare = companyMutation({
   },
 });
 
-/** Notes how the document left the app: "email", "whatsapp" or "file". */
-export const markSent = companyMutation({
+/** Notes that the document was handed to another app: "email", "whatsapp" or "file". */
+export const recordHandoff = companyMutation({
   args: {
     id: v.id("invoices"),
     channel: v.union(v.literal("email"), v.literal("whatsapp"), v.literal("file")),
@@ -507,7 +557,7 @@ export const markSent = companyMutation({
       companyId: ctx.company._id,
       invoiceId: id,
       userId: ctx.userId,
-      type: "sent",
+      type: "handedOff",
       detail: channel,
     });
     return null;
@@ -536,6 +586,7 @@ export const listByMonth = companyQuery({
           return {
             _id: invoice._id,
             invoiceId: invoice._id,
+            kind: invoice.kind,
             date: invoice.issueDate,
             number: invoice.number ?? "",
             clientName: invoice.client?.name ?? "",

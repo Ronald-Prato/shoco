@@ -10,12 +10,19 @@ import { space } from "@/ui/theme";
 import { SaveBar } from "./SaveBar";
 import { useSettingsForm } from "./useSettingsForm";
 
+type From = "now" | "always";
+
 export function TaxSettings() {
   const { t } = useI18n();
   const s = t.settings;
-  const { tax } = useCompany();
+  const { tax, lastInvoiceDate } = useCompany();
   const update = useMutation(api.companies.updateTax);
-  const form = useSettingsForm(tax, (next) => update({ tax: next }));
+  // Before the first invoice there are no past months to keep.
+  const from: From = lastInvoiceDate ? "now" : "always";
+  const form = useSettingsForm({ ...tax, from }, async ({ from: start, ...next }) => {
+    await update({ tax: next, from: start });
+    return { ...next, from };
+  });
   return (
     <View style={{ maxWidth: 640, gap: space.xl }}>
       <View style={{ gap: space.sm }}>
@@ -46,8 +53,23 @@ export function TaxSettings() {
           {s.basisHint}
         </Text>
       </View>
-      {form.changed ? <Notice>{s.taxChangeNote}</Notice> : null}
-      <SaveBar changed={form.changed} saving={form.saving} onSave={form.submit} />
+      {form.changed && lastInvoiceDate ? (
+        <Notice>
+          <Segmented
+            label={s.taxFrom}
+            value={form.value.from}
+            onChange={form.set("from")}
+            options={[
+              { value: "now", label: s.taxFromNow },
+              { value: "always", label: s.taxFromAlways },
+            ]}
+          />
+          <Text variant="small">
+            {form.value.from === "now" ? s.taxFromNowText : s.taxFromAlwaysText}
+          </Text>
+        </Notice>
+      ) : null}
+      <SaveBar form={form} />
     </View>
   );
 }

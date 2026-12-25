@@ -44,13 +44,13 @@ export function sampleDocument(overrides: Partial<InvoiceDocument> = {}): Invoic
     client: { name: "Playa Kitchen NV", address: "J.E. Irausquin Blvd 45\nNoord, Aruba" },
     lines,
     discountBps: 0,
-    totals: computeTotals(lines, 0, "standard"),
+    totals: computeTotals(lines, 0),
     paymentInstructions: "Bank transfer\nAccount 0000000000\nPlease mention the invoice number.",
     branding: DEFAULT_BRANDING,
   };
   const merged = { ...base, ...overrides };
   return {
     ...merged,
-    totals: overrides.totals ?? computeTotals(merged.lines, merged.discountBps, "standard"),
+    totals: overrides.totals ?? computeTotals(merged.lines, merged.discountBps),
   };
 }

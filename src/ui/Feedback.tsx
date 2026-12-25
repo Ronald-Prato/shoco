@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentRef, ReactNode, Ref } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useI18n } from "@/i18n";
 import { Icon, type IconName } from "./Icon";
@@ -50,10 +50,21 @@ const NOTICE: Record<NoticeTone, { background: string; tint: string; icon: IconN
   danger: { background: color.dangerSoft, tint: color.danger, icon: "circle-alert" },
 };
 
-export function Notice({ tone = "info", children }: { tone?: NoticeTone; children: ReactNode }) {
+export function Notice({
+  tone = "info",
+  ref,
+  children,
+}: {
+  tone?: NoticeTone;
+  /** To move the focus here, which also scrolls to it and has it read out loud. */
+  ref?: Ref<ComponentRef<typeof View>>;
+  children: ReactNode;
+}) {
   const look = NOTICE[tone];
   return (
     <View
+      ref={ref}
+      tabIndex={ref ? -1 : undefined}
       style={[styles.notice, { backgroundColor: look.background }]}
       role={tone === "danger" ? "alert" : undefined}
     >

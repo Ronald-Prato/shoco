@@ -5,6 +5,7 @@ import {
   formatAmount,
   formatQuantity,
   lineTotal,
+  mulDiv,
   parseMoney,
   parsePercent,
   parseQuantity,
@@ -23,16 +24,33 @@ describe("money", () => {
     ["0,05", 5],
     [".5", 50],
     ["12 000", 1_200_000],
+    ["1.250.000", 125_000_000],
+    ["1250.", 125_000],
   ])("reads %s", (input, cents) => expect(parseMoney(input)).toBe(cents));
 
-  it.each(["", "abc", "-5", "1.2345", "1e5", "999999999999"])("rejects %j", (input) =>
-    expect(parseMoney(input)).toBeNull(),
-  );
+  it.each([
+    "",
+    ".",
+    "abc",
+    "-5",
+    "1.2345",
+    "1e5",
+    "999999999999",
+    "12..50",
+    "12.50.",
+    "1,2,3",
+    "12,50.00",
+    "1.250.50",
+    "1 2",
+    "0.125",
+  ])("rejects %j", (input) => expect(parseMoney(input)).toBeNull());
 
   it("reads quantities and percentages", () => {
     expect(parseQuantity("1.125")).toBe(1125);
     expect(parseQuantity("2,5")).toBe(2500);
+    expect(parseQuantity("1,250.5")).toBe(1_250_500);
     expect(parseQuantity("1.2345")).toBeNull();
+    expect(parseQuantity("1..5")).toBeNull();
     expect(parsePercent("12.5")).toBe(1250);
     expect(parsePercent("101")).toBeNull();
   });
@@ -48,6 +66,8 @@ describe("money", () => {
     expect(lineTotal(1_500, 12_345)).toBe(18_518);
     expect(applyBps(-50, 100)).toBe(-1);
     expect(toAwg(10_000, 17_900)).toBe(17_900);
+    // The product, 1e20 + 1e10, does not fit in a number.
+    expect(mulDiv(10_000_000_001, 10_000_000_000, 10_000_000_000)).toBe(10_000_000_001);
   });
 });
 

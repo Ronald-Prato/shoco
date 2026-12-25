@@ -15,7 +15,7 @@ export async function openPage(browser, viewport = DESKTOP) {
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: APP_URL });
   const page = await context.newPage();
   // Generous on purpose: machines that run CI are slow, and a passing flow never waits this long.
-  page.setDefaultTimeout(30_000);
+  page.setDefaultTimeout(process.env.CI ? 30_000 : 8_000);
   const problems = [];
   page.on("pageerror", (error) => problems.push(String(error)));
   page.on("console", (message) => {

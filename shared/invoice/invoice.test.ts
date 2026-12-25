@@ -8,7 +8,7 @@ import { DEFAULT_BRANDING, type Line } from "./model";
 import { pdfFileName } from "./fileName";
 import { renderInvoicePdf } from "./pdf";
 import { measure, sanitize, wrap } from "./text";
-import { balanceOf, computeTotals, statusOf, taxableShare } from "./totals";
+import { balanceOf, computeTotals, creditProblem, statusOf, taxableCollected } from "./totals";
 
 const line = (unitPriceCents: number, taxCategory: Line["taxCategory"] = "taxable"): Line => ({
   description: "Item",
@@ -19,7 +19,7 @@ const line = (unitPriceCents: number, taxCategory: Line["taxCategory"] = "taxabl
 
 describe("totals", () => {
   it("spreads the discount over taxable and exempt lines without losing a cent", () => {
-    const totals = computeTotals([line(3333), line(6667, "exempt")], 1250, "standard");
+    const totals = computeTotals([line(3333), line(6667, "exempt")], 1250);
     expect(totals).toEqual({
       subtotalCents: 10_000,
       discountCents: 1250,
@@ -29,19 +29,27 @@ describe("totals", () => {
     });
   });
 
-  it("has no taxable turnover under the small business exemption", () => {
-    expect(computeTotals([line(5000)], 0, "small")).toMatchObject({
-      taxableCents: 0,
-      exemptCents: 5000,
-    });
+  it("collects the taxable part in proportion to what is left after credit notes", () => {
+    const invoice = { totalCents: 10_000, taxableCents: 3333 };
+    const paid = (paidCents: number, creditedCents = 0, creditedTaxableCents = 0) =>
+      taxableCollected({ ...invoice, paidCents, creditedCents, creditedTaxableCents });
+    expect(paid(3333)).toBe(1111);
+    expect(paid(10_000)).toBe(3333);
+    // All the exempt lines were credited: everything that is left is taxable.
+    expect(paid(1000, 6667)).toBe(1000);
+    // Paid in full before that credit note. The part to refund is exempt.
+    expect(paid(10_000, 6667)).toBe(3333);
+    expect(paid(0, 10_000, 3333)).toBe(0);
   });
 
-  it("splits partial payments so their taxable parts add up", () => {
-    const totals = { totalCents: 10_000, taxableCents: 3333 };
-    const first = taxableShare(totals, 0, 3333);
-    const second = taxableShare(totals, 3333, 3333);
-    const third = taxableShare(totals, 6666, 3334);
-    expect(first + second + third).toBe(3333);
+  it("accepts credit notes only for what is left of each kind", () => {
+    const left = { totalCents: 10_000, taxableCents: 4000, exemptCents: 6000 };
+    const credit = (taxableCents: number, exemptCents: number) =>
+      creditProblem({ totalCents: taxableCents + exemptCents, taxableCents, exemptCents }, left);
+    expect(credit(4000, 6000)).toBeNull();
+    expect(credit(4001, 5000)).toBeNull();
+    expect(credit(5000, 0)).toBe("creditCategory");
+    expect(credit(4000, 6001)).toBe("creditTooLarge");
   });
 
   it("derives balance and status", () => {

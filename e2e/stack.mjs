@@ -39,17 +39,18 @@ function run(command, args, options) {
   });
 }
 
-/** A copy of the backend, so the .env.local of the project is never touched. */
+/**
+ * A copy of the backend, so the .env.local of the project is never touched. It
+ * always starts with an empty database: old rows may not fit a schema that changed.
+ */
 async function startBackend() {
+  await rm(BACKEND, { recursive: true, force: true });
   await mkdir(BACKEND, { recursive: true });
   for (const name of ["convex", "shared"]) {
-    await rm(join(BACKEND, name), { recursive: true, force: true });
     await cp(join(ROOT, name), join(BACKEND, name), { recursive: true });
   }
   await cp(join(ROOT, "package.json"), join(BACKEND, "package.json"));
-  await symlink(join(ROOT, "node_modules"), join(BACKEND, "node_modules")).catch((error) => {
-    if (error.code !== "EEXIST") throw error;
-  });
+  await symlink(join(ROOT, "node_modules"), join(BACKEND, "node_modules"));
   const env = { ...process.env, CONVEX_AGENT_MODE: "anonymous" };
   const child = spawn(CONVEX, ["dev", "--typecheck", "disable", "--tail-logs", "disable"], {
     cwd: BACKEND,
@@ -82,6 +83,8 @@ async function startBackend() {
       // Already gone.
     }
   };
+  // It runs in a process group of its own, so it would outlive this process.
+  process.on("exit", stop);
   await ready.catch((error) => {
     stop();
     throw error;
@@ -152,12 +155,7 @@ export async function startStack({ rebuild = true } = {}) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const stack = await startStack({ rebuild: !process.argv.includes("--keep") });
+  for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(0));
+  await startStack({ rebuild: !process.argv.includes("--keep") });
   console.log(`Ready at ${APP_URL}. Press Ctrl+C to stop.`);
-  for (const signal of ["SIGINT", "SIGTERM"]) {
-    process.on(signal, () => {
-      stack.stop();
-      process.exit(0);
-    });
-  }
 }

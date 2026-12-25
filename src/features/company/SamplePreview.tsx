@@ -1,18 +1,18 @@
 import { useMemo } from "react";
 import { addDays } from "@shared/dates";
 import { sampleDocument } from "@shared/invoice/fixture";
-import type { Branding } from "@shared/invoice/model";
 import { formatNumber } from "@shared/invoice/totals";
 import { InvoicePreview } from "@/features/invoices/InvoicePreview";
 import { useI18n } from "@/i18n";
 import { useToday } from "@/lib/hooks";
 import { useCompany } from "./CompanyContext";
+import type { Design } from "./useDesign";
 
 /** An invented sale on the real letterhead of the business. */
-export function SamplePreview({ branding }: { branding: Branding }) {
+export function SamplePreview({ design: { branding, logo } }: { design: Design }) {
   const { t } = useI18n();
   const today = useToday();
-  const { issuer, invoicing, nextInvoice, logo } = useCompany();
+  const { issuer, invoicing, nextInvoice } = useCompany();
   const document = useMemo(
     () =>
       sampleDocument({

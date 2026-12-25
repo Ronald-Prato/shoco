@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { api } from "@convex/_generated/api";
 import { TERMS_VERSION } from "@shared/legal";
-import { CompanyProvider, useCompany } from "@/features/company/CompanyContext";
+import { CompanyProvider } from "@/features/company/CompanyContext";
 import { DesignEditor } from "@/features/company/DesignEditor";
 import {
   EMPTY_ISSUER,
@@ -14,6 +14,7 @@ import {
   IssuerForm,
 } from "@/features/company/IssuerForm";
 import { SamplePreview } from "@/features/company/SamplePreview";
+import { useDesign } from "@/features/company/useDesign";
 import { LanguageSwitch } from "@/features/shell/LanguageSwitch";
 import { useI18n } from "@/i18n";
 import { useTask, useWide } from "@/lib/hooks";
@@ -161,25 +162,24 @@ function DesignStep() {
   const { t } = useI18n();
   const router = useRouter();
   const wide = useWide();
-  const company = useCompany();
-  const save = useMutation(api.companies.updateBranding);
-  const [branding, setBranding] = useState(company.branding);
+  const { saved, save } = useDesign();
+  const [design, setDesign] = useState(saved);
   const [finish, busy] = useTask(async () => {
-    await save({ branding });
+    await save(design);
     router.replace("/home");
   });
   return (
     <Frame title={t.welcome.designTitle} text={t.welcome.designText} step={2}>
       <View style={wide ? styles.columns : styles.stack}>
         <View style={wide ? styles.column : styles.stack}>
-          <DesignEditor value={branding} onChange={setBranding} />
+          <DesignEditor value={design} onChange={setDesign} />
           <View style={styles.actions}>
             <Button label={t.welcome.finish} onPress={finish} loading={busy} />
             <Button kind="ghost" label={t.welcome.skip} href="/home" />
           </View>
         </View>
         <View style={[styles.preview, wide && styles.flex]}>
-          <SamplePreview branding={branding} />
+          <SamplePreview design={design} />
         </View>
       </View>
     </Frame>

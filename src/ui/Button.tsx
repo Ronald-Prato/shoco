@@ -8,7 +8,7 @@ type Kind = "brand" | "primary" | "secondary" | "ghost" | "danger";
 
 type Look = { background: string; hover: string; border: string; text: string };
 const LOOKS: Record<Kind, Look> = {
-  /** Reserved for “New invoice”, the one action that is always at hand. */
+  /** For “New invoice”, always at hand, and for the main action on a dark surface. */
   brand: { background: color.sun, hover: "#F7B916", border: color.sun, text: color.ink },
   primary: { background: color.ink, hover: "#2A3B37", border: color.ink, text: color.surface },
   secondary: {

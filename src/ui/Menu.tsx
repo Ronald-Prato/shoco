@@ -1,3 +1,4 @@
+import { type Href, Link } from "expo-router";
 import { type ComponentRef, type ReactNode, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { IconButton, type WebState } from "./Button";
@@ -5,7 +6,9 @@ import { Icon, type IconName } from "./Icon";
 import { Text } from "./Text";
 import { color, radius, space } from "./theme";
 
-export type MenuItem = { label: string; icon: IconName; danger?: boolean; onPress: () => void };
+export type MenuItem = { label: string; icon: IconName; danger?: boolean } & (
+  { onPress: () => void; href?: undefined } | { href: Href; onPress?: undefined }
+);
 
 const WIDTH = 248;
 
@@ -49,20 +52,34 @@ export function Menu({ label, items, trigger }: MenuProps) {
       <Modal aria-label={label} visible={position !== null} transparent onRequestClose={close}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} aria-hidden tabIndex={-1} />
         <View role="menu" aria-label={label} style={[styles.menu, position]}>
-          {items.map((item) => (
-            <Pressable
-              key={item.label}
-              role="menuitem"
-              onPress={() => {
-                close();
-                item.onPress();
-              }}
-              style={(state: WebState) => [styles.item, state.hovered && styles.hovered]}
-            >
-              <Icon name={item.icon} tint={item.danger ? color.danger : color.muted} />
-              <Text tone={item.danger ? "danger" : "ink"}>{item.label}</Text>
-            </Pressable>
-          ))}
+          {items.map((item) => {
+            const row = (
+              <Pressable
+                key={item.label}
+                role="menuitem"
+                onPress={() => {
+                  close();
+                  item.onPress?.();
+                }}
+                style={styles.item}
+              >
+                {(state: WebState) => (
+                  <>
+                    {state.hovered ? <View style={styles.hovered} /> : null}
+                    <Icon name={item.icon} tint={item.danger ? color.danger : color.muted} />
+                    <Text tone={item.danger ? "danger" : "ink"}>{item.label}</Text>
+                  </>
+                )}
+              </Pressable>
+            );
+            return item.href ? (
+              <Link key={item.label} href={item.href} onPress={close} asChild>
+                {row}
+              </Link>
+            ) : (
+              row
+            );
+          })}
         </View>
       </Modal>
     </View>
@@ -89,5 +106,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     borderRadius: radius.sm + 2,
   },
-  hovered: { backgroundColor: color.canvas },
+  hovered: {
+    position: "absolute",
+    inset: 0,
+    borderRadius: radius.sm + 2,
+    backgroundColor: color.canvas,
+  },
 });

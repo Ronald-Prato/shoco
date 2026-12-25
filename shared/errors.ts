@@ -9,6 +9,7 @@ export const APP_ERROR_CODES = [
   "notIssued",
   "incomplete",
   "creditTooLarge",
+  "creditCategory",
   "paymentTooLarge",
   "numberTaken",
   "invalidImage",

@@ -3,25 +3,29 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@convex/_generated/api";
 import type { DraftInput } from "./form";
 
-export type SaveState = "untouched" | "pending" | "saving" | "saved" | "failed";
+/** "invalid" waits for a number to be corrected. */
+export type SaveState = "invalid" | "untouched" | "pending" | "saving" | "saved" | "failed";
 
 const DELAY = 700;
 
 /**
  * Saves the draft a moment after the last change. A new invoice is only
  * created once something is typed, so opening the editor leaves nothing behind.
+ *
+ * While a number cannot be read (`valid` is false) nothing is saved, and the last
+ * good version stays: saving a guess would silently change an amount.
  */
-export function useAutosave(key: string, draft: DraftInput) {
+export function useAutosave(key: string, draft: DraftInput, valid: boolean) {
   const saveDraft = useMutation(api.invoices.saveDraft);
   const text = JSON.stringify(draft);
-  const latest = useRef({ draft, text });
+  const latest = useRef({ draft, text, valid });
   const savedText = useRef(text);
   const paused = useRef(false);
   const [state, setState] = useState<SaveState>("untouched");
 
   const flush = useCallback(async () => {
-    const { draft: current, text: currentText } = latest.current;
-    if (paused.current || currentText === savedText.current) return;
+    const { draft: current, text: currentText, valid: saveable } = latest.current;
+    if (paused.current || !saveable || currentText === savedText.current) return;
     const before = savedText.current;
     savedText.current = currentText;
     setState("saving");
@@ -37,14 +41,14 @@ export function useAutosave(key: string, draft: DraftInput) {
   }, [key, saveDraft]);
 
   useEffect(() => {
-    latest.current = { draft, text };
-    if (text === savedText.current) return;
+    latest.current = { draft, text, valid };
+    if (!valid || text === savedText.current) return;
     setState("pending");
     const timer = setTimeout(() => void flush(), DELAY);
     return () => clearTimeout(timer);
     // `draft` changes identity on every render; `text` says whether it really changed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text, flush]);
+  }, [text, valid, flush]);
 
   // Leaving the page or hiding the tab saves what is still waiting.
   useEffect(() => {
@@ -61,5 +65,5 @@ export function useAutosave(key: string, draft: DraftInput) {
     paused.current = value;
   }, []);
 
-  return { state, retry: flush, pause };
+  return { state: valid ? state : ("invalid" as const), retry: flush, pause };
 }

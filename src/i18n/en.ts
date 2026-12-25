@@ -160,7 +160,7 @@ export const en = {
     creditFor: (number: string) => `Credit note for ${number}`,
     saving: "Saving",
     saved: "Draft saved",
-    unsaved: "Not saved yet",
+    waiting: "Not saved: check the highlighted numbers",
     saveFailed: "Could not save",
     details: "Details",
     preview: "Preview",
@@ -260,12 +260,12 @@ export const en = {
     refundDue: "To refund",
     paidInFull: "Paid in full",
     total: "Total",
+    netTotal: "Total after credit notes",
     credited: "Credited",
     paid: "Paid",
     dueOn: (date: string) => `Due ${date}`,
     overdueSince: (date: string) => `Overdue since ${date}`,
     payments: "Payments",
-    noPayments: "No payments yet",
     refund: "Refund",
     removePayment: "Remove payment",
     removePaymentTitle: "Remove this payment?",
@@ -277,7 +277,7 @@ export const en = {
     history: "History",
     events: {
       issued: "Issued",
-      sent: "Sent",
+      handedOff: "Shared",
       shared: "Public link created",
       unshared: "Public link turned off",
       payment: "Payment recorded",
@@ -285,12 +285,14 @@ export const en = {
       paymentRemoved: "Payment removed",
       credited: "Credited",
     },
-    channels: { email: "by email", whatsapp: "by WhatsApp", file: "as a file" } as Record<
-      string,
-      string
-    >,
+    channels: {
+      email: "Opened in your email",
+      whatsapp: "Opened in WhatsApp",
+      file: "PDF shared",
+    } as Record<string, string>,
     previewLabel: (title: string) => `Preview of ${title}`,
   },
+  viewer: { open: "Enlarge", zoomIn: "Zoom in", zoomOut: "Zoom out" },
   payment: {
     title: "Record payment",
     refundTitle: "Record refund",
@@ -385,6 +387,7 @@ export const en = {
     entries: "What counts this month",
     noEntries: "Nothing counted this month",
     noEntriesText: "Even with no turnover, a registered business files a return every month.",
+    adjustment: "taxable part changed by a credit note",
     export: "Export CSV",
     openBoi: "Open BOi",
     disclaimer:
@@ -439,7 +442,11 @@ export const en = {
     bases: { cash: "When I am paid", invoice: "When I invoice" },
     basisHint:
       "The cash basis is the default. The invoice basis needs permission from the tax inspector.",
-    taxChangeNote: "Changing this recalculates the estimate for past months too.",
+    taxFrom: "Apply it to",
+    taxFromNow: "This month onwards",
+    taxFromAlways: "Every month",
+    taxFromNowText: "Earlier months keep the settings they had.",
+    taxFromAlwaysText: "Use it to correct a mistake. Earlier estimates are worked out again.",
     account: "Your account",
     records: "Your records",
     recordsText:
@@ -457,6 +464,10 @@ export const en = {
     deleteWord: "DELETE",
     deleted: "Your account was deleted",
     unsaved: "You have unsaved changes",
+    discard: "Discard",
+    leaveTitle: "Leave without saving?",
+    leaveText: "Your changes on this page will be lost.",
+    leave: "Leave without saving",
   },
   languages: { en: "English", nl: "Dutch", pap: "Papiamento" },
   legal: {
@@ -476,6 +487,8 @@ export const en = {
     notIssued: "Issue the document first.",
     incomplete: "Some required details are missing.",
     creditTooLarge: "You cannot credit more than was invoiced.",
+    creditCategory:
+      "Credit each line as it was invoiced: taxable lines as taxable and exempt lines as exempt.",
     paymentTooLarge: "That is more than the balance.",
     numberTaken: "That number is already in use. Change the prefix in settings.",
     invalidImage: "Use a PNG or JPG image under 1 MB.",
