@@ -46,7 +46,7 @@ export function Menu({ label, items, trigger }: MenuProps) {
       ) : (
         <IconButton icon="ellipsis" label={label} onPress={open} expanded={position !== null} />
       )}
-      <Modal visible={position !== null} transparent onRequestClose={close}>
+      <Modal aria-label={label} visible={position !== null} transparent onRequestClose={close}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} aria-hidden tabIndex={-1} />
         <View role="menu" aria-label={label} style={[styles.menu, position]}>
           {items.map((item) => (

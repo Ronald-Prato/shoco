@@ -18,10 +18,17 @@ type DialogProps = {
 export function Dialog({ title, visible, onClose, children, actions }: DialogProps) {
   const { t } = useI18n();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    // On the web, Modal already is the element with the dialog role: it only needs a name.
+    <Modal
+      aria-label={title}
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} aria-hidden tabIndex={-1} />
-        <View role="dialog" aria-modal aria-label={title} style={styles.panel}>
+        <View style={styles.panel}>
           <View style={styles.header}>
             <Text variant="heading" level={2} style={styles.title}>
               {title}
