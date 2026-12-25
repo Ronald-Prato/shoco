@@ -1,8 +1,7 @@
 import { useMutation } from "convex/react";
 import { View } from "react-native";
 import { api } from "@convex/_generated/api";
-import { unprintableAnywhere } from "@shared/invoice/text";
-import { formatNumber } from "@shared/invoice/totals";
+import { formatNumber, isPrefix } from "@shared/invoice/totals";
 import { LIMITS } from "@shared/limits";
 import { RATE_SCALE } from "@shared/money";
 import { useCompany } from "@/features/company/CompanyContext";
@@ -48,10 +47,7 @@ export function InvoicingSettings() {
   const terms = wholeNumber(value.termsDays, 0, 365);
   const samePrefix = value.prefix.trim() === value.creditPrefix.trim();
   const noCreditPrefix = value.creditPrefix.trim() === "";
-  const oddPrefix = (text: string) => {
-    const found = unprintableAnywhere(text);
-    return found.length > 0 ? `${t.findings.unprintable}: ${found.join(" ")}` : undefined;
-  };
+  const oddPrefix = (text: string) => (isPrefix(text.trim()) ? undefined : s.prefixCharacters);
   const prefixError = oddPrefix(value.prefix);
   const creditPrefixError = noCreditPrefix
     ? t.common.required

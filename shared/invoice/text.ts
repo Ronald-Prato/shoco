@@ -39,12 +39,6 @@ export function unprintable(text: string, family: FontFamily): string[] {
   return [...new Set(characters(text).filter((char) => printable(char, widths) === null))];
 }
 
-/** The same for text that any design may have to print. */
-export function unprintableAnywhere(text: string): string[] {
-  const families = Object.keys(FONT_METRICS) as FontFamily[];
-  return [...new Set(families.flatMap((family) => unprintable(text, family)))];
-}
-
 export function measure(
   text: string,
   family: FontFamily,

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { api } from "@convex/_generated/api";
 import type { Doc } from "@convex/_generated/dataModel";
-import { formatAmount } from "@shared/money";
+import { formatMoney } from "@shared/money";
 import { useI18n } from "@/i18n";
 import { useDebounced, useTask } from "@/lib/hooks";
 import { ArchiveFilter } from "@/ui/ArchiveFilter";
@@ -70,7 +70,7 @@ export function ItemsScreen() {
                     </Text>
                   ) : null}
                 </View>
-                <Text>{formatAmount(item.unitPriceCents, locale)}</Text>
+                <Text>{formatMoney(item.unitPriceCents, item.currency, locale)}</Text>
               </ListRow>
             ))}
           </List>

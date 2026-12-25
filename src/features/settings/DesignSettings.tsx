@@ -1,24 +1,31 @@
 import { StyleSheet, View } from "react-native";
 import { DesignEditor } from "@/features/company/DesignEditor";
 import { SamplePreview } from "@/features/company/SamplePreview";
-import { designComplete, useDesign } from "@/features/company/useDesign";
+import { type Design, designComplete, useDesign } from "@/features/company/useDesign";
 import { useWide } from "@/lib/hooks";
 import { color, radius, space } from "@/ui/theme";
 import { SaveBar } from "./SaveBar";
 import { useSettingsForm } from "./useSettingsForm";
 
+/** One level, so that every choice is followed on its own when another window saves. */
+const flat = ({ branding, ...rest }: Design) => ({ ...branding, ...rest });
+const nested = ({ logo, accentText, ...branding }: ReturnType<typeof flat>): Design => {
+  return { branding, logo, accentText };
+};
+
 export function DesignSettings() {
   const wide = useWide();
   const { saved, save } = useDesign();
-  const form = useSettingsForm(saved, save);
+  const form = useSettingsForm(flat(saved), (value) => save(nested(value)));
+  const design = nested(form.value);
   return (
     <View style={wide ? styles.columns : styles.stack}>
       <View style={[styles.stack, wide && styles.flex]}>
-        <DesignEditor value={form.value} onChange={form.setValue} />
-        <SaveBar form={form} blocked={!designComplete(form.value)} />
+        <DesignEditor value={design} onChange={(next) => form.setValue(flat(next))} />
+        <SaveBar form={form} blocked={!designComplete(design)} />
       </View>
       <View style={[styles.preview, wide && styles.flex]}>
-        <SamplePreview design={form.value} />
+        <SamplePreview design={design} />
       </View>
     </View>
   );

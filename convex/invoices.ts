@@ -354,12 +354,13 @@ export const saveDraft = companyMutation({
 });
 
 export const deleteDraft = companyMutation({
-  args: { key: v.string() },
+  args: { key: v.string(), base: v.union(v.number(), v.null()) },
   returns: v.null(),
-  handler: async (ctx, { key }) => {
+  handler: async (ctx, { key, base }) => {
     const invoice = await findByKey(ctx, key);
     if (!invoice) return null;
     if (invoice.status !== "draft") fail("notDraft");
+    if (invoice.revision !== base) fail("draftChanged");
     await ctx.db.delete("invoices", invoice._id);
     return null;
   },
@@ -562,22 +563,24 @@ export const startCredit = companyMutation({
   },
 });
 
-function randomToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(24));
-  return btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_");
-}
-
-/** Creates the public link, or returns the one that is already active. */
+/**
+ * Opens the public link. The device makes the token, so it can hand the address to
+ * another app at once: browsers only allow that right after a press.
+ */
 export const share = companyMutation({
-  args: { id: v.id("invoices") },
-  returns: v.string(),
-  handler: async (ctx, { id }) => {
+  args: { id: v.id("invoices"), token: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { id, token }) => {
     const invoice = await getOwned(ctx, "invoices", id);
     if (!invoice.number) fail("notIssued");
-    if (invoice.shareToken) return invoice.shareToken;
-    const shareToken = randomToken();
+    if (invoice.shareToken === token) return null;
+    const shareToken = input.shareToken(token);
+    const taken = await ctx.db
+      .query("invoices")
+      .withIndex("by_share_token", (q) => q.eq("shareToken", shareToken))
+      .first();
+    // Another window opened a link a moment ago, and it may have been sent already.
+    if (invoice.shareToken || taken) fail("linkChanged");
     await ctx.db.patch("invoices", id, { shareToken });
     await ctx.db.insert("events", {
       companyId: ctx.company._id,
@@ -585,7 +588,7 @@ export const share = companyMutation({
       userId: ctx.userId,
       type: "shared",
     });
-    return shareToken;
+    return null;
   },
 });
 

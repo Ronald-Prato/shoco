@@ -6,14 +6,17 @@ export function SearchField({
   value,
   onChange,
   autoFocus,
+  stretch = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   autoFocus?: boolean;
+  /** As wide as the dialog it is in, instead of sharing a row. */
+  stretch?: boolean;
 }) {
   return (
-    <View style={{ flexGrow: 1, flexBasis: 220, maxWidth: 420 }}>
+    <View style={stretch ? undefined : { flexGrow: 1, flexBasis: 220, maxWidth: 420 }}>
       <BareInput
         icon="search"
         aria-label={label}

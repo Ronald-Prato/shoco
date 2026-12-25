@@ -1,6 +1,7 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
-import { vTaxCategory } from "../shared/invoice/model";
+import { vCurrency, vTaxCategory } from "../shared/invoice/model";
+import { LIMITS } from "../shared/limits";
 import { MAX_CENTS } from "../shared/money";
 import { companyMutation, companyQuery, getOwned } from "./lib/functions";
 import * as input from "./lib/input";
@@ -30,13 +31,15 @@ export const save = companyMutation({
     id: v.optional(v.id("items")),
     description: v.string(),
     unitPriceCents: v.number(),
+    currency: vCurrency,
     taxCategory: vTaxCategory,
   },
   returns: v.id("items"),
-  handler: async (ctx, { id, description, unitPriceCents, taxCategory }) => {
+  handler: async (ctx, { id, description, unitPriceCents, currency, taxCategory }) => {
     const fields = {
-      description: input.required(description, "description", 600),
+      description: input.required(description, "description", LIMITS.description),
       unitPriceCents: input.integer(unitPriceCents, "unitPrice", 0, MAX_CENTS),
+      currency,
       taxCategory,
     };
     if (id) {

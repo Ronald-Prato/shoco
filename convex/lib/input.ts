@@ -3,8 +3,7 @@ import { isIsoDate } from "../../shared/dates";
 import { isHexColor } from "../../shared/invoice/color";
 import { LIMITS } from "../../shared/limits";
 import type { Branding, ClientSnapshot, Issuer, Line } from "../../shared/invoice/model";
-import { withinLimit } from "../../shared/invoice/totals";
-import { unprintableAnywhere } from "../../shared/invoice/text";
+import { isPrefix, withinLimit } from "../../shared/invoice/totals";
 import { BPS_SCALE, MAX_CENTS, QUANTITY_SCALE } from "../../shared/money";
 import { fail } from "./errors";
 
@@ -26,10 +25,9 @@ export function optional(
   return value === undefined ? undefined : text(value, field, max) || undefined;
 }
 
-/** Goes before every number, so it has to be printable whatever the font. */
 export function prefix(value: string, field: string): string {
   const prefix = text(value, field, LIMITS.prefix);
-  if (unprintableAnywhere(prefix).length > 0) fail("invalidInput", field);
+  if (!isPrefix(prefix)) fail("invalidInput", field);
   return prefix;
 }
 
@@ -95,6 +93,12 @@ export function discount(value: number): number {
 /** Between 1 and 5 florins to the dollar, in ten-thousandths. */
 export function usdRate(value: number): number {
   return integer(value, "usdRate", 10_000, 50_000);
+}
+
+/** Long enough that nobody can guess it. */
+export function shareToken(value: string): string {
+  if (!/^[A-Za-z0-9_-]{32}$/.test(value)) fail("invalidInput", "token");
+  return value;
 }
 
 export function clientKey(value: string): string {

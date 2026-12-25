@@ -111,7 +111,12 @@ function IssuedInvoice({ invoice }: { invoice: Detail }) {
         </View>
       </View>
       {open === "share" ? (
-        <ShareDialog invoiceId={invoice._id} source={invoice} onClose={() => setOpen(null)} />
+        <ShareDialog
+          invoiceId={invoice._id}
+          shareToken={invoice.shareToken}
+          source={invoice}
+          onClose={() => setOpen(null)}
+        />
       ) : null}
       {open === "payment" ? (
         <PaymentDialog

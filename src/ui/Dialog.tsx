@@ -27,7 +27,6 @@ export function Dialog({ title, visible, onClose, children, actions }: DialogPro
       onRequestClose={onClose}
     >
       <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} aria-hidden tabIndex={-1} />
         <View style={styles.panel}>
           <View style={styles.header}>
             <Text variant="heading" level={2} style={styles.title}>
@@ -40,6 +39,8 @@ export function Dialog({ title, visible, onClose, children, actions }: DialogPro
           </ScrollView>
           {actions ? <View style={styles.actions}>{actions}</View> : null}
         </View>
+        {/* Last, because the dialog gives the focus to the first thing in it. */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} aria-hidden tabIndex={-1} />
       </View>
     </Modal>
   );
@@ -94,6 +95,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.scrim,
   },
   panel: {
+    zIndex: 1,
     width: "100%",
     maxWidth: 480,
     maxHeight: "92%",

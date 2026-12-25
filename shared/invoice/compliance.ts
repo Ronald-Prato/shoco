@@ -19,6 +19,7 @@ export type FindingCode =
   | "futureIssueDate"
   | "supplyDate"
   | "dueBeforeIssue"
+  | "prepaidAfterIssue"
   | "noLines"
   | "lineDescription"
   | "lineQuantity"
@@ -65,6 +66,7 @@ export function checkDocument(
     block("creditBeforeInvoice");
   if (!supplyDateValid) block("supplyDate");
   if (document.dueDate && document.dueDate < document.issueDate) block("dueBeforeIssue");
+  if (document.prepaidDate && document.prepaidDate > document.issueDate) block("prepaidAfterIssue");
 
   if (document.lines.length === 0) block("noLines");
   document.lines.forEach((line, index) => {

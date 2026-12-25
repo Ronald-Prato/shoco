@@ -41,10 +41,11 @@ const PAPER = {
 } as const;
 const LOGO_HEIGHT = { s: 32, m: 46, l: 66 } as const;
 const MARGIN = 48;
-const FOOTER_HEIGHT = 58;
 const BODY = 9.5;
 const SMALL = 8;
 const LEADING = 1.42;
+const META_ROW = BODY * 1.75;
+const FOOTER_ROW = 10;
 
 type Align = "left" | "right" | "center";
 type TextStyle = { size?: number; weight?: FontWeight; color?: string; align?: Align };
@@ -57,6 +58,8 @@ class Canvas {
     readonly width: number,
     readonly height: number,
     readonly font: FontFamily,
+    /** What the foot of every page takes. */
+    readonly footerHeight: number,
   ) {}
 
   get left() {
@@ -66,7 +69,7 @@ class Canvas {
     return this.width - MARGIN;
   }
   get bottom() {
-    return this.height - FOOTER_HEIGHT;
+    return this.height - this.footerHeight;
   }
 
   add(operation: Operation) {
@@ -174,9 +177,13 @@ function drawBandHeader(context: Context) {
     });
     canvas.add({ type: "logo", x: canvas.left + pad, y, ...size });
   } else {
-    const style = { size: 18, weight: "bold", color } as const;
-    const lines = canvas.wrap(displayName(document), 270, style).slice(0, 3);
-    canvas.lines(canvas.left, (height - lines.length * 18 * LEADING) / 2, lines, style);
+    // Three lines fit at most, so a long name is written smaller.
+    const fit = [18, 14, 11, 8].map((size) => {
+      const style = { size, weight: "bold", color } as const;
+      return { style, lines: canvas.wrap(displayName(document), 270, style) };
+    });
+    const { style, lines } = fit.find(({ lines }) => lines.length <= 3) ?? fit.at(-1)!;
+    canvas.lines(canvas.left, (height - lines.length * style.size * LEADING) / 2, lines, style);
   }
   canvas.text(canvas.right, 60, facts.title, {
     size: 25,
@@ -239,15 +246,21 @@ function drawParties({ canvas, facts }: Context) {
 
   let metaY = top;
   const metaX = canvas.right - metaWidth;
-  for (const { label, value } of facts.dates) {
+  for (const { label, value } of facts.meta) {
     canvas.text(metaX, metaY + BODY, label, { color: MUTED });
-    canvas.text(canvas.right, metaY + BODY, value, { weight: "medium", align: "right" });
-    metaY += BODY * 1.75;
-  }
-  for (const { label, value } of facts.reference) {
-    canvas.text(metaX, metaY + BODY, label, { color: MUTED });
-    const lines = canvas.wrap(value, metaWidth - 66, { weight: "medium" });
-    metaY = canvas.lines(canvas.right, metaY, lines, { weight: "medium", align: "right" });
+    const style = { weight: "medium", align: "right" } as const;
+    const room = metaWidth - measure(label, canvas.font, "regular", BODY) - 8;
+    if (measure(sanitize(value, canvas.font), canvas.font, "medium", BODY) <= room) {
+      canvas.text(canvas.right, metaY + BODY, value, style);
+      metaY += META_ROW;
+    } else {
+      // Too long to go beside its label.
+      const lines = canvas.wrap(value, metaWidth, style);
+      metaY =
+        canvas.lines(canvas.right, metaY + BODY * LEADING, lines, style) +
+        META_ROW -
+        BODY * LEADING;
+    }
   }
   canvas.y = Math.max(issuerBottom, clientBottom, metaY) + 26;
 }
@@ -411,35 +424,32 @@ function drawSummary({ canvas, document, accent, facts }: Context) {
   drawParagraphs(canvas, paragraphs, beside ? besideWidth : canvas.right - canvas.left);
 }
 
-function drawFooters({ canvas, document, labels, facts }: Context) {
-  const width = canvas.right - canvas.left;
-  const note = document.footer?.trim()
-    ? canvas.wrap(document.footer, width, { size: SMALL }).slice(0, 2)
-    : [];
+/** Everything on the foot of a page, wrapped. The pages need its height from the start. */
+function footerOf(document: InvoiceDocument, facts: DocumentFacts, width: number) {
+  const { font } = document.branding;
+  const fit = (text: string, room: number) => wrap(text, font, "regular", SMALL, room);
+  const note = fit(facts.footer, width);
+  const identity = fit(facts.identity, width - 80);
+  const gap = note.length > 0 ? 8 : 0;
+  return { note, identity, gap, height: 34 + (note.length + identity.length) * FOOTER_ROW + gap };
+}
+
+function drawFooters({ canvas, labels }: Context, footer: ReturnType<typeof footerOf>) {
   const total = canvas.pages.length;
   canvas.pages.forEach((page, index) => {
-    const write = (x: number, y: number, value: string, align: Align) => {
-      const text = sanitize(value, canvas.font).replace(/\n/g, " ");
-      const textWidth = measure(text, canvas.font, "regular", SMALL);
-      const start = align === "right" ? x - textWidth : align === "center" ? x - textWidth / 2 : x;
-      page.operations.push({
-        type: "text",
-        x: start,
-        y,
-        text,
-        size: SMALL,
-        weight: "regular",
-        color: MUTED,
-      });
+    const write = (x: number, y: number, text: string, align: Align) => {
+      const width = measure(text, canvas.font, "regular", SMALL);
+      const start = align === "right" ? x - width : align === "center" ? x - width / 2 : x;
+      const style = { size: SMALL, weight: "regular", color: MUTED } as const;
+      page.operations.push({ type: "text", x: start, y, text, ...style });
     };
-    const base = canvas.height - 26;
-    note.forEach((line, row) =>
-      write(canvas.width / 2, base - 18 - (note.length - 1 - row) * 10, line, "center"),
-    );
-    const pageLabel = labels.page(index + 1, total);
-    const room = width - measure(pageLabel, canvas.font, "regular", SMALL) - 16;
-    write(canvas.left, base, canvas.wrap(facts.identity, room, { size: SMALL })[0] ?? "", "left");
-    write(canvas.right, base, pageLabel, "right");
+    const last = canvas.height - 26;
+    const { note, identity, gap } = footer;
+    const first = last - (identity.length - 1) * FOOTER_ROW;
+    identity.forEach((line, row) => write(canvas.left, first + row * FOOTER_ROW, line, "left"));
+    const top = first - gap - note.length * FOOTER_ROW;
+    note.forEach((line, row) => write(canvas.width / 2, top + row * FOOTER_ROW, line, "center"));
+    write(canvas.right, last, labels.page(index + 1, total), "right");
   });
 }
 
@@ -448,8 +458,9 @@ const HEADERS = { clean: drawCleanHeader, band: drawBandHeader, classic: drawCla
 export function layoutInvoice(document: InvoiceDocument, logo?: LogoSize): Layout {
   const { branding, language } = document;
   const { width, height } = PAPER[branding.paper];
-  const canvas = new Canvas(width, height, branding.font);
   const facts = documentFacts(document);
+  const footer = footerOf(document, facts, width - MARGIN * 2);
+  const canvas = new Canvas(width, height, branding.font, footer.height);
   const context: Context = {
     canvas,
     document,
@@ -462,7 +473,7 @@ export function layoutInvoice(document: InvoiceDocument, logo?: LogoSize): Layou
   drawParties(context);
   drawTable(context);
   drawSummary(context);
-  drawFooters(context);
+  drawFooters(context, footer);
   return {
     width,
     height,

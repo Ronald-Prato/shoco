@@ -235,9 +235,9 @@ function Editor(props: EditorProps) {
     }
   });
   const [confirmDelete, deleting] = useTask(async () => {
-    await hold();
+    const base = await hold();
     try {
-      await deleteDraft({ key: draftKey });
+      await deleteDraft({ key: draftKey, base });
     } catch (error) {
       release();
       throw error;
@@ -246,6 +246,10 @@ function Editor(props: EditorProps) {
     notify(e.deleted);
     leaveBy(() => router.replace("/invoices"));
   });
+
+  const leaveDeleted = () => {
+    void finish().then(() => leaveBy(() => router.replace("/invoices")));
+  };
 
   const issueButton = <Button label={isCredit ? e.issueCredit : e.issue} onPress={review} />;
   const formWidth = Math.min(FORM_WIDTH, wide ? width / 2 - space.xxl * 2 : width - space.lg * 2);
@@ -274,7 +278,7 @@ function Editor(props: EditorProps) {
             onRetry={() => void autosave.retry()}
           />
         </View>
-        {autosave.exists ? (
+        {autosave.deletable ? (
           <IconButton icon="trash-2" label={e.delete} onPress={() => setDialog("delete")} />
         ) : null}
         {wide ? issueButton : null}
@@ -282,7 +286,7 @@ function Editor(props: EditorProps) {
       {autosave.state === "conflict" ? (
         <View style={styles.conflict}>
           <Notice tone="warning">
-            <Text variant="strong">{e.conflictTitle}</Text>
+            <Text variant="strong">{remote ? e.conflictTitle : e.deletedTitle}</Text>
             <Text>{remote ? e.conflictText : e.conflictDeleted}</Text>
             <View style={styles.choices}>
               <Button small kind="secondary" label={e.keepMine} onPress={autosave.keepMine} />
@@ -293,7 +297,9 @@ function Editor(props: EditorProps) {
                   label={e.useOther}
                   onPress={() => void finish().then(onReopen)}
                 />
-              ) : null}
+              ) : (
+                <Button small kind="ghost" label={t.leave.confirm} onPress={leaveDeleted} />
+              )}
             </View>
           </Notice>
         </View>

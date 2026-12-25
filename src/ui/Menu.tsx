@@ -1,5 +1,5 @@
 import { type Href, Link } from "expo-router";
-import { type ComponentRef, type ReactNode, useRef, useState } from "react";
+import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { IconButton, type WebState } from "./Button";
 import { Icon, type IconName } from "./Icon";
@@ -51,7 +51,7 @@ export function Menu({ label, items, trigger }: MenuProps) {
       )}
       <Modal aria-label={label} visible={position !== null} transparent onRequestClose={close}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} aria-hidden tabIndex={-1} />
-        <View role="menu" aria-label={label} style={[styles.menu, position]}>
+        <MenuList label={label} style={position}>
           {items.map((item) => {
             const row = (
               <Pressable
@@ -80,8 +80,55 @@ export function Menu({ label, items, trigger }: MenuProps) {
               row
             );
           })}
-        </View>
+        </MenuList>
       </Modal>
+    </View>
+  );
+}
+
+const STEPS: Record<string, (index: number, count: number) => number> = {
+  ArrowDown: (index, count) => (index + 1) % count,
+  ArrowUp: (index, count) => (index - 1 + count) % count,
+  Home: () => 0,
+  End: (_, count) => count - 1,
+};
+
+/** Takes the focus when it opens, and the arrows move it. */
+function MenuList({
+  label,
+  style,
+  children,
+}: {
+  label: string;
+  style: { top: number; left: number } | null;
+  children: ReactNode;
+}) {
+  const list = useRef<ComponentRef<typeof View>>(null);
+  const items = () => {
+    const element = list.current as unknown as HTMLElement | null;
+    return [...(element?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+  };
+  useEffect(() => {
+    // A frame later, once the modal has noted where to return the focus when it closes.
+    const frame = requestAnimationFrame(() => items()[0]?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  const onKeyDown = (event: KeyboardEvent) => {
+    const step = STEPS[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const all = items();
+    all[step(all.indexOf(document.activeElement as HTMLElement), all.length)]?.focus();
+  };
+  return (
+    <View
+      ref={list}
+      role="menu"
+      aria-label={label}
+      style={[styles.menu, style]}
+      {...({ onKeyDown } as object)}
+    >
+      {children}
     </View>
   );
 }
