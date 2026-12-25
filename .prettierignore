@@ -1,0 +1,8 @@
+dist
+.expo
+node_modules
+bun.lock
+convex/_generated
+shared/invoice/fonts
+AGENTS.md
+.claude

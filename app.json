@@ -1,25 +1,19 @@
 {
   "expo": {
-    "name": "shoco",
+    "name": "Shoco",
     "slug": "shoco",
-    "version": "1.0.0",
-    "orientation": "portrait",
+    "scheme": "shoco",
+    "version": "0.1.0",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "ios": {
-      "supportsTablet": true
-    },
+    "ios": { "supportsTablet": true, "bundleIdentifier": "app.shoco.invoices" },
     "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
-      },
-      "predictiveBackGestureEnabled": false
+      "package": "app.shoco.invoices",
+      "adaptiveIcon": { "backgroundColor": "#13211E", "foregroundImage": "./assets/icon.png" }
     },
-    "web": {
-      "favicon": "./assets/favicon.png"
-    }
+    "web": { "bundler": "metro", "output": "single", "favicon": "./assets/favicon.png" },
+    "plugins": ["expo-router", "expo-font"],
+    "experiments": { "typedRoutes": true }
   }
 }
