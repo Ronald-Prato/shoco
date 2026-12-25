@@ -15,6 +15,7 @@ export type FindingCode =
   | "clientName"
   | "clientAddress"
   | "issueDate"
+  | "futureIssueDate"
   | "supplyDate"
   | "dueBeforeIssue"
   | "noLines"
@@ -29,7 +30,7 @@ export type Finding = { code: FindingCode; severity: "blocker" | "warning"; line
 
 export function checkDocument(
   document: InvoiceDocument,
-  context: { lastIssueDate?: string } = {},
+  context: { today?: string; lastIssueDate?: string } = {},
 ): Finding[] {
   const findings: Finding[] = [];
   const block = (code: FindingCode, line?: number) =>
@@ -45,6 +46,7 @@ export function checkDocument(
   const issueDateValid = isIsoDate(document.issueDate);
   const supplyDateValid = isIsoDate(document.supplyDate);
   if (!issueDateValid) block("issueDate");
+  else if (context.today && document.issueDate > context.today) block("futureIssueDate");
   if (!supplyDateValid) block("supplyDate");
   if (document.dueDate && document.dueDate < document.issueDate) block("dueBeforeIssue");
 

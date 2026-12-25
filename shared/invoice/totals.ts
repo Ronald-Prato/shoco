@@ -49,7 +49,7 @@ export function balanceOf({ totalCents, paidCents, creditedCents }: Settlement):
   return totalCents - creditedCents - paidCents;
 }
 
-export function statusOf(settlement: Settlement): Exclude<InvoiceStatus, "draft"> {
+export function statusOf(settlement: Settlement): Exclude<InvoiceStatus, "draft" | "issued"> {
   if (settlement.creditedCents >= settlement.totalCents && settlement.totalCents > 0)
     return "credited";
   return balanceOf(settlement) > 0 ? "open" : "paid";

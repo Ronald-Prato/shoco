@@ -19,6 +19,8 @@ export const vInvoiceStatus = v.union(
   v.literal("open"),
   v.literal("paid"),
   v.literal("credited"),
+  /** Only for credit notes: they are never paid or credited themselves. */
+  v.literal("issued"),
 );
 
 export const vLine = v.object({

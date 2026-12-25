@@ -1,0 +1,550 @@
+import { paginationOptsValidator } from "convex/server";
+import { type Infer, v } from "convex/values";
+import { addDays, monthOf, todayInAruba } from "../shared/dates";
+import { blockers, checkDocument } from "../shared/invoice/compliance";
+import {
+  type InvoiceStatus,
+  vCurrency,
+  vDocumentLanguage,
+  vInvoiceStatus,
+  vLine,
+} from "../shared/invoice/model";
+import { balanceOf, computeTotals, formatNumber, statusOf } from "../shared/invoice/totals";
+import { RATE_SCALE, toAwg } from "../shared/money";
+import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import type { MutationCtx } from "./_generated/server";
+import { documentOf, logoView } from "./lib/documents";
+import { fail } from "./lib/errors";
+import {
+  companyMutation,
+  type CompanyMutationCtx,
+  companyQuery,
+  type CompanyQueryCtx,
+  getOwned,
+} from "./lib/functions";
+import * as input from "./lib/input";
+import { addToMonth, moveBalance } from "./lib/ledger";
+import { limit } from "./lib/limits";
+
+export const vDraftInput = v.object({
+  clientId: v.optional(v.id("clients")),
+  issueDate: v.string(),
+  supplyDate: v.string(),
+  dueDate: v.optional(v.string()),
+  prepaidDate: v.optional(v.string()),
+  currency: vCurrency,
+  awgRate: v.number(),
+  language: vDocumentLanguage,
+  lines: v.array(vLine),
+  discountBps: v.number(),
+  reference: v.optional(v.string()),
+  notes: v.optional(v.string()),
+  paymentInstructions: v.optional(v.string()),
+  creditReason: v.optional(v.string()),
+});
+type DraftInput = Infer<typeof vDraftInput>;
+
+function balance(invoice: Doc<"invoices">): number {
+  if (invoice.kind === "credit" || invoice.status === "draft") return 0;
+  return balanceOf({
+    totalCents: invoice.totals.totalCents,
+    paidCents: invoice.paidCents,
+    creditedCents: invoice.creditedCents,
+  });
+}
+
+async function findByKey(ctx: CompanyQueryCtx, key: string): Promise<Doc<"invoices"> | null> {
+  return await ctx.db
+    .query("invoices")
+    .withIndex("by_company_key", (q) => q.eq("companyId", ctx.company._id).eq("key", key))
+    .unique();
+}
+
+async function summary(ctx: CompanyQueryCtx, invoice: Doc<"invoices">) {
+  const client =
+    invoice.client ??
+    (invoice.clientId ? await ctx.db.get("clients", invoice.clientId) : undefined);
+  return {
+    _id: invoice._id,
+    key: invoice.key,
+    kind: invoice.kind,
+    status: invoice.status,
+    number: invoice.number ?? null,
+    clientName: client?.name ?? null,
+    issueDate: invoice.issueDate,
+    dueDate: invoice.dueDate ?? null,
+    currency: invoice.currency,
+    totalCents: invoice.totals.totalCents,
+    balanceCents: balance(invoice),
+  };
+}
+
+export const list = companyQuery({
+  args: {
+    search: v.string(),
+    status: v.optional(vInvoiceStatus),
+    /** With status "open": only invoices due before this date. */
+    dueBefore: v.optional(v.string()),
+    paginationOpts: paginationOptsValidator,
+  },
+  handler: async (ctx, { search, status, dueBefore, paginationOpts }) => {
+    const companyId = ctx.company._id;
+    const invoices = ctx.db.query("invoices");
+    const term = search.trim();
+    const page = await (
+      term
+        ? invoices.withSearchIndex("search_text", (q) => {
+            const mine = q.search("searchText", term).eq("companyId", companyId);
+            return status ? mine.eq("status", status) : mine;
+          })
+        : status && dueBefore
+          ? invoices.withIndex("by_company_status_due", (q) =>
+              q
+                .eq("companyId", companyId)
+                .eq("status", status)
+                .gt("dueDate", "")
+                .lt("dueDate", dueBefore),
+            )
+          : status
+            ? invoices
+                .withIndex("by_company_status_due", (q) =>
+                  q.eq("companyId", companyId).eq("status", status),
+                )
+                .order("desc")
+            : invoices.withIndex("by_company", (q) => q.eq("companyId", companyId)).order("desc")
+    ).paginate(paginationOpts);
+    return { ...page, page: await Promise.all(page.page.map((row) => summary(ctx, row))) };
+  },
+});
+
+export const listByClient = companyQuery({
+  args: { clientId: v.id("clients"), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { clientId, paginationOpts }) => {
+    await getOwned(ctx, "clients", clientId);
+    const page = await ctx.db
+      .query("invoices")
+      .withIndex("by_client", (q) => q.eq("clientId", clientId))
+      .order("desc")
+      .paginate(paginationOpts);
+    return { ...page, page: await Promise.all(page.page.map((row) => summary(ctx, row))) };
+  },
+});
+
+export const get = companyQuery({
+  args: { id: v.string() },
+  handler: async (ctx, args) => {
+    // The id comes from the address bar, so a mistyped one means "not found", not a crash.
+    const id = ctx.db.normalizeId("invoices", args.id);
+    const invoice = id && (await ctx.db.get("invoices", id));
+    if (!invoice || invoice.companyId !== ctx.company._id) return null;
+    const [payments, events, credits] = await Promise.all([
+      ctx.db
+        .query("payments")
+        .withIndex("by_invoice", (q) => q.eq("invoiceId", invoice._id))
+        .take(200),
+      ctx.db
+        .query("events")
+        .withIndex("by_invoice", (q) => q.eq("invoiceId", invoice._id))
+        .order("desc")
+        .take(50),
+      ctx.db
+        .query("invoices")
+        .withIndex("by_credited_invoice", (q) => q.eq("creditOf.invoiceId", invoice._id))
+        .take(50),
+    ]);
+    return {
+      ...(await summary(ctx, invoice)),
+      document: await documentOf(ctx, invoice, ctx.company),
+      logo: await logoView(ctx, invoice.logo ?? ctx.company.logo),
+      clientId: invoice.clientId ?? null,
+      creditOf: invoice.creditOf ?? null,
+      issuedAt: invoice.issuedAt ?? null,
+      paidCents: invoice.paidCents,
+      creditedCents: invoice.creditedCents,
+      shareToken: invoice.shareToken ?? null,
+      pdfUrl: invoice.pdfId ? await ctx.storage.getUrl(invoice.pdfId) : null,
+      payments: payments.map(({ _id, date, amountCents, method, reference }) => ({
+        _id,
+        date,
+        amountCents,
+        method,
+        reference: reference ?? null,
+      })),
+      events: events.map(({ _id, _creationTime, type, amountCents, detail }) => ({
+        _id,
+        at: _creationTime,
+        type,
+        amountCents: amountCents ?? null,
+        detail: detail ?? null,
+      })),
+      credits: credits.map(({ _id, key, number, status, totals }) => ({
+        _id,
+        key,
+        number: number ?? null,
+        status,
+        totalCents: totals.totalCents,
+      })),
+    };
+  },
+});
+
+/** The saved draft behind an editor, or null before its first save. */
+export const draft = companyQuery({
+  args: { key: v.string() },
+  handler: async (ctx, { key }) => {
+    const invoice = await findByKey(ctx, key);
+    if (!invoice) return null;
+    const original = invoice.creditOf && (await ctx.db.get("invoices", invoice.creditOf.invoiceId));
+    return {
+      _id: invoice._id,
+      kind: invoice.kind,
+      status: invoice.status,
+      creditOf: invoice.creditOf ?? null,
+      /** The most a credit note may still take off its invoice. */
+      creditableCents: original ? original.totals.totalCents - original.creditedCents : null,
+      input: {
+        clientId: invoice.clientId,
+        issueDate: invoice.issueDate,
+        supplyDate: invoice.supplyDate,
+        dueDate: invoice.dueDate,
+        prepaidDate: invoice.prepaidDate,
+        currency: invoice.currency,
+        awgRate: invoice.awgRate,
+        language: invoice.language,
+        lines: invoice.lines,
+        discountBps: invoice.discountBps,
+        reference: invoice.reference,
+        notes: invoice.notes,
+        paymentInstructions: invoice.paymentInstructions,
+        creditReason: invoice.creditReason,
+      } satisfies DraftInput,
+    };
+  },
+});
+
+async function writeDraft(ctx: CompanyMutationCtx, key: string, draft: DraftInput) {
+  const existing = await findByKey(ctx, input.clientKey(key));
+  if (existing && existing.status !== "draft") fail("notDraft");
+  const client = draft.clientId ? await getOwned(ctx, "clients", draft.clientId) : null;
+  const lines = input.lines(draft.lines);
+  const discountBps = input.discount(draft.discountBps);
+  const fields = {
+    clientId: draft.clientId,
+    issueDate: input.draftDate(draft.issueDate, "issueDate"),
+    supplyDate: input.draftDate(draft.supplyDate, "supplyDate"),
+    dueDate: draft.dueDate ? input.date(draft.dueDate, "dueDate") : undefined,
+    prepaidDate: draft.prepaidDate ? input.date(draft.prepaidDate, "prepaidDate") : undefined,
+    currency: draft.currency,
+    awgRate: draft.currency === "AWG" ? RATE_SCALE : input.usdRate(draft.awgRate),
+    language: draft.language,
+    lines,
+    discountBps,
+    totals: computeTotals(lines, discountBps, ctx.company.tax.regime),
+    reference: input.optional(draft.reference, "reference"),
+    notes: input.longText(draft.notes, "notes"),
+    paymentInstructions: input.longText(draft.paymentInstructions, "paymentInstructions"),
+    creditReason: input.optional(draft.creditReason, "creditReason", 400),
+    searchText: [client?.name, draft.reference].filter(Boolean).join(" "),
+  };
+  if (existing) {
+    await ctx.db.patch("invoices", existing._id, fields);
+    return existing._id;
+  }
+  return await ctx.db.insert("invoices", {
+    companyId: ctx.company._id,
+    key,
+    kind: "invoice",
+    status: "draft",
+    paidCents: 0,
+    creditedCents: 0,
+    ...fields,
+  });
+}
+
+export const saveDraft = companyMutation({
+  args: { key: v.string(), draft: vDraftInput },
+  returns: v.id("invoices"),
+  handler: async (ctx, { key, draft }) => {
+    await limit(ctx, "saveDraft", ctx.company._id);
+    return await writeDraft(ctx, key, draft);
+  },
+});
+
+export const deleteDraft = companyMutation({
+  args: { key: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { key }) => {
+    const invoice = await findByKey(ctx, key);
+    if (!invoice) return null;
+    if (invoice.status !== "draft") fail("notDraft");
+    await ctx.db.delete("invoices", invoice._id);
+    return null;
+  },
+});
+
+/** Takes the next number. The counter and the document change in one transaction. */
+async function takeNumber(ctx: CompanyMutationCtx, invoice: Doc<"invoices">): Promise<string> {
+  const { company } = ctx;
+  const credit = invoice.kind === "credit";
+  const sequence = credit ? company.nextCredit : company.nextInvoice;
+  const lastDate = credit ? company.lastCreditDate : company.lastInvoiceDate;
+  const latest = lastDate && lastDate > invoice.issueDate ? lastDate : invoice.issueDate;
+  await ctx.db.patch(
+    "companies",
+    company._id,
+    credit
+      ? { nextCredit: sequence + 1, lastCreditDate: latest }
+      : { nextInvoice: sequence + 1, lastInvoiceDate: latest },
+  );
+  const { prefix, creditPrefix } = company.invoicing;
+  return formatNumber(credit ? creditPrefix : prefix, sequence);
+}
+
+/** Applies an issued credit note to the invoice it corrects. */
+async function applyCredit(ctx: CompanyMutationCtx, credit: Doc<"invoices">, number: string) {
+  const original = await getOwned(ctx, "invoices", credit.creditOf?.invoiceId ?? fail("notFound"));
+  if (original.currency !== credit.currency || original.awgRate !== credit.awgRate) {
+    fail("invalidInput", "currency");
+  }
+  const creditedCents = original.creditedCents + credit.totals.totalCents;
+  const { totalCents } = original.totals;
+  if (creditedCents > totalCents) fail("creditTooLarge");
+  const after = { ...original, creditedCents };
+  const status = statusOf({ totalCents, paidCents: original.paidCents, creditedCents });
+  await ctx.db.patch("invoices", original._id, { creditedCents, status });
+  await moveBalance(ctx, ctx.company._id, original, after);
+  await ctx.db.insert("events", {
+    companyId: ctx.company._id,
+    invoiceId: original._id,
+    userId: ctx.userId,
+    type: "credited",
+    amountCents: credit.totals.totalCents,
+    detail: number,
+  });
+}
+
+/**
+ * Turns a draft into a legal document: checks it, numbers it and freezes it.
+ * Calling it again returns the same document, so a retry never uses a second number.
+ */
+export const issue = companyMutation({
+  args: { key: v.string(), draft: vDraftInput },
+  returns: v.object({ id: v.id("invoices"), number: v.string() }),
+  handler: async (ctx, { key, draft }) => {
+    const { company } = ctx;
+    const existing = await findByKey(ctx, key);
+    if (existing?.number) return { id: existing._id, number: existing.number };
+    await limit(ctx, "issue", company._id);
+
+    const id = await writeDraft(ctx, key, draft);
+    const invoice = (await ctx.db.get("invoices", id)) ?? fail("notFound");
+    const document = await documentOf(ctx, invoice, company);
+    const now = Date.now();
+    const problems = blockers(checkDocument(document, { today: todayInAruba(now) }));
+    if (problems.length > 0) fail("incomplete", problems.map(({ code }) => code).join(","));
+
+    const number = await takeNumber(ctx, invoice);
+    const taken = await ctx.db
+      .query("invoices")
+      .withIndex("by_company_number", (q) => q.eq("companyId", company._id).eq("number", number))
+      .first();
+    if (taken) fail("numberTaken");
+
+    const status: InvoiceStatus = invoice.kind === "credit" ? "issued" : "open";
+    await ctx.db.patch("invoices", id, {
+      status,
+      number,
+      issuedAt: now,
+      issuer: document.issuer,
+      client: document.client,
+      branding: document.branding,
+      footer: document.footer,
+      logo: company.logo,
+      searchText: [number, document.client.name, document.reference].filter(Boolean).join(" "),
+    });
+
+    const sign = invoice.kind === "credit" ? -1 : 1;
+    await addToMonth(ctx, company._id, invoice.issueDate, {
+      invoicedCents: sign * toAwg(invoice.totals.totalCents, invoice.awgRate),
+      invoicedTaxableCents: sign * toAwg(invoice.totals.taxableCents, invoice.awgRate),
+    });
+    if (invoice.kind === "credit") await applyCredit(ctx, invoice, number);
+    else await moveBalance(ctx, company._id, null, invoice);
+
+    await ctx.db.insert("events", {
+      companyId: company._id,
+      invoiceId: id,
+      userId: ctx.userId,
+      type: "issued",
+      amountCents: invoice.totals.totalCents,
+    });
+    await ctx.scheduler.runAfter(0, internal.pdf.archive, { invoiceId: id, attempt: 1 });
+    return { id, number };
+  },
+});
+
+async function copyLines(
+  ctx: MutationCtx,
+  source: Doc<"invoices">,
+  fields: Pick<Doc<"invoices">, "key" | "kind" | "issueDate" | "supplyDate"> &
+    Partial<Doc<"invoices">>,
+): Promise<Id<"invoices">> {
+  return await ctx.db.insert("invoices", {
+    companyId: source.companyId,
+    status: "draft",
+    clientId: source.clientId,
+    currency: source.currency,
+    awgRate: source.awgRate,
+    language: source.language,
+    lines: source.lines,
+    discountBps: source.discountBps,
+    totals: source.totals,
+    paymentInstructions: source.paymentInstructions,
+    paidCents: 0,
+    creditedCents: 0,
+    searchText: source.client?.name ?? "",
+    ...fields,
+  });
+}
+
+export const duplicate = companyMutation({
+  args: { id: v.id("invoices"), key: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { id, key }) => {
+    const source = await getOwned(ctx, "invoices", id);
+    if (source.kind !== "invoice") fail("invalidInput", "kind");
+    if (await findByKey(ctx, input.clientKey(key))) return null;
+    const today = todayInAruba(Date.now());
+    await copyLines(ctx, source, {
+      key,
+      kind: "invoice",
+      issueDate: today,
+      supplyDate: today,
+      dueDate: addDays(today, ctx.company.invoicing.termsDays),
+      notes: source.notes,
+    });
+    return null;
+  },
+});
+
+/** Issued invoices are never edited. A credit note, linked to them, corrects them. */
+export const startCredit = companyMutation({
+  args: { id: v.id("invoices"), key: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { id, key }) => {
+    const source = await getOwned(ctx, "invoices", id);
+    if (source.kind !== "invoice" || !source.number) fail("notIssued");
+    if (source.creditedCents >= source.totals.totalCents) fail("creditTooLarge");
+    if (await findByKey(ctx, input.clientKey(key))) return null;
+    const today = todayInAruba(Date.now());
+    await copyLines(ctx, source, {
+      key,
+      kind: "credit",
+      issueDate: today,
+      supplyDate: source.supplyDate,
+      creditOf: { invoiceId: id, number: source.number },
+    });
+    return null;
+  },
+});
+
+function randomToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_");
+}
+
+/** Creates the public link, or returns the one that is already active. */
+export const share = companyMutation({
+  args: { id: v.id("invoices") },
+  returns: v.string(),
+  handler: async (ctx, { id }) => {
+    const invoice = await getOwned(ctx, "invoices", id);
+    if (!invoice.number) fail("notIssued");
+    if (invoice.shareToken) return invoice.shareToken;
+    const shareToken = randomToken();
+    await ctx.db.patch("invoices", id, { shareToken });
+    await ctx.db.insert("events", {
+      companyId: ctx.company._id,
+      invoiceId: id,
+      userId: ctx.userId,
+      type: "shared",
+    });
+    return shareToken;
+  },
+});
+
+export const unshare = companyMutation({
+  args: { id: v.id("invoices") },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    const invoice = await getOwned(ctx, "invoices", id);
+    if (!invoice.shareToken) return null;
+    await ctx.db.patch("invoices", id, { shareToken: undefined });
+    await ctx.db.insert("events", {
+      companyId: ctx.company._id,
+      invoiceId: id,
+      userId: ctx.userId,
+      type: "unshared",
+    });
+    return null;
+  },
+});
+
+/** Notes how the document left the app: "email", "whatsapp" or "file". */
+export const markSent = companyMutation({
+  args: {
+    id: v.id("invoices"),
+    channel: v.union(v.literal("email"), v.literal("whatsapp"), v.literal("file")),
+  },
+  returns: v.null(),
+  handler: async (ctx, { id, channel }) => {
+    const invoice = await getOwned(ctx, "invoices", id);
+    if (!invoice.number) fail("notIssued");
+    await ctx.db.insert("events", {
+      companyId: ctx.company._id,
+      invoiceId: id,
+      userId: ctx.userId,
+      type: "sent",
+      detail: channel,
+    });
+    return null;
+  },
+});
+
+/** Issued documents of a month, for the tax report on the invoice basis. */
+export const listByMonth = companyQuery({
+  args: { month: v.string(), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { month, paginationOpts }) => {
+    const page = await ctx.db
+      .query("invoices")
+      .withIndex("by_company_issue_date", (q) =>
+        q
+          .eq("companyId", ctx.company._id)
+          .gte("issueDate", `${monthOf(month)}-01`)
+          .lte("issueDate", `${monthOf(month)}-31`),
+      )
+      .paginate(paginationOpts);
+    return {
+      ...page,
+      page: page.page
+        .filter((invoice) => invoice.status !== "draft")
+        .map((invoice) => {
+          const sign = invoice.kind === "credit" ? -1 : 1;
+          return {
+            _id: invoice._id,
+            invoiceId: invoice._id,
+            date: invoice.issueDate,
+            number: invoice.number ?? "",
+            clientName: invoice.client?.name ?? "",
+            currency: invoice.currency,
+            amountCents: sign * invoice.totals.totalCents,
+            awgCents: sign * toAwg(invoice.totals.totalCents, invoice.awgRate),
+            awgTaxableCents: sign * toAwg(invoice.totals.taxableCents, invoice.awgRate),
+          };
+        }),
+    };
+  },
+});

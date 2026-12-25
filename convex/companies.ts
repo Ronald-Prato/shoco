@@ -1,0 +1,186 @@
+import { v } from "convex/values";
+import { DEFAULT_BRANDING, USD_PEG, vBranding, vIssuer } from "../shared/invoice/model";
+import { TERMS_VERSION } from "../shared/legal";
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { action, internalMutation, type MutationCtx } from "./_generated/server";
+import { logoView } from "./lib/documents";
+import { fail } from "./lib/errors";
+import {
+  companyMutation,
+  companyOf,
+  companyQuery,
+  requireUser,
+  userMutation,
+} from "./lib/functions";
+import { readImage } from "./lib/image";
+import * as input from "./lib/input";
+import { limit } from "./lib/limits";
+import { vInvoicing, vLogo, vTaxSettings } from "./schema";
+
+const MAX_LOGO_BYTES = 1_000_000;
+
+export const get = companyQuery({
+  args: {},
+  handler: async ({ company, ...ctx }) => {
+    const { _id, issuer, branding, invoicing, tax, nextInvoice, nextCredit } = company;
+    return {
+      _id,
+      issuer,
+      branding,
+      invoicing,
+      tax,
+      nextInvoice,
+      nextCredit,
+      lastInvoiceDate: company.lastInvoiceDate ?? null,
+      lastCreditDate: company.lastCreditDate ?? null,
+      logo: await logoView(ctx, company.logo),
+    };
+  },
+});
+
+export const create = userMutation({
+  args: { issuer: vIssuer },
+  returns: v.id("companies"),
+  handler: async (ctx, { issuer }) => {
+    if (await companyOf(ctx, ctx.userId)) fail("companyExists");
+    const consent = await ctx.db
+      .query("consents")
+      .withIndex("by_user", (q) =>
+        q.eq("userId", ctx.userId).eq("document", "terms").eq("version", TERMS_VERSION),
+      )
+      .first();
+    if (!consent) fail("termsRequired");
+    return await ctx.db.insert("companies", {
+      ownerId: ctx.userId,
+      issuer: input.issuer(issuer),
+      branding: DEFAULT_BRANDING,
+      invoicing: {
+        prefix: "INV-",
+        creditPrefix: "CN-",
+        termsDays: 30,
+        currency: "AWG",
+        language: "en",
+        usdRate: USD_PEG,
+      },
+      tax: { regime: "standard", basis: "cash" },
+      nextInvoice: 1,
+      nextCredit: 1,
+    });
+  },
+});
+
+export const updateIssuer = companyMutation({
+  args: { issuer: vIssuer },
+  returns: v.null(),
+  handler: async (ctx, { issuer }) => {
+    await ctx.db.patch("companies", ctx.company._id, { issuer: input.issuer(issuer) });
+    return null;
+  },
+});
+
+export const updateBranding = companyMutation({
+  args: { branding: vBranding },
+  returns: v.null(),
+  handler: async (ctx, { branding }) => {
+    await ctx.db.patch("companies", ctx.company._id, { branding: input.branding(branding) });
+    return null;
+  },
+});
+
+export const updateInvoicing = companyMutation({
+  args: { invoicing: vInvoicing, nextInvoice: v.number() },
+  returns: v.null(),
+  handler: async (ctx, { invoicing, nextInvoice }) => {
+    const { company } = ctx;
+    input.integer(nextInvoice, "nextInvoice", 1, 99_999_999);
+    // Once an invoice exists the sequence may not jump, or it would stop being consecutive.
+    if (company.lastInvoiceDate !== undefined && nextInvoice !== company.nextInvoice) {
+      fail("invalidInput", "nextInvoice");
+    }
+    if (invoicing.prefix.trim() === invoicing.creditPrefix.trim()) fail("invalidInput", "prefix");
+    await ctx.db.patch("companies", company._id, {
+      nextInvoice,
+      invoicing: {
+        prefix: input.text(invoicing.prefix, "prefix", 12),
+        creditPrefix: input.required(invoicing.creditPrefix, "creditPrefix", 12),
+        termsDays: input.integer(invoicing.termsDays, "termsDays", 0, 365),
+        currency: invoicing.currency,
+        language: invoicing.language,
+        usdRate: input.usdRate(invoicing.usdRate),
+        paymentInstructions: input.longText(invoicing.paymentInstructions, "paymentInstructions"),
+        footer: input.optional(invoicing.footer, "footer", 240),
+      },
+    });
+    return null;
+  },
+});
+
+export const updateTax = companyMutation({
+  args: { tax: vTaxSettings },
+  returns: v.null(),
+  handler: async (ctx, { tax }) => {
+    await ctx.db.patch("companies", ctx.company._id, { tax });
+    return null;
+  },
+});
+
+/** Deletes a logo file unless an issued document still shows it. */
+async function releaseLogo(ctx: MutationCtx, storageId: Id<"_storage">) {
+  const used = await ctx.db
+    .query("invoices")
+    .withIndex("by_logo", (q) => q.eq("logo.storageId", storageId))
+    .first();
+  if (!used) await ctx.storage.delete(storageId);
+}
+
+/** The bytes come through the action, so nothing is stored before it is checked. */
+export const uploadLogo = action({
+  args: { bytes: v.bytes() },
+  returns: v.null(),
+  handler: async (ctx, { bytes }) => {
+    const companyId = await ctx.runMutation(internal.companies.allowLogoUpload, {});
+    const image = bytes.byteLength <= MAX_LOGO_BYTES ? readImage(new Uint8Array(bytes)) : null;
+    if (!image) fail("invalidImage");
+    const storageId = await ctx.storage.store(new Blob([bytes], { type: image.type }));
+    const { width, height } = image;
+    await ctx.runMutation(internal.companies.setLogo, {
+      companyId,
+      logo: { storageId, width, height },
+    });
+    return null;
+  },
+});
+
+/** Runs as the caller of the action, so it is where the caller is checked. */
+export const allowLogoUpload = internalMutation({
+  args: {},
+  returns: v.id("companies"),
+  handler: async (ctx) => {
+    const company = (await companyOf(ctx, await requireUser(ctx))) ?? fail("noCompany");
+    await limit(ctx, "uploadLogo", company._id);
+    return company._id;
+  },
+});
+
+export const setLogo = internalMutation({
+  args: { companyId: v.id("companies"), logo: vLogo },
+  returns: v.null(),
+  handler: async (ctx, { companyId, logo }) => {
+    const company = (await ctx.db.get("companies", companyId)) ?? fail("noCompany");
+    await ctx.db.patch("companies", companyId, { logo });
+    if (company.logo) await releaseLogo(ctx, company.logo.storageId);
+    return null;
+  },
+});
+
+export const removeLogo = companyMutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    if (!ctx.company.logo) return null;
+    await ctx.db.patch("companies", ctx.company._id, { logo: undefined });
+    await releaseLogo(ctx, ctx.company.logo.storageId);
+    return null;
+  },
+});
