@@ -92,6 +92,7 @@ export type InvoiceDocument = {
   issueDate: string;
   supplyDate: string;
   dueDate?: string;
+  /** When something was paid before the invoice date. Empty in a draft that lacks the day. */
   prepaidDate?: string;
   currency: Currency;
   awgRate: number;

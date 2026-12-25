@@ -226,7 +226,6 @@ export const en = {
     prepaidDate: "Prepayment date",
     prepaid: "I was paid, in full or in part, before the invoice date",
     prepaidHint: "The invoice has to show it. Record the payment itself after issuing.",
-    prepaidMissing: "Add the day you were paid",
     paymentInstructions: "Payment details",
     notes: "Notes",
     subtotal: "Subtotal",
@@ -240,7 +239,9 @@ export const en = {
       `It lowers what ${invoice} charges. It gets its number and cannot be edited or undone afterwards.`,
     replaceStep: (invoice: string) =>
       `Step 1 of 2. This credit note cancels ${invoice}. Next comes the new invoice, with the date you were paid.`,
-    nowReplace: (credit: string) => `${credit} is ready. Now issue the new invoice.`,
+    replaceWhole: (total: string) =>
+      `To replace the invoice, the credit note has to cancel all of it: ${total}`,
+    nowReplace: (credit: string) => `Step 2 of 2. ${credit} is issued. Now issue the new invoice.`,
     confirmFor: (client: string, amount: string) => `${amount} for ${client}`,
     missingTitle: "Complete this before issuing",
     moreProblems: (count: number) => `And ${count} more`,
@@ -263,7 +264,8 @@ export const en = {
     issueDate: "Add the invoice date",
     futureIssueDate: "The invoice date cannot be in the future",
     supplyDate: "Add the delivery date",
-    invalidDate: "This date is not valid. Check the year",
+    invalidDate: "This is not a valid date",
+    prepaidDate: "Add the day you were paid",
     dueBeforeIssue: "The due date is before the invoice date",
     prepaidAfterIssue: "The prepayment date cannot be after the invoice date",
     noLines: "Add at least one line",

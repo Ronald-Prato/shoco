@@ -357,7 +357,10 @@ async function writeDraft(
     issueDate: input.draftDate(draft.issueDate, "issueDate"),
     supplyDate: input.draftDate(draft.supplyDate, "supplyDate"),
     dueDate: draft.dueDate ? input.date(draft.dueDate, "dueDate") : undefined,
-    prepaidDate: draft.prepaidDate ? input.date(draft.prepaidDate, "prepaidDate") : undefined,
+    prepaidDate:
+      draft.prepaidDate === undefined
+        ? undefined
+        : input.draftDate(draft.prepaidDate, "prepaidDate"),
     currency: draft.currency,
     awgRate: awgRateOf(draft.currency),
     language: draft.language,

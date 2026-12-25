@@ -92,11 +92,6 @@ export async function copyText(text: Promise<string>): Promise<boolean> {
   }
 }
 
-function show(field: HTMLElement | undefined): void {
-  field?.focus();
-  field?.scrollIntoView({ block: "center" });
-}
-
 /**
  * Goes to the first field with an error, which may be out of sight, once it is on the
  * page. With a dialog open, only the fields in it count.
@@ -104,14 +99,8 @@ function show(field: HTMLElement | undefined): void {
 export function focusFirstError(): void {
   setTimeout(() => {
     const dialog = [...document.querySelectorAll('[aria-modal="true"]')].at(-1);
-    show((dialog ?? document).querySelector<HTMLElement>('[aria-invalid="true"]') ?? undefined);
+    const field = (dialog ?? document).querySelector<HTMLElement>('[aria-invalid="true"]');
+    field?.focus();
+    field?.scrollIntoView({ block: "center" });
   });
-}
-
-/** Goes to a date that was left half typed, which is empty for the app. False if there is none. */
-export function focusUnfinishedDate(): boolean {
-  const dates = document.querySelectorAll<HTMLInputElement>('input[type="date"]');
-  const unfinished = [...dates].find((date) => date.validity.badInput);
-  show(unfinished);
-  return unfinished !== undefined;
 }

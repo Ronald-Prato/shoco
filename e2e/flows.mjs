@@ -489,6 +489,8 @@ export const flows = {
     await page.keyboard.type("Danki");
     // Answered yes, so the day is needed.
     await page.getByRole("checkbox", { name: /^I was paid/ }).click();
+    await page.getByText("Draft saved").waitFor();
+    await page.reload();
     await button(page, "Issue invoice").click();
     await problems.getByRole("button", { name: "Add the day you were paid" }).click();
     await page.waitForFunction(
@@ -510,22 +512,29 @@ export const flows = {
     await firstInvoice(page);
     await button(page, "Record payment").click();
     const dialog = page.getByRole("dialog");
+    await field(dialog, "Amount").fill("300");
     await field(dialog, "Date received").fill("2026-12-01");
     await dialog.getByText("INV-00001 does not say that you were paid on 1 Dec 2026").waitFor();
     await button(dialog, "Correct the invoice").click();
     await page.getByText("Step 1 of 2").waitFor();
+    // Only a part of it would leave the rest charged twice.
+    await field(page, "Price, line 1").fill("100");
+    await button(page, "Issue credit note").click();
+    await page.getByRole("alert").getByText("has to cancel all of it: AWG 2,150.00").waitFor();
+    await field(page, "Price, line 1").fill("1850");
     await button(page, "Issue credit note").click();
     await button(page.getByRole("dialog"), "Issue credit note").click();
-    await page.getByText("CN-00001 is ready. Now issue the new invoice.").waitFor();
+    await page.getByText("Step 2 of 2. CN-00001 is issued").waitFor();
     await page.getByRole("heading", { name: "Invoice draft", level: 1 }).waitFor();
     assert.equal(await field(page, "Prepayment date").inputValue(), "2026-12-01");
     await issue(page);
     await page.getByRole("heading", { name: "INV-00002", level: 1 }).waitFor();
     await button(page, "Record the prepayment").click();
     assert.equal(await field(dialog, "Date received").inputValue(), "2026-12-01");
+    assert.equal(await field(dialog, "Amount").inputValue(), "300.00");
     assert.equal(await button(dialog, "Correct the invoice").count(), 0);
     await button(dialog, "Record payment").click();
-    await page.getByText("Paid", { exact: true }).first().waitFor();
+    await page.getByText("AWG 1,850.00").first().waitFor();
   },
 
   async "takes dates from the keyboard and warns before issuing"({ page }) {
@@ -565,7 +574,7 @@ export const flows = {
     assert.equal(await dueDate.inputValue(), "2026-12-24");
     // Chrome takes a fifth digit as part of another year.
     await typeYear("Invoice date", "20255");
-    await page.getByText("This date is not valid").first().waitFor();
+    await page.getByText("This is not a valid date").first().waitFor();
     await page.getByText("Not saved · Check the highlighted dates").waitFor();
     // The days to pay stay through every digit of the year.
     await typeYear("Invoice date", "2025");
@@ -579,6 +588,12 @@ export const flows = {
     await button(page, "Issue invoice").click();
     await page.getByText("Complete this date or clear it").waitFor();
     assert.equal(await page.getByRole("dialog").count(), 0);
+    // Not even after reloading, when the browser shows nothing of it.
+    await page.reload();
+    await page.getByText("Complete this date or clear it").waitFor();
+    await dueDate.focus();
+    await dueDate.blur();
+    await page.getByText("Complete this date or clear it").waitFor({ state: "detached" });
     await dueDate.fill("2026-12-24");
 
     await field(page, "Delivery date").fill("2026-10-10");

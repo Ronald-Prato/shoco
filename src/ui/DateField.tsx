@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { isIsoDate, LAST_DATE } from "@shared/dates";
 import { useI18n } from "@/i18n";
-import type { DateFieldProps } from "./DateField.types";
+import { type DateFieldProps, UNFINISHED_DATE } from "./DateField.types";
 import { FieldFrame } from "./Field";
 import { color } from "./theme";
 import { control } from "./webControl";
@@ -23,9 +23,8 @@ export function DateField({
 }: DateFieldProps) {
   const { t } = useI18n();
   const [typing, setTyping] = useState<string | null>(null);
-  /** Left with only a part typed. The browser shows it, but it says that there is no date. */
-  const [unfinished, setUnfinished] = useState(false);
-  const problem = unfinished && !value ? t.common.unfinishedDate : error;
+  const unfinished = value === UNFINISHED_DATE;
+  const problem = unfinished ? t.common.unfinishedDate : error;
   return (
     <FieldFrame id={id} label={label} hint={hint} error={problem} optional={optional}>
       {({ inputId, describedBy }) => (
@@ -35,7 +34,7 @@ export function DateField({
           aria-label={label}
           aria-describedby={describedBy}
           aria-invalid={Boolean(problem)}
-          value={typing ?? value}
+          value={typing ?? (unfinished ? "" : value)}
           min={min}
           // Without it, browsers take years of six digits.
           max={max}
@@ -45,10 +44,10 @@ export function DateField({
             if (ready) onChange(target.value);
           }}
           onBlur={({ target }) => {
-            setUnfinished(target.validity.badInput);
-            if (typing === null) return;
+            // Half a date looks empty to the page: only the browser knows that it is there.
+            const left = target.validity.badInput ? UNFINISHED_DATE : target.value;
             setTyping(null);
-            onChange(typing);
+            if (left !== value) onChange(left);
           }}
           className="control"
           style={problem ? { ...control, borderColor: color.danger } : control}

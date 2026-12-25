@@ -228,7 +228,6 @@ export const es: Dictionary = {
     prepaidDate: "Fecha del anticipo",
     prepaid: "Me pagaron, todo o una parte, antes de la fecha de la factura",
     prepaidHint: "La factura debe mostrarla. Registra el cobro en sí después de emitir.",
-    prepaidMissing: "Añade el día en que te pagaron",
     paymentInstructions: "Datos de pago",
     notes: "Notas",
     subtotal: "Subtotal",
@@ -242,7 +241,9 @@ export const es: Dictionary = {
       `Reduce lo que cobra ${invoice}. Recibe su número y después no se puede editar ni deshacer.`,
     replaceStep: (invoice) =>
       `Paso 1 de 2. Esta nota de crédito anula ${invoice}. Después viene la factura nueva, con la fecha en que te pagaron.`,
-    nowReplace: (credit) => `${credit} está lista. Ahora emite la factura nueva.`,
+    replaceWhole: (total) =>
+      `Para reemplazar la factura, la nota de crédito debe anularla entera: ${total}`,
+    nowReplace: (credit) => `Paso 2 de 2. ${credit} ya está emitida. Ahora emite la factura nueva.`,
     confirmFor: (client, amount) => `${amount} para ${client}`,
     missingTitle: "Completa esto antes de emitir",
     moreProblems: (count) => `Y ${count} más`,
@@ -265,7 +266,8 @@ export const es: Dictionary = {
     issueDate: "Añade la fecha de la factura",
     futureIssueDate: "La fecha de la factura no puede ser futura",
     supplyDate: "Añade la fecha de entrega",
-    invalidDate: "Esta fecha no es válida. Revisa el año",
+    invalidDate: "Esta fecha no es válida",
+    prepaidDate: "Añade el día en que te pagaron",
     dueBeforeIssue: "El vencimiento es anterior a la fecha de la factura",
     prepaidAfterIssue: "La fecha del pago anticipado no puede ser posterior a la de la factura",
     noLines: "Añade al menos una línea",

@@ -2,7 +2,7 @@
  * What a document says besides its lines, in its own language. The drawing of the
  * page and its text version both come from here, so neither tells more than the other.
  */
-import { formatDate } from "../dates";
+import { formatDate, isIsoDate } from "../dates";
 import { formatAmount, formatMoney, formatQuantity, toAwg } from "../money";
 import { DOCUMENT_LABELS } from "./labels";
 import type { InvoiceDocument } from "./model";
@@ -20,7 +20,8 @@ export function documentFacts(document: InvoiceDocument) {
   const { issuer, client, totals, currency, language } = document;
   const labels = DOCUMENT_LABELS[language];
   const isCredit = document.kind === "credit";
-  const date = (value: string | undefined) => (value ? formatDate(value, language) : undefined);
+  const date = (value: string | undefined) =>
+    value && isIsoDate(value) ? formatDate(value, language) : undefined;
   const persoonsnummer = `${labels.persoonsnummer} ${issuer.persoonsnummer}`;
   const kvk = issuer.kvkNumber?.trim() ? `KvK ${issuer.kvkNumber}` : undefined;
   const discounted = totals.discountCents > 0;
