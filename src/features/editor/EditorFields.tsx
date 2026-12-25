@@ -3,22 +3,23 @@ import { Pressable, StyleSheet, View } from "react-native";
 import type { Id } from "@convex/_generated/dataModel";
 import { addDays } from "@shared/dates";
 import type { Finding, FindingCode } from "@shared/invoice/compliance";
-import type { ClientSnapshot, InvoiceDocument } from "@shared/invoice/model";
+import type { ClientSnapshot, Currency, InvoiceDocument } from "@shared/invoice/model";
 import { type FontFamily, unprintable } from "@shared/invoice/text";
 import { LIMITS } from "@shared/limits";
-import { formatMoney } from "@shared/money";
+import { formatMoney, formatQuantity, parseMoney } from "@shared/money";
 import { ClientDialog } from "@/features/clients/ClientDialog";
 import { useCompany } from "@/features/company/CompanyContext";
 import { useI18n } from "@/i18n";
 import { Button } from "@/ui/Button";
 import { Checkbox, Segmented } from "@/ui/Choice";
 import { DateField } from "@/ui/DateField";
+import { Notice } from "@/ui/Feedback";
 import { TextField } from "@/ui/Field";
 import { Icon } from "@/ui/Icon";
 import { Column, Row, Section } from "@/ui/Section";
 import { Text } from "@/ui/Text";
 import { color, radius, space } from "@/ui/theme";
-import { type EditorForm, isInvalid } from "./form";
+import { convertPrices, type EditorForm, isInvalid, parseRate } from "./form";
 import { LinesEditor } from "./LinesEditor";
 import { ClientPicker } from "./Pickers";
 
@@ -51,7 +52,8 @@ export function EditorFields({
 }: Props) {
   const { t, locale } = useI18n();
   const e = t.editor;
-  const { tax } = useCompany();
+  const { tax, invoicing } = useCompany();
+  const usdRate = parseRate(form.rate) ?? invoicing.usdRate;
   const { totals, currency } = document;
   const [offerExempt, setOfferExempt] = useState(false);
   // A saved item may bring its own exemption.
@@ -135,7 +137,7 @@ export function EditorFields({
                   style={[styles.chip, selected && styles.chipSelected]}
                 >
                   <Text variant="label" tone={selected ? "sea" : "muted"}>
-                    {days === 0 ? e.onReceipt : e.days(days)}
+                    {days === 0 ? e.sameDay : e.days(days)}
                   </Text>
                 </Pressable>
               );
@@ -168,6 +170,8 @@ export function EditorFields({
           onChange={set("lines")}
           findings={findings}
           showExempt={showExempt}
+          currency={currency}
+          usdRate={usdRate}
           width={width}
         />
         <View style={styles.totals}>
@@ -194,6 +198,7 @@ export function EditorFields({
         onChange={onChange}
         isCredit={isCredit}
         font={document.branding.font}
+        usdRate={usdRate}
         exemption={
           tax.regime === "standard" ? (
             <Checkbox label={e.someExempt} checked={showExempt} onChange={toggleExempt} />
@@ -322,6 +327,7 @@ function MoreOptions({
   onChange,
   isCredit,
   font,
+  usdRate,
   exemption,
 }: {
   form: EditorForm;
@@ -329,11 +335,24 @@ function MoreOptions({
   onChange: (update: (form: EditorForm) => EditorForm) => void;
   isCredit: boolean;
   font: FontFamily;
+  /** Florins per dollar. */
+  usdRate: number;
   exemption: ReactNode;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const e = t.editor;
-  const [open, setOpen] = useState(false);
+  const latePrepayment = form.prepaidDate > form.issueDate;
+  const [opened, setOpen] = useState(false);
+  const open = opened || latePrepayment;
+  /** The currency that the prices were typed in, once the document has another. */
+  const [typedIn, setTypedIn] = useState<Currency | null>(null);
+  const setCurrency = (currency: Currency) => {
+    const priced = form.lines.some((line) => parseMoney(line.price));
+    if (priced && currency !== form.currency) {
+      setTypedIn(typedIn === null ? form.currency : null);
+    }
+    set("currency")(currency);
+  };
   const textError = useTextError(font);
   const set = <Key extends keyof EditorForm>(key: Key) => {
     return (value: EditorForm[Key]) => onChange((before) => ({ ...before, [key]: value }));
@@ -371,7 +390,7 @@ function MoreOptions({
               <Segmented
                 label={e.currency}
                 value={form.currency}
-                onChange={set("currency")}
+                onChange={setCurrency}
                 options={[
                   { value: "AWG", label: "AWG" },
                   { value: "USD", label: "USD" },
@@ -379,6 +398,20 @@ function MoreOptions({
               />
             )}
           </View>
+          {typedIn ? (
+            <Notice>
+              <Text>{e.pricesKept(form.currency)}</Text>
+              <Button
+                small
+                kind="secondary"
+                label={e.convertPrices(form.currency, formatQuantity(usdRate / 10, locale))}
+                onPress={() => {
+                  onChange((before) => convertPrices(before, typedIn, usdRate));
+                  setTypedIn(null);
+                }}
+              />
+            </Notice>
+          ) : null}
           <Row>
             {form.currency === "USD" && !isCredit ? (
               <Column>
@@ -410,6 +443,7 @@ function MoreOptions({
                   value={form.prepaidDate}
                   max={form.issueDate}
                   onChange={set("prepaidDate")}
+                  error={latePrepayment ? t.findings.prepaidAfterIssue : undefined}
                 />
               </Column>
             )}

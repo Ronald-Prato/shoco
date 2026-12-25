@@ -11,7 +11,14 @@ import type {
   Line,
 } from "@shared/invoice/model";
 import { computeTotals, withinLimit } from "@shared/invoice/totals";
-import { centsToInput, parseMoney, parsePercent, parseQuantity, RATE_SCALE } from "@shared/money";
+import {
+  centsToInput,
+  convert,
+  parseMoney,
+  parsePercent,
+  parseQuantity,
+  RATE_SCALE,
+} from "@shared/money";
 import type { Company } from "@/features/company/CompanyContext";
 import { newKey } from "@/lib/key";
 
@@ -98,7 +105,7 @@ export function formFromDraft(draft: DraftInput, company: Company): EditorForm {
   };
 }
 
-function parseRate(rate: string): number | null {
+export function parseRate(rate: string): number | null {
   const value = Number(rate.trim().replace(",", "."));
   const scaled = Math.round(value * RATE_SCALE);
   return scaled >= RATE_SCALE && scaled <= 5 * RATE_SCALE ? scaled : null;
@@ -116,6 +123,16 @@ export const isInvalid = {
   /** A line whose amount is above the largest one allowed. */
   amount: (line: LineForm) => !withinLimit([toLine(line)]),
 };
+
+/** The same prices in the currency of the form, after they were typed in the other one. */
+export function convertPrices(form: EditorForm, from: Currency, awgRate: number): EditorForm {
+  const lines = form.lines.map((line) => {
+    const cents = parseMoney(line.price);
+    if (cents === null) return line;
+    return { ...line, price: centsToInput(convert(cents, from, form.currency, awgRate)) };
+  });
+  return { ...form, lines };
+}
 
 export function hasInvalidNumber(form: EditorForm): boolean {
   return (

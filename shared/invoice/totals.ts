@@ -133,6 +133,14 @@ export function creditProblem(
   return mixedUp ? "creditCategory" : null;
 }
 
+/**
+ * What may go before a number. Two prefixes that look the same must be the same, so
+ * there are no invisible characters, lookalikes or repeated spaces.
+ */
+export function isPrefix(text: string): boolean {
+  return /^[A-Za-z0-9/._#-]*( [A-Za-z0-9/._#-]+)* ?$/.test(text);
+}
+
 export function formatNumber(prefix: string, sequence: number): string {
   return `${prefix}${String(sequence).padStart(5, "0")}`;
 }

@@ -19,7 +19,7 @@ export function InvoiceText({ document }: { document: InvoiceDocument }) {
   return (
     <View style={styles.stack}>
       <View style={styles.facts}>
-        {[...parties, ...facts.dates, ...facts.reference].map(({ label, value }) => (
+        {[...parties, ...facts.meta].map(({ label, value }) => (
           <View key={label} style={styles.fact}>
             <Text variant="small" tone="muted" style={styles.label}>
               {label}
@@ -68,9 +68,9 @@ export function InvoiceText({ document }: { document: InvoiceDocument }) {
           <Text selectable>{value}</Text>
         </View>
       ))}
-      {document.footer ? (
+      {facts.footer ? (
         <Text variant="small" tone="muted">
-          {document.footer}
+          {facts.footer}
         </Text>
       ) : null}
     </View>

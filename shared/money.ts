@@ -35,6 +35,12 @@ export function toAwg(cents: number, awgRate: number): number {
   return mulDiv(cents, awgRate, RATE_SCALE);
 }
 
+/** A price in the other currency, in cents, at a rate in florins per dollar. */
+export function convert(cents: number, from: Currency, to: Currency, awgRate: number): number {
+  if (from === to) return cents;
+  return from === "USD" ? toAwg(cents, awgRate) : mulDiv(cents, RATE_SCALE, awgRate);
+}
+
 function separators(locale: NumberLocale): { group: string; decimal: string } {
   return locale === "en" ? { group: ",", decimal: "." } : { group: ".", decimal: "," };
 }

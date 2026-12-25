@@ -6,6 +6,7 @@ import { blockers, checkDocument } from "./compliance";
 import { documentFacts } from "./facts";
 import { sampleDocument } from "./fixture";
 import { layoutInvoice, type Operation } from "./layout";
+import { LIMITS } from "../limits";
 import { DEFAULT_BRANDING, type Line } from "./model";
 import { pdfFileName } from "./fileName";
 import { renderInvoicePdf } from "./pdf";
@@ -38,8 +39,8 @@ describe("facts", () => {
       creditReason: "Not delivered",
     } as const;
     const labels = (kind: "invoice" | "credit") => {
-      const { dates, sums, paragraphs } = documentFacts(sampleDocument({ ...overrides, kind }));
-      return [...dates, ...sums, ...paragraphs].map(({ label }) => label);
+      const { meta, sums, paragraphs } = documentFacts(sampleDocument({ ...overrides, kind }));
+      return [...meta, ...sums, ...paragraphs].map(({ label }) => label);
     };
     expect(labels("credit")).toEqual([
       "Date",
@@ -167,6 +168,54 @@ describe("color", () => {
 describe("layout", () => {
   const texts = (operations: Operation[]) =>
     operations.flatMap((operation) => (operation.type === "text" ? [operation.text] : []));
+
+  it("prints texts of any allowed length, apart from each other", () => {
+    const long = (length: number) =>
+      "Cunucu services and supplies ".repeat(30).slice(0, length - 4) + " END";
+    const pages = (["clean", "band", "classic"] as const).flatMap((template) =>
+      (["a4", "letter"] as const).flatMap((paper) =>
+        (["en", "nl", "pap"] as const).flatMap((language) => {
+          const document = sampleDocument({
+            kind: "credit",
+            language,
+            footer: long(LIMITS.footer),
+            reference: long(LIMITS.reference),
+            prepaidDate: "2026-11-15",
+            creditOfNumber: "INVOICE-202699999",
+            branding: { ...DEFAULT_BRANDING, template, paper },
+          });
+          document.issuer.legalName = long(LIMITS.name);
+          document.issuer.tradeName = long(LIMITS.name);
+          const layout = layoutInvoice(document);
+          const all = texts(layout.pages.flatMap((page) => page.operations)).join(" ");
+          // The footer, the reference and both names, in the header, the sender and the foot.
+          expect(all.match(/END/g)?.length, `${template} ${paper} ${language}`).toBeGreaterThan(4);
+          return layout.pages.map(({ operations }) => ({ operations, height: layout.height }));
+        }),
+      ),
+    );
+    for (const { operations, height } of pages) {
+      const boxes = operations.flatMap((operation) =>
+        operation.type === "text"
+          ? [
+              {
+                ...operation,
+                end:
+                  operation.x + measure(operation.text, "sans", operation.weight, operation.size),
+              },
+            ]
+          : [],
+      );
+      for (const [index, a] of boxes.entries()) {
+        expect(a.y).toBeLessThan(height - 20);
+        for (const b of boxes.slice(index + 1)) {
+          const beside = a.end <= b.x + 0.1 || b.end <= a.x + 0.1;
+          const apart = Math.abs(a.y - b.y) >= Math.min(a.size, b.size) * 0.9;
+          expect(beside || apart, `"${a.text}" over "${b.text}"`).toBe(true);
+        }
+      }
+    }
+  });
 
   it.each(["clean", "band", "classic"] as const)(
     "prints every legal field with the %s template",

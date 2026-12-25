@@ -15,7 +15,7 @@ export function SaveBar({
   form,
   blocked = false,
 }: {
-  form: Pick<SettingsForm<unknown>, "changed" | "saving" | "submit" | "discard">;
+  form: Pick<SettingsForm<object>, "changed" | "saving" | "submit" | "discard">;
   /** Something in the form has to be corrected first. */
   blocked?: boolean;
 }) {

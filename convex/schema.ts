@@ -101,6 +101,7 @@ export default defineSchema({
     companyId: v.id("companies"),
     description: v.string(),
     unitPriceCents: v.number(),
+    currency: vCurrency,
     taxCategory: vTaxCategory,
     archived: v.boolean(),
   })

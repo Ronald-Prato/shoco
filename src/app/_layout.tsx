@@ -2,6 +2,7 @@ import "@/global.css";
 import { useFonts } from "expo-font";
 import { type ErrorBoundaryProps, Slot } from "expo-router";
 import { View } from "react-native";
+import { ForgetUnsent } from "@/features/session/ForgetUnsent";
 import { I18nProvider, useI18n } from "@/i18n";
 import { BackendProvider } from "@/lib/convex";
 import { Button } from "@/ui/Button";
@@ -28,6 +29,7 @@ export default function RootLayout() {
   return (
     <I18nProvider>
       <BackendProvider>
+        <ForgetUnsent />
         <ToastProvider>
           <Slot />
         </ToastProvider>

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import type { Finding } from "@shared/invoice/compliance";
+import type { Currency } from "@shared/invoice/model";
 import { LIMITS } from "@shared/limits";
-import { centsToInput, formatAmount, lineTotal } from "@shared/money";
+import { centsToInput, convert, formatAmount, lineTotal } from "@shared/money";
 import { useI18n } from "@/i18n";
 import { Button, IconButton } from "@/ui/Button";
 import { Checkbox } from "@/ui/Choice";
@@ -19,6 +20,9 @@ type Props = {
   findings: readonly Finding[];
   /** Offers to exempt each line from the turnover taxes. */
   showExempt: boolean;
+  currency: Currency;
+  /** Florins per dollar, for saved items in the other currency. */
+  usdRate: number;
   /** Of the form, in pixels. */
   width: number;
 };
@@ -29,7 +33,8 @@ const COLUMNS = { quantity: 76, price: 116, remove: 40 };
 /** With less than this for the description, a line takes two rows. */
 const DESCRIPTION_WIDTH = 180;
 
-export function LinesEditor({ lines, onChange, findings, showExempt, width }: Props) {
+export function LinesEditor(props: Props) {
+  const { lines, onChange, findings, showExempt, currency, usdRate, width } = props;
   const { t, locale } = useI18n();
   const e = t.editor;
   const [picking, setPicking] = useState(false);
@@ -109,12 +114,13 @@ export function LinesEditor({ lines, onChange, findings, showExempt, width }: Pr
       ) : null}
       {picking ? (
         <ItemPicker
+          currency={currency}
           onClose={() => setPicking(false)}
           onPick={(item) =>
             insert({
               ...emptyLine(),
               description: item.description,
-              price: centsToInput(item.unitPriceCents),
+              price: centsToInput(convert(item.unitPriceCents, item.currency, currency, usdRate)),
               exempt: item.taxCategory === "exempt",
             })
           }

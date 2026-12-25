@@ -49,14 +49,14 @@ export function documentFacts(document: InvoiceDocument) {
         client.email,
       ]),
     } satisfies Party,
-    dates: facts([
+    meta: facts([
       [isCredit ? labels.creditDate : labels.issueDate, date(document.issueDate)],
       [labels.supplyDate, date(document.supplyDate)],
       [labels.dueDate, date(document.dueDate)],
       [labels.prepaidDate, date(document.prepaidDate)],
       [labels.creditOf, document.creditOfNumber],
+      [labels.reference, document.reference],
     ]),
-    reference: facts([[labels.reference, document.reference]]),
     /** How the lines become the total. */
     sums: facts([
       [labels.subtotal, discounted ? formatAmount(totals.subtotalCents, language) : undefined],
@@ -82,7 +82,8 @@ export function documentFacts(document: InvoiceDocument) {
       [labels.payment, isCredit ? undefined : document.paymentInstructions],
       [labels.notes, document.notes],
     ]),
-    /** On the foot of every page. */
+    /** On the foot of every page, with the identity of the business. */
+    footer: document.footer?.trim() ?? "",
     identity: written([issuer.legalName, persoonsnummer, kvk]).join("  ·  "),
   };
 }

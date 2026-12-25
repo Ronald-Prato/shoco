@@ -3,7 +3,8 @@ import { useState } from "react";
 import { View } from "react-native";
 import { api } from "@convex/_generated/api";
 import type { Doc, Id } from "@convex/_generated/dataModel";
-import { formatAmount } from "@shared/money";
+import type { Currency } from "@shared/invoice/model";
+import { formatMoney } from "@shared/money";
 import { ClientDialog } from "@/features/clients/ClientDialog";
 import { useI18n } from "@/i18n";
 import { useDebounced } from "@/lib/hooks";
@@ -37,7 +38,13 @@ export function ClientPicker({
   }
   return (
     <Dialog visible title={t.editor.chooseClient} onClose={onClose}>
-      <SearchField label={t.editor.searchClient} value={search} onChange={setSearch} autoFocus />
+      <SearchField
+        label={t.editor.searchClient}
+        value={search}
+        onChange={setSearch}
+        autoFocus
+        stretch
+      />
       <Button
         kind="secondary"
         icon="plus"
@@ -75,9 +82,12 @@ export function ClientPicker({
 }
 
 export function ItemPicker({
+  currency,
   onPick,
   onClose,
 }: {
+  /** Of the document. The prices of the items are converted to it. */
+  currency: Currency;
   onPick: (item: Doc<"items">) => void;
   onClose: () => void;
 }) {
@@ -90,7 +100,7 @@ export function ItemPicker({
   );
   return (
     <Dialog visible title={t.editor.savedItems} onClose={onClose}>
-      <SearchField label={t.items.search} value={search} onChange={setSearch} autoFocus />
+      <SearchField label={t.items.search} value={search} onChange={setSearch} autoFocus stretch />
       {status === "LoadingFirstPage" ? (
         <Loading />
       ) : results.length > 0 ? (
@@ -106,13 +116,18 @@ export function ItemPicker({
               <Text variant="strong" lines={1} style={{ flex: 1 }}>
                 {item.description}
               </Text>
-              <Text>{formatAmount(item.unitPriceCents, locale)}</Text>
+              <Text>{formatMoney(item.unitPriceCents, item.currency, locale)}</Text>
             </ListRow>
           ))}
         </List>
       ) : (
         <Text tone="muted">{search ? t.invoices.noResults : t.editor.noSavedItems}</Text>
       )}
+      {results.some((item) => item.currency !== currency) ? (
+        <Text variant="small" tone="muted">
+          {t.editor.savedItemsText(currency)}
+        </Text>
+      ) : null}
       <LoadMore status={status} loadMore={loadMore} />
     </Dialog>
   );

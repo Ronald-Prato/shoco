@@ -8,17 +8,18 @@ import { useCompany } from "@/features/company/CompanyContext";
 import { useI18n } from "@/i18n";
 import { useTask } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
-import { Checkbox } from "@/ui/Choice";
+import { Checkbox, Segmented } from "@/ui/Choice";
 import { Dialog } from "@/ui/Dialog";
 import { TextField } from "@/ui/Field";
 
 /** Mounted while it is open. */
 export function ItemDialog({ item, onClose }: { item?: Doc<"items">; onClose: () => void }) {
   const { t } = useI18n();
-  const { tax } = useCompany();
+  const { tax, invoicing } = useCompany();
   const save = useMutation(api.items.save);
   const [description, setDescription] = useState(item?.description ?? "");
   const [price, setPrice] = useState(item ? centsToInput(item.unitPriceCents) : "");
+  const [currency, setCurrency] = useState(item?.currency ?? invoicing.currency);
   const [exempt, setExempt] = useState(item?.taxCategory === "exempt");
   const [attempted, setAttempted] = useState(false);
   const unitPriceCents = parseMoney(price);
@@ -29,6 +30,7 @@ export function ItemDialog({ item, onClose }: { item?: Doc<"items">; onClose: ()
       id: item?._id,
       description,
       unitPriceCents,
+      currency,
       taxCategory: exempt ? "exempt" : "taxable",
     });
     onClose();
@@ -56,6 +58,7 @@ export function ItemDialog({ item, onClose }: { item?: Doc<"items">; onClose: ()
       />
       <TextField
         label={t.items.price}
+        prefix={currency}
         value={price}
         onChangeText={setPrice}
         error={attempted && unitPriceCents === null ? t.payment.invalid : undefined}
@@ -63,6 +66,15 @@ export function ItemDialog({ item, onClose }: { item?: Doc<"items">; onClose: ()
         inputMode="decimal"
         placeholder="0.00"
         onSubmitEditing={submit}
+      />
+      <Segmented
+        label={t.editor.currency}
+        value={currency}
+        onChange={setCurrency}
+        options={[
+          { value: "AWG", label: "AWG" },
+          { value: "USD", label: "USD" },
+        ]}
       />
       {tax.regime === "standard" ? (
         <Checkbox label={t.editor.exempt} checked={exempt} onChange={setExempt} />

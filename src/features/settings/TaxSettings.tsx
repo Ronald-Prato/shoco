@@ -21,7 +21,6 @@ export function TaxSettings() {
   const from: From = lastInvoiceDate ? "now" : "always";
   const form = useSettingsForm({ ...tax, from }, async ({ from: start, ...next }) => {
     await update({ tax: next, from: start });
-    return { ...next, from };
   });
   return (
     <View style={{ maxWidth: 640, gap: space.xl }}>

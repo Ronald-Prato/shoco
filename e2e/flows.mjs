@@ -46,6 +46,22 @@ export const flows = {
     assert.equal(parsed.getPageCount(), 1);
     assert.match(parsed.getTitle() ?? "", /INV-00001/);
 
+    // Looking at the ways to share does not make the invoice public.
+    await button(page, "Share").click();
+    await page.getByRole("dialog", { name: "Share" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await button(page, "More actions").focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.textContent === "Duplicate");
+    assert.equal(await page.getByRole("menuitem", { name: "Turn off public link" }).count(), 0);
+    await page.keyboard.press("ArrowDown");
+    await page.waitForFunction(() => document.activeElement?.textContent === "Create credit note");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute("aria-label") === "More actions",
+    );
+
     await button(page, "Share").click();
     const [chat] = await Promise.all([
       page.context().waitForEvent("page"),
@@ -237,6 +253,54 @@ export const flows = {
     await other.close();
   },
 
+  async "keeps the settings and drafts of two windows in step"({ page }) {
+    await signIn(page);
+    await setUpBusiness(page);
+    const section = "/settings?section=invoicing";
+    await visit(page, section);
+    const other = await page.context().newPage();
+    await visit(other, section);
+    // Each window changes a field of its own. Neither brings back the old value of the other.
+    await field(other, "Footer").fill("Danki!");
+    await field(page, "Payment details").fill("Account 999");
+    await button(page, "Save").click();
+    await page.getByText("Saved", { exact: true }).waitFor();
+    await other.waitForFunction(
+      () => document.querySelector('[aria-label="Payment details"]')?.value === "Account 999",
+    );
+    await button(other, "Discard").click();
+    await field(other, "Days to pay").fill("15");
+    await button(other, "Save").click();
+    await other.getByText("Saved", { exact: true }).waitFor();
+    await page.reload();
+    assert.equal(await field(page, "Payment details").inputValue(), "Account 999");
+    assert.equal(await field(page, "Footer").inputValue(), "");
+    assert.equal(await field(page, "Days to pay").inputValue(), "15");
+
+    // A draft that is deleted elsewhere says so at once, without having typed anything.
+    await visit(page, "/editor/new");
+    await fillLine(page, 1, "Design", "1", "100");
+    await page.getByText("Draft saved").waitFor();
+    await visit(other, new URL(page.url()).pathname);
+    await button(page, "Delete draft").click();
+    await button(page.getByRole("dialog"), "Delete draft").click();
+    await other.getByText("deleted in another window").waitFor();
+    await button(other, "Keep this version").click();
+    await other.getByText("Draft saved").waitFor();
+
+    // Signing out in one window leaves nothing behind in the other.
+    await field(other, "Price, line 1").fill("1..5");
+    const kept = () => Object.keys(sessionStorage).filter((key) => key.includes("unsent")).length;
+    await other.waitForFunction(() =>
+      Object.keys(sessionStorage).some((key) => key.includes("unsent")),
+    );
+    await visit(page, "/home");
+    await button(page, "Sign out").click();
+    await button(other, "Continue with Google").waitFor();
+    assert.equal(await other.evaluate(kept), 0);
+    await other.close();
+  },
+
   async "keeps a credit note that another window deleted"({ page }) {
     await firstInvoice(page);
     await button(page, "More actions").click();
@@ -254,10 +318,10 @@ export const flows = {
 
     await page.bringToFront();
     await reason.fill("Never delivered");
-    await page.getByText("It was deleted there").waitFor();
+    await page.getByText("deleted in another window").waitFor();
     // Not even reloading turns it into something else.
     await page.reload();
-    await page.getByText("It was deleted there").waitFor();
+    await page.getByText("deleted in another window").waitFor();
     await button(page, "Keep this version").click();
     await page.getByText("Draft saved").waitFor();
     await issue(page, "Issue credit note");

@@ -46,7 +46,9 @@ export function useAutosave(options: Options) {
   // The answer to our own save arrives with the update it caused, never after it.
   const newer = !sending && remote !== null && remote > (stored.revision ?? 0);
   const deleted = !sending && remote === null && stored.revision !== null;
-  const conflict = !held && changed && (newer || deleted);
+  const conflict = !held && ((changed && newer) || deleted);
+  /** Something here is not on the server. */
+  const unsaved = changed || deleted;
 
   const latest = useRef({ draft, text, saveable: valid && !conflict });
   const base = useRef(stored);
@@ -97,10 +99,10 @@ export function useAutosave(options: Options) {
 
   useEffect(() => {
     if (held) return;
-    if (changed) unsent.write({ form, revision: stored.revision });
+    if (unsaved) unsent.write({ form, revision: stored.revision });
     else unsent.clear();
-  }, [changed, held, form, stored.revision, unsent]);
-  useUnloadWarning(changed && !held);
+  }, [unsaved, held, form, stored.revision, unsent]);
+  useUnloadWarning(unsaved && !held);
 
   // Leaving the page or hiding the tab saves what is still waiting.
   useEffect(() => {
@@ -130,7 +132,8 @@ export function useAutosave(options: Options) {
   }, []);
   /** Settles a conflict by saving this version over the other one. */
   const keepMine = () => {
-    base.current = { ...base.current, revision: remote };
+    // Without a text, it is saved even if nothing was typed since.
+    base.current = { text: "", revision: remote };
     setStored(base.current);
     latest.current.saveable = valid;
     void flush();
@@ -144,7 +147,8 @@ export function useAutosave(options: Options) {
     /** There is a newer version, and nothing typed here would be lost by showing it. */
     outdated: newer && !changed && !held,
     held,
-    exists: stored.revision !== null,
+    /** Whether there is something to delete that this window has seen. */
+    deletable: stored.revision !== null && !conflict,
     retry: flush,
     hold,
     release,

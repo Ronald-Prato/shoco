@@ -8,6 +8,7 @@ import { mailLink, whatsappLink } from "@shared/links";
 import { useI18n } from "@/i18n";
 import { canShareFiles, copyText, openLink, shareFile } from "@/lib/browser";
 import { useTask } from "@/lib/hooks";
+import { newToken } from "@/lib/key";
 import { Dialog } from "@/ui/Dialog";
 import { Icon, type IconName } from "@/ui/Icon";
 import { List, ListRow } from "@/ui/List";
@@ -17,24 +18,29 @@ import { useToast } from "@/ui/Toast";
 import { loadPdf, type PdfSource } from "./pdfFile";
 
 type Channel = "whatsapp" | "email" | "file";
-type Props = { invoiceId: Id<"invoices">; source: PdfSource; onClose: () => void };
+type Props = {
+  invoiceId: Id<"invoices">;
+  /** Of the public link, if there is one already. */
+  shareToken: string | null;
+  source: PdfSource;
+  onClose: () => void;
+};
 
-/** Mounted while it is open, so the link and the file are ready before a button is pressed. */
-export function ShareDialog({ invoiceId, source, onClose }: Props) {
+/** Mounted while it is open, so the file is ready before a button is pressed. */
+export function ShareDialog({ invoiceId, shareToken, source, onClose }: Props) {
   const { t } = useI18n();
   const { notify, reportError } = useToast();
   const share = useMutation(api.invoices.share);
   const recordHandoff = useMutation(api.invoices.recordHandoff);
-  const [url, setUrl] = useState<string | null>(null);
+  const [fresh] = useState(newToken);
+  const token = shareToken ?? fresh;
+  const url = `${window.location.origin}/i/${token}`;
   const [pdf, setPdf] = useState<Blob | null>(null);
   const [prepared] = useState(source);
 
   // Browsers only open windows and share sheets right after a press, never after a download.
   useEffect(() => {
     let open = true;
-    share({ id: invoiceId })
-      .then((token) => open && setUrl(`${window.location.origin}/i/${token}`))
-      .catch(reportError);
     if (canShareFiles()) {
       loadPdf(prepared)
         .then((file) => open && setPdf(file))
@@ -43,10 +49,14 @@ export function ShareDialog({ invoiceId, source, onClose }: Props) {
     return () => {
       open = false;
     };
-  }, [share, invoiceId, prepared, reportError]);
+  }, [prepared]);
 
   const { client, issuer, number = "" } = source.document;
   const from = issuer.tradeName ?? issuer.legalName;
+  /** The link only starts to work once it is used for something. */
+  const activate = () => {
+    if (!shareToken) share({ id: invoiceId, token }).catch(reportError);
+  };
   const handedOff = (channel: Channel) => {
     recordHandoff({ id: invoiceId, channel }).catch(reportError);
   };
@@ -54,10 +64,10 @@ export function ShareDialog({ invoiceId, source, onClose }: Props) {
     if (pdf && (await shareFile(pdf, pdfFileName(source.document)))) handedOff("file");
   });
   const [copy] = useTask(async () => {
-    if (!url) return;
+    activate();
     if (await copyText(url)) notify(t.share.copied);
   });
-  const message = url ? t.share.message(number, from, url) : "";
+  const message = t.share.message(number, from, url);
   return (
     <Dialog visible title={t.share.title} onClose={onClose}>
       <List label={t.share.title}>
@@ -65,8 +75,8 @@ export function ShareDialog({ invoiceId, source, onClose }: Props) {
           icon="message-circle"
           label={t.share.whatsapp}
           detail={client.phone}
-          ready={url !== null}
           onPress={() => {
+            activate();
             openLink(whatsappLink(client.phone, message));
             handedOff("whatsapp");
           }}
@@ -75,8 +85,8 @@ export function ShareDialog({ invoiceId, source, onClose }: Props) {
           icon="mail"
           label={t.share.email}
           detail={client.email}
-          ready={url !== null}
           onPress={() => {
+            activate();
             openLink(mailLink(client.email, t.share.subject(number, from), message));
             handedOff("email");
           }}
@@ -84,12 +94,14 @@ export function ShareDialog({ invoiceId, source, onClose }: Props) {
         {canShareFiles() ? (
           <Option icon="file-text" label={t.share.file} ready={pdf !== null} onPress={sendFile} />
         ) : null}
-        <Option icon="copy" label={t.share.copy} ready={url !== null} onPress={copy} />
+        <Option icon="copy" label={t.share.copy} onPress={copy} />
         <Option
           icon="external-link"
           label={t.share.open}
-          ready={url !== null}
-          onPress={() => url && openLink(url)}
+          onPress={() => {
+            activate();
+            openLink(url);
+          }}
         />
       </List>
       <Text variant="small" tone="muted">
@@ -103,13 +115,13 @@ function Option({
   icon,
   label,
   detail,
-  ready,
+  ready = true,
   onPress,
 }: {
   icon: IconName;
   label: string;
   detail?: string;
-  ready: boolean;
+  ready?: boolean;
   onPress: () => void;
 }) {
   return (

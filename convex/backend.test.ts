@@ -103,6 +103,7 @@ const pay = (user: User, invoiceId: Id<"invoices">, amountCents: number, overrid
     ...overrides,
   });
 
+const TOKEN = "a".repeat(32);
 const FIRST_PAGE = { numItems: 50, cursor: null };
 const paymentsOf = async (user: User, invoiceId: Id<"invoices">) =>
   (await user.query(api.payments.listByInvoice, { invoiceId, paginationOpts: FIRST_PAGE })).page;
@@ -183,7 +184,9 @@ describe("access", () => {
     expect(await eve.user.query(api.clients.get, { id: alice.clientId })).toBeNull();
     await expect(issue(eve.user, alice.clientId)).rejects.toThrow("notFound");
     await expect(pay(eve.user, id, 100)).rejects.toThrow("notFound");
-    await expect(eve.user.mutation(api.invoices.share, { id })).rejects.toThrow("notFound");
+    await expect(eve.user.mutation(api.invoices.share, { id, token: TOKEN })).rejects.toThrow(
+      "notFound",
+    );
     const list = await eve.user.query(api.invoices.list, {
       search: "",
       paginationOpts: { numItems: 10, cursor: null },
@@ -215,6 +218,9 @@ describe("issuing", () => {
   it("does not spend a number on an incomplete document", async () => {
     const { user, clientId } = await business(backend());
     await expect(issue(user, clientId, { supplyDate: "" })).rejects.toThrow("supplyDate");
+    await expect(issue(user, clientId, { prepaidDate: "2026-12-02" })).rejects.toThrow(
+      "prepaidAfterIssue",
+    );
     await expect(issue(user, clientId, { issueDate: "2026-12-21" })).rejects.toThrow(
       "futureIssueDate",
     );
@@ -245,12 +251,15 @@ describe("issuing", () => {
     expect(await save(1, "two")).toBe(2);
     await expect(save(1, "from another window")).rejects.toThrow("draftChanged");
     await expect(save(null, "from another window")).rejects.toThrow("draftChanged");
+    await expect(
+      user.mutation(api.invoices.deleteDraft, { key: args.key, base: 1 }),
+    ).rejects.toThrow("draftChanged");
     await expect(user.mutation(api.invoices.issue, { ...args, base: 1 })).rejects.toThrow(
       "draftChanged",
     );
     const saved = await user.query(api.invoices.draft, { key: args.key });
     expect(saved).toMatchObject({ revision: 2, input: { notes: "two" } });
-    await user.mutation(api.invoices.deleteDraft, { key: args.key });
+    await user.mutation(api.invoices.deleteDraft, { key: args.key, base: 2 });
     await expect(save(2, "three")).rejects.toThrow("draftChanged");
   });
 
@@ -262,10 +271,16 @@ describe("issuing", () => {
     );
   });
 
-  it("refuses a prefix that no PDF can print", async () => {
+  it("refuses prefixes that could look like another one", async () => {
     const { user } = await business(backend());
     const { invoicing } = await user.query(api.companies.get, {});
-    for (const change of [{ prefix: "D🌸-" }, { creditPrefix: "🌸" }, { creditPrefix: " " }]) {
+    for (const change of [
+      { prefix: "D🌸-" },
+      { creditPrefix: "INV-\u200b" },
+      { creditPrefix: "INV\u2010" },
+      { creditPrefix: "INV  A" },
+      { creditPrefix: " " },
+    ]) {
       await expect(
         user.mutation(api.companies.updateInvoicing, {
           invoicing: { ...invoicing, ...change },
@@ -280,9 +295,9 @@ describe("issuing", () => {
     const args = { key: key(), base: null, draft: draft(clientId) };
     await user.mutation(api.invoices.issue, args);
     await expect(user.mutation(api.invoices.saveDraft, args)).rejects.toThrow("notDraft");
-    await expect(user.mutation(api.invoices.deleteDraft, { key: args.key })).rejects.toThrow(
-      "notDraft",
-    );
+    await expect(
+      user.mutation(api.invoices.deleteDraft, { key: args.key, base: 1 }),
+    ).rejects.toThrow("notDraft");
   });
 
   it("locks the next number after the first invoice", async () => {
@@ -648,7 +663,7 @@ describe("credit notes", () => {
         draft: { ...input, creditReason: "Not delivered", ...change },
       });
     await expect(save(1, { creditOf: undefined })).rejects.toThrow("creditOf");
-    await user.mutation(api.invoices.deleteDraft, { key: creditKey });
+    await user.mutation(api.invoices.deleteDraft, { key: creditKey, base: 1 });
 
     // Kept from another window, with details that are not up to the draft.
     await save(null, { clientId: undefined, currency: "AWG", awgRate: 10_000 });
@@ -698,14 +713,23 @@ describe("sharing", () => {
     const t = backend();
     const { user, clientId } = await business(t);
     const { id } = await issue(user, clientId);
-    const token = await user.mutation(api.invoices.share, { id });
+    const token = TOKEN;
+    const share = (value: string) => user.mutation(api.invoices.share, { id, token: value });
+    await expect(share("short")).rejects.toThrow("token");
+    await share(token);
+    await share(token);
+    // The address may have been sent already, so it never changes silently.
+    await expect(share("b".repeat(32))).rejects.toThrow("linkChanged");
+    const second = await issue(user, clientId);
+    await expect(user.mutation(api.invoices.share, { id: second.id, token })).rejects.toThrow(
+      "linkChanged",
+    );
     expect(await t.query(api.sharedInvoices.get, { token })).toMatchObject({
       document: { number: "INV-00001" },
       balanceCents: 100_000,
     });
     await user.mutation(api.invoices.unshare, { id });
     expect(await t.query(api.sharedInvoices.get, { token })).toBeNull();
-    expect(await user.mutation(api.invoices.share, { id })).not.toBe(token);
   });
 });
 

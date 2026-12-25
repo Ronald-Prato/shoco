@@ -24,11 +24,10 @@ export function useDesign() {
   const uploadLogo = useAction(api.companies.uploadLogo);
   const removeLogo = useMutation(api.companies.removeLogo);
   const updateBranding = useMutation(api.companies.updateBranding);
-  const save = async (design: Design): Promise<Design> => {
+  const save = async (design: Design) => {
     if (design.logo?.bytes) await uploadLogo({ bytes: design.logo.bytes });
     else if (!design.logo && logo) await removeLogo();
     await updateBranding({ branding: design.branding });
-    return { ...design, logo: design.logo && { ...design.logo, bytes: undefined } };
   };
   const saved: Design = { branding, logo, accentText: branding.accent };
   return { saved, save };
