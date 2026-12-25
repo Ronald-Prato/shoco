@@ -1,6 +1,5 @@
 /** Everything that stops a document from being issued: what it says and where to correct it. */
 import type { Finding, FindingField } from "@shared/invoice/compliance";
-import type { creditProblem } from "@shared/invoice/totals";
 import type { Dictionary } from "@/i18n";
 import { type EditorForm, invalidNumbers, isTotalTooLarge } from "./form";
 
@@ -45,7 +44,8 @@ const VAGUE: readonly Finding["code"][] = ["unprintable", "invalidDate"];
 export function listProblems(
   form: EditorForm,
   blockers: readonly Finding[],
-  badCredit: ReturnType<typeof creditProblem>,
+  /** Why this credit note does not fit its invoice. */
+  badCredit: string | null,
   t: Dictionary,
 ): Problem[] {
   const { editor: e, settings: s } = t;
@@ -91,13 +91,10 @@ export function listProblems(
     const text = detail ? `${t.findings[code]}: ${detail}` : t.findings[code];
     problems.push(problem(place, text, WRONG.includes(code), VAGUE.includes(code)));
   }
-  if (form.prepaid && !form.prepaidDate) {
-    problems.push(problem({ field: "prepaidDate" }, e.prepaidMissing, false));
-  }
   if (numbers.length === 0 && isTotalTooLarge(form)) {
     problems.push(problem({ field: "lines" }, t.errors.totalTooLarge, true));
   }
-  if (badCredit) problems.push(problem({ field: "lines" }, t.errors[badCredit], false));
+  if (badCredit) problems.push(problem({ field: "lines" }, badCredit, false));
 
   const group = ({ field }: Problem) => (LINE_FIELDS.includes(field) ? "lines" : field);
   const compare = (a: Problem, b: Problem) =>

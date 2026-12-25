@@ -28,11 +28,13 @@ type Props = {
   invoice: NonNullable<FunctionReturnType<typeof api.invoices.get>>;
   /** When it was received, if the invoice says so. */
   receivedOn?: string;
+  /** What was received, if it was typed before correcting the invoice. */
+  receivedCents?: number;
   onClose: () => void;
 };
 
 /** Mounted while it is open, so every opening starts clean and gets its own request id. */
-export function PaymentDialog({ invoice, receivedOn, onClose }: Props) {
+export function PaymentDialog({ invoice, receivedOn, receivedCents, onClose }: Props) {
   const { currency, balanceCents, paidCents, creditedCents } = invoice;
   const { t, locale } = useI18n();
   const p = t.payment;
@@ -44,7 +46,9 @@ export function PaymentDialog({ invoice, receivedOn, onClose }: Props) {
   const refund = balanceCents < 0;
   const [requestId] = useState(newKey);
   const [limit] = useState(Math.abs(balanceCents));
-  const [amount, setAmount] = useState(centsToInput(limit, locale));
+  const [amount, setAmount] = useState(
+    centsToInput(Math.min(receivedCents || limit, limit), locale),
+  );
   const [date, setDate] = useState(receivedOn ?? today);
   const [method, setMethod] = useState<PaymentMethod>("bank");
   const [reference, setReference] = useState("");
@@ -72,7 +76,10 @@ export function PaymentDialog({ invoice, receivedOn, onClose }: Props) {
     const [creditKey, invoiceKey] = [newKey(), newKey()];
     await startReplacement({ id: invoice._id, creditKey, invoiceKey, prepaidDate: date });
     onClose();
-    router.push({ pathname: "/editor/[key]", params: { key: creditKey, next: invoiceKey } });
+    router.push({
+      pathname: "/editor/[key]",
+      params: { key: creditKey, next: invoiceKey, paid: amountCents ?? undefined },
+    });
   });
   const left = formatMoney(limit, currency, locale);
   return (

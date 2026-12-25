@@ -161,6 +161,7 @@ describe("compliance", () => {
       blockers(checkDocument(sampleDocument(change))).map(({ code, field }) => [code, field]);
     expect(codes({ issueDate: "" })).toEqual([["issueDate", "issueDate"]]);
     expect(codes({ issueDate: "0202-12-01" })).toEqual([["invalidDate", "issueDate"]]);
+    expect(codes({ prepaidDate: "" })).toEqual([["prepaidDate", "prepaidDate"]]);
     expect(codes({ dueDate: "3026-12-01", prepaidDate: "0202-12-01" })).toEqual([
       ["invalidDate", "dueDate"],
       ["invalidDate", "prepaidDate"],

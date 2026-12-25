@@ -42,9 +42,8 @@ export type EditorForm = {
   issueDate: string;
   supplyDate: string;
   dueDate: string;
-  /** Something was paid before the invoice date. Then the day has to be known. */
-  prepaid: boolean;
-  prepaidDate: string;
+  /** Null if nothing was paid before the invoice date. Empty until the day is known. */
+  prepaidDate: string | null;
   currency: Currency;
   language: DocumentLanguage;
   lines: LineForm[];
@@ -68,8 +67,7 @@ export function newForm(company: Company, today: string, clientId?: Id<"clients"
     issueDate: today,
     supplyDate: today,
     dueDate: addDays(today, invoicing.termsDays),
-    prepaid: false,
-    prepaidDate: "",
+    prepaidDate: null,
     currency: invoicing.currency,
     language: invoicing.language,
     lines: [emptyLine()],
@@ -88,8 +86,7 @@ export function formFromDraft(draft: DraftInput, locale: NumberLocale): EditorFo
     issueDate: draft.issueDate,
     supplyDate: draft.supplyDate,
     dueDate: draft.dueDate ?? "",
-    prepaid: Boolean(draft.prepaidDate),
-    prepaidDate: draft.prepaidDate ?? "",
+    prepaidDate: draft.prepaidDate ?? null,
     currency: draft.currency,
     language: draft.language,
     lines: draft.lines.map((line) => ({
@@ -175,7 +172,7 @@ export function toDraft(form: EditorForm): DraftInput {
     issueDate: form.issueDate,
     supplyDate: form.supplyDate,
     dueDate: form.dueDate || undefined,
-    prepaidDate: (form.prepaid && form.prepaidDate) || undefined,
+    prepaidDate: form.prepaidDate ?? undefined,
     currency: form.currency,
     language: form.language,
     lines: form.lines.map(toLine),

@@ -156,11 +156,11 @@ export function EditorFields({
         {isCredit ? null : (
           <Checkbox
             label={e.prepaid}
-            checked={form.prepaid}
-            onChange={(prepaid) => onChange((before) => ({ ...before, prepaid, prepaidDate: "" }))}
+            checked={form.prepaidDate !== null}
+            onChange={(prepaid) => set("prepaidDate")(prepaid ? "" : null)}
           />
         )}
-        {form.prepaid ? (
+        {form.prepaidDate !== null ? (
           <View style={styles.prepaid}>
             <DateField
               label={e.prepaidDate}

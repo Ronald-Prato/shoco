@@ -49,7 +49,7 @@ export function InvoiceScreen() {
 function IssuedInvoice({ invoice }: { invoice: Detail }) {
   const { t, locale } = useI18n();
   const wide = useWide();
-  const { issued } = useLocalSearchParams<{ issued?: string }>();
+  const { issued, paid } = useLocalSearchParams<{ issued?: string; paid?: string }>();
   const [open, setOpen] = useState<"share" | "payment" | "prepayment" | null>(null);
   const number = invoice.number ?? "";
   // One main action at a time: send it first, then wait for the money.
@@ -142,7 +142,9 @@ function IssuedInvoice({ invoice }: { invoice: Detail }) {
       {open === "payment" || open === "prepayment" ? (
         <PaymentDialog
           invoice={invoice}
-          receivedOn={open === "prepayment" ? unrecorded : undefined}
+          {...(open === "prepayment"
+            ? { receivedOn: unrecorded, receivedCents: Number(paid) }
+            : {})}
           onClose={() => setOpen(null)}
         />
       ) : null}

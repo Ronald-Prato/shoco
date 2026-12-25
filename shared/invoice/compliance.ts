@@ -21,6 +21,7 @@ export type FindingCode =
   | "supplyDate"
   | "invalidDate"
   | "dueBeforeIssue"
+  | "prepaidDate"
   | "prepaidAfterIssue"
   | "noLines"
   | "lineDescription"
@@ -96,7 +97,8 @@ export function checkDocument(
   if (!dueDateValid) block("invalidDate", "dueDate");
   else if (issueDateValid && document.dueDate && document.dueDate < document.issueDate)
     block("dueBeforeIssue", "dueDate");
-  if (!prepaidDateValid) block("invalidDate", "prepaidDate");
+  if (document.prepaidDate === "") block("prepaidDate", "prepaidDate");
+  else if (!prepaidDateValid) block("invalidDate", "prepaidDate");
   else if (issueDateValid && document.prepaidDate && document.prepaidDate > document.issueDate)
     block("prepaidAfterIssue", "prepaidDate");
 
