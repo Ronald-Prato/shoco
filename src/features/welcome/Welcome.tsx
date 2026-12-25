@@ -165,7 +165,7 @@ function DesignStep() {
   const { saved, save } = useDesign();
   const [design, setDesign] = useState(saved);
   const [finish, busy] = useTask(async () => {
-    await save(design);
+    await save({ before: saved, after: design });
     router.replace("/home");
   });
   return (

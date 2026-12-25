@@ -7,6 +7,7 @@ export const APP_ERROR_CODES = [
   "invalidInput",
   "notDraft",
   "draftChanged",
+  "changedElsewhere",
   "notIssued",
   "incomplete",
   "creditTooLarge",

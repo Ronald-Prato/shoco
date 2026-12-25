@@ -1,14 +1,23 @@
 /** Checks and cleans what the client sends. The validators guard shapes; this guards values. */
+import { applyChange, type Change } from "../../shared/changes";
 import { isIsoDate } from "../../shared/dates";
 import { isHexColor } from "../../shared/invoice/color";
 import { LIMITS } from "../../shared/limits";
 import type { Branding, ClientSnapshot, Issuer, Line } from "../../shared/invoice/model";
+import { isBlank } from "../../shared/invoice/text";
 import { isPrefix, withinLimit } from "../../shared/invoice/totals";
 import { BPS_SCALE, MAX_CENTS, QUANTITY_SCALE } from "../../shared/money";
 import { fail } from "./errors";
 
+/** What is saved after a change made on values that may not be the newest any more. */
+export function changed<Value extends object>(current: Value, change: Change<Value>): Value {
+  const { value, conflicts } = applyChange(current, change);
+  if (conflicts.length > 0) fail("changedElsewhere", conflicts.join(","));
+  return value;
+}
+
 export function text(value: string, field: string, max: number): string {
-  const trimmed = value.trim();
+  const trimmed = isBlank(value) ? "" : value.trim();
   if (trimmed.length > max) fail("invalidInput", field);
   return trimmed;
 }
@@ -79,7 +88,8 @@ export function lines(value: Line[]): Line[] {
   const lines = value.map((line) => ({
     description: text(line.description, "description", LIMITS.description),
     quantityMilli: integer(line.quantityMilli, "quantity", 0, 1_000_000 * QUANTITY_SCALE),
-    unitPriceCents: integer(line.unitPriceCents, "unitPrice", 0, MAX_CENTS),
+    unitPriceCents: line.unpriced ? 0 : integer(line.unitPriceCents, "unitPrice", 0, MAX_CENTS),
+    unpriced: line.unpriced,
     taxCategory: line.taxCategory,
   }));
   if (!withinLimit(lines)) fail("totalTooLarge");

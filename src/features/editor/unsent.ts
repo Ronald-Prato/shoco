@@ -7,8 +7,8 @@ import type { Id } from "@convex/_generated/dataModel";
 import { tabStore } from "@/lib/storage";
 import type { EditorForm } from "./form";
 
-/** What was typed, and the revision it was typed on. */
-type Unsent = { form: EditorForm; revision: number | null };
+/** What was typed, and the version it was typed on. */
+type Unsent = { form: EditorForm; version: string | null };
 
 const PREFIX = "shoco.unsent.";
 

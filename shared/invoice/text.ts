@@ -25,6 +25,11 @@ function characters(text: string): string[] {
   return [...text.normalize("NFC").replace(/\t/g, " ").replace(/\r/g, "").replace(INVISIBLE, "")];
 }
 
+/** Whether a text would print nothing at all. */
+export function isBlank(text: string | undefined): boolean {
+  return !text || characters(text).join("").trim() === "";
+}
+
 /** Replaces characters the embedded fonts cannot draw, keeping the base letter when possible. */
 export function sanitize(text: string, family: FontFamily): string {
   const widths = metricsFor(family, "regular");

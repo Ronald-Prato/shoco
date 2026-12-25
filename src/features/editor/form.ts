@@ -93,7 +93,7 @@ export function formFromDraft(draft: DraftInput, company: Company): EditorForm {
       id: newKey(),
       description: line.description,
       quantity: String(line.quantityMilli / 1000),
-      price: centsToInput(line.unitPriceCents),
+      price: line.unpriced ? "" : centsToInput(line.unitPriceCents),
       exempt: line.taxCategory === "exempt",
     })),
     discount: draft.discountBps ? String(draft.discountBps / 100) : "",
@@ -114,7 +114,7 @@ export function parseRate(rate: string): number | null {
 const invalidText = (text: string, parse: (text: string) => number | null) =>
   text.trim() !== "" && parse(text) === null;
 
-/** Fields whose text is not a number. An empty field counts as zero. */
+/** Fields whose text is not a number. An empty one is not wrong yet, only incomplete. */
 export const isInvalid = {
   quantity: (text: string) => invalidText(text, parseQuantity),
   price: (text: string) => invalidText(text, parseMoney),
@@ -124,14 +124,16 @@ export const isInvalid = {
   amount: (line: LineForm) => !withinLimit([toLine(line)]),
 };
 
-/** The same prices in the currency of the form, after they were typed in the other one. */
-export function convertPrices(form: EditorForm, from: Currency, awgRate: number): EditorForm {
+/** The same form in another currency, with its prices converted at its rate. */
+export function convertPrices(form: EditorForm, to: Currency): EditorForm {
+  const awgRate = parseRate(form.rate);
+  if (awgRate === null) return form;
   const lines = form.lines.map((line) => {
     const cents = parseMoney(line.price);
     if (cents === null) return line;
-    return { ...line, price: centsToInput(convert(cents, from, form.currency, awgRate)) };
+    return { ...line, price: centsToInput(convert(cents, form.currency, to, awgRate)) };
   });
-  return { ...form, lines };
+  return { ...form, currency: to, lines };
 }
 
 export function hasInvalidNumber(form: EditorForm): boolean {
@@ -155,6 +157,7 @@ export function toLine(line: LineForm): Line {
     description: line.description,
     quantityMilli: parseQuantity(line.quantity) ?? 0,
     unitPriceCents: parseMoney(line.price) ?? 0,
+    unpriced: line.price.trim() === "" ? true : undefined,
     taxCategory: line.exempt ? "exempt" : "taxable",
   };
 }

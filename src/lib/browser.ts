@@ -64,19 +64,30 @@ export async function toLogoPng(file: File): Promise<LogoImage | null> {
   }
 }
 
-export function openLink(url: string): void {
+/** Returns false if the browser blocked the new tab, as it does a while after a press. */
+export function openLink(url: string): boolean {
   // A mail link hands over to the mail app. A new tab would stay behind, empty.
-  if (url.startsWith("mailto:")) window.location.href = url;
-  else window.open(url, "_blank", "noopener");
+  if (url.startsWith("mailto:")) {
+    window.location.href = url;
+    return true;
+  }
+  const tab = window.open(url, "_blank");
+  if (tab) tab.opener = null;
+  return tab !== null;
 }
 
-export async function copyText(text: string): Promise<boolean> {
+/**
+ * Copies a text that may not be ready yet. It has to be called right after a press,
+ * and not once the text is ready, or some browsers refuse.
+ */
+export async function copyText(text: Promise<string>): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(text);
+    const blob = text.then((ready) => new Blob([ready], { type: "text/plain" }));
+    await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
     return true;
   } catch {
     // Blocked by the browser: show the text so it can be copied by hand.
-    window.prompt("", text);
+    window.prompt("", await text);
     return false;
   }
 }

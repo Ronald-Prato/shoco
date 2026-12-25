@@ -186,7 +186,7 @@ function LineRow({
       placeholder="0.00"
       value={line.price}
       onChangeText={(text) => onChange({ price: text })}
-      invalid={isInvalid.price(line.price) || isInvalid.amount(line)}
+      invalid={isInvalid.price(line.price) || isInvalid.amount(line) || has("linePrice")}
       inputMode="decimal"
       align="right"
       selectTextOnFocus
@@ -231,13 +231,27 @@ function LineRow({
         <View style={styles.description}>{description}</View>
         {remove}
       </View>
-      <View style={styles.row}>
-        <View style={styles.quantity}>{quantity}</View>
-        <View style={[styles.centred, styles.times]}>
-          <Text tone="faint">×</Text>
+      <View>
+        <View style={styles.row} aria-hidden>
+          <Text variant="label" tone="muted" style={styles.quantity} align="right">
+            {e.quantity}
+          </Text>
+          <View style={styles.times} />
+          <Text variant="label" tone="muted" style={styles.description} align="right">
+            {e.unitPrice}
+          </Text>
+          <Text variant="label" tone="muted" style={{ width: amountWidth }} align="right">
+            {e.amount}
+          </Text>
         </View>
-        <View style={styles.description}>{price}</View>
-        <View style={[{ width: amountWidth }, styles.centred]}>{amount}</View>
+        <View style={styles.row}>
+          <View style={styles.quantity}>{quantity}</View>
+          <View style={[styles.centred, styles.times]}>
+            <Text tone="faint">×</Text>
+          </View>
+          <View style={styles.description}>{price}</View>
+          <View style={[{ width: amountWidth }, styles.centred]}>{amount}</View>
+        </View>
       </View>
       {exempt}
     </View>

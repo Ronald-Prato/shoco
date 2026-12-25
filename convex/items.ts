@@ -1,5 +1,5 @@
 import { paginationOptsValidator } from "convex/server";
-import { v } from "convex/values";
+import { type Infer, v } from "convex/values";
 import { vCurrency, vTaxCategory } from "../shared/invoice/model";
 import { LIMITS } from "../shared/limits";
 import { MAX_CENTS } from "../shared/money";
@@ -26,32 +26,41 @@ export const list = companyQuery({
   },
 });
 
-export const save = companyMutation({
-  args: {
-    id: v.optional(v.id("items")),
-    description: v.string(),
-    unitPriceCents: v.number(),
-    currency: vCurrency,
-    taxCategory: vTaxCategory,
-  },
+const vItem = v.object({
+  description: v.string(),
+  unitPriceCents: v.number(),
+  currency: vCurrency,
+  taxCategory: vTaxCategory,
+});
+
+function clean(item: Infer<typeof vItem>): Infer<typeof vItem> {
+  return {
+    ...item,
+    description: input.required(item.description, "description", LIMITS.description),
+    unitPriceCents: input.integer(item.unitPriceCents, "unitPrice", 0, MAX_CENTS),
+  };
+}
+
+export const create = companyMutation({
+  args: { item: vItem },
   returns: v.id("items"),
-  handler: async (ctx, { id, description, unitPriceCents, currency, taxCategory }) => {
-    const fields = {
-      description: input.required(description, "description", LIMITS.description),
-      unitPriceCents: input.integer(unitPriceCents, "unitPrice", 0, MAX_CENTS),
-      currency,
-      taxCategory,
-    };
-    if (id) {
-      await getOwned(ctx, "items", id);
-      await ctx.db.patch("items", id, fields);
-      return id;
-    }
+  handler: async (ctx, { item }) => {
     return await ctx.db.insert("items", {
       companyId: ctx.company._id,
       archived: false,
-      ...fields,
+      ...clean(item),
     });
+  },
+});
+
+export const update = companyMutation({
+  args: { id: v.id("items"), before: vItem, after: vItem },
+  returns: v.null(),
+  handler: async (ctx, { id, ...change }) => {
+    const { description, unitPriceCents, currency, taxCategory } = await getOwned(ctx, "items", id);
+    const current = { description, unitPriceCents, currency, taxCategory };
+    await ctx.db.patch("items", id, clean(input.changed(current, change)));
+    return null;
   },
 });
 

@@ -7,7 +7,7 @@
 import { addMonths, isIsoDate, monthOf } from "../dates";
 import { lineTotal } from "../money";
 import type { InvoiceDocument } from "./model";
-import { unprintable } from "./text";
+import { isBlank, unprintable } from "./text";
 
 export type FindingCode =
   | "issuerName"
@@ -23,6 +23,7 @@ export type FindingCode =
   | "noLines"
   | "lineDescription"
   | "lineQuantity"
+  | "linePrice"
   | "zeroTotal"
   | "creditReason"
   | "creditBeforeInvoice"
@@ -52,11 +53,11 @@ export function checkDocument(
     findings.push({ code, severity: "blocker", ...(line === undefined ? {} : { line }) });
   const warn = (code: FindingCode) => findings.push({ code, severity: "warning" });
 
-  if (!document.issuer.legalName.trim()) block("issuerName");
-  if (!document.issuer.address.trim()) block("issuerAddress");
-  if (!document.issuer.persoonsnummer.trim()) block("issuerPersoonsnummer");
-  if (!document.client.name.trim()) block("clientName");
-  else if (!document.client.address.trim()) block("clientAddress");
+  if (isBlank(document.issuer.legalName)) block("issuerName");
+  if (isBlank(document.issuer.address)) block("issuerAddress");
+  if (isBlank(document.issuer.persoonsnummer)) block("issuerPersoonsnummer");
+  if (isBlank(document.client.name)) block("clientName");
+  else if (isBlank(document.client.address)) block("clientAddress");
 
   const issueDateValid = isIsoDate(document.issueDate);
   const supplyDateValid = isIsoDate(document.supplyDate);
@@ -70,15 +71,16 @@ export function checkDocument(
 
   if (document.lines.length === 0) block("noLines");
   document.lines.forEach((line, index) => {
-    if (!line.description.trim()) block("lineDescription", index);
+    if (isBlank(line.description)) block("lineDescription", index);
     if (line.quantityMilli <= 0) block("lineQuantity", index);
+    if (line.unpriced) block("linePrice", index);
   });
   const hasAmount = document.lines.some(
     (line) => lineTotal(line.quantityMilli, line.unitPriceCents) > 0,
   );
   if (document.lines.length > 0 && (!hasAmount || document.totals.totalCents <= 0))
     block("zeroTotal");
-  if (document.kind === "credit" && !document.creditReason?.trim()) block("creditReason");
+  if (document.kind === "credit" && isBlank(document.creditReason)) block("creditReason");
 
   // The PDF would show question marks, and an issued document cannot be corrected.
   const checkText = (texts: readonly (string | undefined)[], line?: number) => {

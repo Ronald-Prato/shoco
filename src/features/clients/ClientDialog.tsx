@@ -6,6 +6,7 @@ import type { ClientSnapshot } from "@shared/invoice/model";
 import { LIMITS } from "@shared/limits";
 import { useI18n } from "@/i18n";
 import { useTask } from "@/lib/hooks";
+import { useSyncedForm } from "@/lib/useSyncedForm";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { TextField } from "@/ui/Field";
@@ -17,14 +18,20 @@ type Props = {
   client?: ClientSnapshot;
   initialName?: string;
   onClose: () => void;
-  onSaved?: (id: Id<"clients">) => void;
+  /** Gets a new client. */
+  onSaved?: (id: Id<"clients">, client: ClientSnapshot) => void;
 };
 
 /** Mounted while it is open. Used from the client pages and from the invoice editor. */
 export function ClientDialog({ id, client, initialName = "", onClose, onSaved }: Props) {
   const { t } = useI18n();
-  const save = useMutation(api.clients.save);
-  const [form, setForm] = useState({
+  const create = useMutation(api.clients.create);
+  const update = useMutation(api.clients.update);
+  const {
+    value: form,
+    set,
+    baseline,
+  } = useSyncedForm({
     name: client?.name ?? initialName,
     address: client?.address ?? "",
     taxId: client?.taxId ?? "",
@@ -35,16 +42,16 @@ export function ClientDialog({ id, client, initialName = "", onClose, onSaved }:
   const field = (name: keyof typeof form) => ({
     label: t.clients[name],
     value: form[name],
-    onChangeText: (text: string) => setForm((before) => ({ ...before, [name]: text })),
+    onChangeText: set(name),
   });
   const required = (name: keyof typeof form) =>
     attempted && !form[name].trim() ? t.common.required : undefined;
   const [submit, busy] = useTask(async () => {
     setAttempted(true);
     if (!form.name.trim() || !form.address.trim()) return;
-    const saved = await save({ id, client: form });
+    if (id) await update({ id, before: baseline, after: form });
+    else onSaved?.(await create({ client: form }), form);
     onClose();
-    onSaved?.(saved);
   });
   return (
     <Dialog

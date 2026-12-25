@@ -52,6 +52,8 @@ type TextStyle = { size?: number; weight?: FontWeight; color?: string; align?: A
 
 class Canvas {
   readonly pages: Page[] = [{ operations: [] }];
+  /** Where the next thing goes: columns side by side go back to a page that has others after. */
+  page = 0;
   y = MARGIN;
 
   constructor(
@@ -73,7 +75,7 @@ class Canvas {
   }
 
   add(operation: Operation) {
-    this.pages[this.pages.length - 1]!.operations.push(operation);
+    this.pages[this.page]!.operations.push(operation);
   }
 
   /** `x` is the left edge, the right edge or the centre, depending on `align`. `y` is the baseline. */
@@ -101,8 +103,31 @@ class Canvas {
     return y + lines.length * size * LEADING;
   }
 
+  /** Writes wrapped lines from the current position, going on to the next page when one is full. */
+  flow(x: number, lines: readonly string[], style: TextStyle = {}) {
+    const leading = (style.size ?? BODY) * LEADING;
+    for (const line of lines) {
+      if (!this.has(leading)) this.newPage();
+      this.y = this.lines(x, this.y, [line], style);
+    }
+  }
+
+  /** Draws columns that start at the same height, and goes on below the longest one. */
+  columns(draws: readonly (() => void)[]) {
+    const { page, y } = this;
+    const ends = draws.map((draw) => {
+      this.page = page;
+      this.y = y;
+      draw();
+      return { page: this.page, y: this.y };
+    });
+    this.page = Math.max(...ends.map((end) => end.page));
+    this.y = Math.max(...ends.filter((end) => end.page === this.page).map((end) => end.y));
+  }
+
   newPage() {
-    this.pages.push({ operations: [] });
+    this.page += 1;
+    this.pages[this.page] ??= { operations: [] };
     this.y = MARGIN;
   }
 
@@ -233,36 +258,30 @@ function drawParties({ canvas, facts }: Context) {
   const gap = 20;
   const metaWidth = 168;
   const column = (canvas.right - canvas.left - metaWidth - gap * 2) / 2;
-  const top = canvas.y;
-
-  const block = (x: number, { heading, name, details }: Party): number => {
-    let y = canvas.lines(x, top, [heading], { size: SMALL, color: MUTED });
-    y = canvas.lines(x, y + 3, canvas.wrap(name, column, { weight: "bold" }), { weight: "bold" });
-    for (const detail of details) y = canvas.lines(x, y, canvas.wrap(detail, column));
-    return y;
+  const party = (x: number, { heading, name, details }: Party) => {
+    canvas.flow(x, [heading], { size: SMALL, color: MUTED });
+    canvas.y += 3;
+    canvas.flow(x, canvas.wrap(name, column, { weight: "bold" }), { weight: "bold" });
+    for (const detail of details) canvas.flow(x, canvas.wrap(detail, column));
   };
-  const issuerBottom = block(canvas.left, facts.issuer);
-  const clientBottom = block(canvas.left + column + gap, facts.client);
-
-  let metaY = top;
-  const metaX = canvas.right - metaWidth;
-  for (const { label, value } of facts.meta) {
-    canvas.text(metaX, metaY + BODY, label, { color: MUTED });
+  const meta = ({ label, value }: Fact) => {
+    const x = canvas.right - metaWidth;
     const style = { weight: "medium", align: "right" } as const;
     const room = metaWidth - measure(label, canvas.font, "regular", BODY) - 8;
-    if (measure(sanitize(value, canvas.font), canvas.font, "medium", BODY) <= room) {
-      canvas.text(canvas.right, metaY + BODY, value, style);
-      metaY += META_ROW;
-    } else {
-      // Too long to go beside its label.
-      const lines = canvas.wrap(value, metaWidth, style);
-      metaY =
-        canvas.lines(canvas.right, metaY + BODY * LEADING, lines, style) +
-        META_ROW -
-        BODY * LEADING;
-    }
-  }
-  canvas.y = Math.max(issuerBottom, clientBottom, metaY) + 26;
+    const beside = measure(sanitize(value, canvas.font), canvas.font, "medium", BODY) <= room;
+    if (!canvas.has(META_ROW)) canvas.newPage();
+    canvas.text(x, canvas.y + BODY, label, { color: MUTED });
+    if (beside) canvas.text(canvas.right, canvas.y + BODY, value, style);
+    canvas.y += BODY * LEADING;
+    if (!beside) canvas.flow(canvas.right, canvas.wrap(value, metaWidth, style), style);
+    canvas.y += META_ROW - BODY * LEADING;
+  };
+  canvas.columns([
+    () => party(canvas.left, facts.issuer),
+    () => party(canvas.left + column + gap, facts.client),
+    () => facts.meta.forEach(meta),
+  ]);
+  canvas.y += 26;
 }
 
 function tableColumns(canvas: Canvas) {
@@ -278,9 +297,11 @@ function tableColumns(canvas: Canvas) {
   };
 }
 
+const TABLE_HEADER = 23;
+
 function drawTableHeader({ canvas, document, accent, labels }: Context) {
   const columns = tableColumns(canvas);
-  const height = 23;
+  const height = TABLE_HEADER;
   const filled = document.branding.template !== "clean";
   if (filled) {
     canvas.add({
@@ -310,6 +331,8 @@ function drawTable(context: Context) {
   const columns = tableColumns(canvas);
   const locale = document.language;
   const padding = 8;
+  // Never a header alone at the foot of a page.
+  if (!canvas.has(TABLE_HEADER + padding * 2 + BODY * LEADING * 3)) canvas.newPage();
   drawTableHeader(context);
   for (const line of document.lines) {
     // The first typed line is the item; anything below it is detail.
@@ -362,10 +385,7 @@ function drawParagraphs(canvas: Canvas, paragraphs: readonly Fact[], width: numb
     const lines = canvas.wrap(value, width);
     if (!canvas.has(SMALL * LEADING + BODY * LEADING * Math.min(lines.length, 2))) canvas.newPage();
     canvas.y = canvas.lines(canvas.left, canvas.y, [label], { size: SMALL, color: MUTED }) + 2;
-    for (const line of lines) {
-      if (!canvas.has(BODY * LEADING)) canvas.newPage();
-      canvas.y = canvas.lines(canvas.left, canvas.y, [line]);
-    }
+    canvas.flow(canvas.left, lines);
     canvas.y += 14;
   }
 }

@@ -5,6 +5,7 @@ import { PDFDocument } from "pdf-lib";
 import {
   addClient,
   button,
+  DESKTOP,
   downloadFrom,
   field,
   fillLine,
@@ -184,6 +185,7 @@ export const flows = {
     await fillLine(page, 1, "Coffee beans", "3", "25,50");
     await button(page, /More options/).click();
     await page.getByRole("radio", { name: "USD" }).click();
+    await button(page.getByRole("dialog"), "Keep the numbers").click();
     await page.getByRole("radio", { name: "Papiamento" }).click();
     await page.getByText("Draft saved").waitFor();
 
@@ -212,6 +214,60 @@ export const flows = {
     // In florins at the peg of 1.79.
     await visit(page, "/home");
     await page.getByText("AWG 136.94").first().waitFor();
+  },
+
+  async "mixes currencies, and never uses a link before it works"({ page }) {
+    await signIn(page);
+    await setUpBusiness(page);
+    await visit(page, "/items");
+    await button(page, "New item").first().click();
+    await field(page, "Description").fill("Hosting");
+    await field(page, "Price").fill("100");
+    await page.getByRole("dialog").getByRole("radio", { name: "USD" }).click();
+    await button(page, "Save").click();
+    await page.getByText("USD 100.00").waitFor();
+
+    await visit(page, "/editor/new");
+    await addClient(page);
+    await fillLine(page, 1, "Transport", "1", "179.25");
+    await button(page, "Add another line").click();
+    await fillLine(page, 2, "Labour", "8", "");
+    await button(page, /More options/).click();
+    await page.getByRole("radio", { name: "USD" }).click();
+    const dialog = page.getByRole("dialog");
+    await field(dialog, "Florins per dollar").fill("1.7925");
+    await button(dialog, "Convert prices").click();
+    await dialog.waitFor({ state: "detached" });
+    await button(page, "Saved items").click();
+    await dialog.getByText("Hosting").click();
+    const prices = () =>
+      Promise.all([1, 2, 3].map((line) => field(page, `Price, line ${line}`).inputValue()));
+    assert.deepEqual(await prices(), ["100.00", "", "100.00"]);
+    await page.getByText("Draft saved").waitFor();
+    await page.reload();
+    // A price that nobody typed is not zero, not even after reloading.
+    await field(page, "Description, line 2").waitFor();
+    assert.deepEqual(await prices(), ["100.00", "", "100.00"]);
+    await button(page, "Issue invoice").click();
+    await page.getByRole("alert").getByText("Add a price, or 0 if it is free").waitFor();
+    // On a phone, looking at the preview closes nothing.
+    await page.setViewportSize(PHONE);
+    await button(page, /More options/).click();
+    await page.getByRole("radio", { name: "Preview" }).click();
+    await page.getByRole("radio", { name: "Details" }).click();
+    assert.equal(await field(page, "Florins per dollar").inputValue(), "1.7925");
+    await page.setViewportSize(DESKTOP);
+    await field(page, "Price, line 2").fill("0");
+    await issue(page);
+    await page.getByText("USD 200.00").first().waitFor();
+
+    await button(page, "Share").click();
+    await page.context().setOffline(true);
+    await button(page, "Copy link").click();
+    await page.getByText("It does not work yet").waitFor();
+    assert.equal(await page.getByText("Link copied").count(), 0);
+    await page.context().setOffline(false);
+    await page.getByText("Link copied").waitFor();
   },
 
   async "settles changes made in two windows"({ page }) {

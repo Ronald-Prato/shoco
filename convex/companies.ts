@@ -78,28 +78,34 @@ export const create = userMutation({
 });
 
 export const updateIssuer = companyMutation({
-  args: { issuer: vIssuer },
+  args: { before: vIssuer, after: vIssuer },
   returns: v.null(),
-  handler: async (ctx, { issuer }) => {
-    await ctx.db.patch("companies", ctx.company._id, { issuer: input.issuer(issuer) });
+  handler: async (ctx, change) => {
+    const issuer = input.issuer(input.changed(ctx.company.issuer, change));
+    await ctx.db.patch("companies", ctx.company._id, { issuer });
     return null;
   },
 });
 
 export const updateBranding = companyMutation({
-  args: { branding: vBranding },
+  args: { before: vBranding, after: vBranding },
   returns: v.null(),
-  handler: async (ctx, { branding }) => {
-    await ctx.db.patch("companies", ctx.company._id, { branding: input.branding(branding) });
+  handler: async (ctx, change) => {
+    const branding = input.branding(input.changed(ctx.company.branding, change));
+    await ctx.db.patch("companies", ctx.company._id, { branding });
     return null;
   },
 });
 
+const vInvoicingForm = vInvoicing.extend({ nextInvoice: v.number() });
+
 export const updateInvoicing = companyMutation({
-  args: { invoicing: vInvoicing, nextInvoice: v.number() },
+  args: { before: vInvoicingForm, after: vInvoicingForm },
   returns: v.null(),
-  handler: async (ctx, { invoicing, nextInvoice }) => {
+  handler: async (ctx, change) => {
     const { company } = ctx;
+    const current = { ...company.invoicing, nextInvoice: company.nextInvoice };
+    const { nextInvoice, ...invoicing } = input.changed(current, change);
     input.integer(nextInvoice, "nextInvoice", 1, 99_999_999);
     // Once an invoice exists the sequence may not jump, or it would stop being consecutive.
     if (company.lastInvoiceDate !== undefined && nextInvoice !== company.nextInvoice) {
@@ -131,10 +137,15 @@ export const updateInvoicing = companyMutation({
 
 /** From this month on, or for every month when the earlier settings were a mistake. */
 export const updateTax = companyMutation({
-  args: { tax: vTaxSettings, from: v.union(v.literal("now"), v.literal("always")) },
+  args: {
+    before: vTaxSettings,
+    after: vTaxSettings,
+    from: v.union(v.literal("now"), v.literal("always")),
+  },
   returns: v.null(),
-  handler: async (ctx, { tax, from }) => {
+  handler: async (ctx, { from, ...change }) => {
     const { company } = ctx;
+    const tax = input.changed(company.tax, change);
     const until = addMonths(monthOf(todayInAruba(Date.now())), -1);
     const past = company.taxHistory;
     // Changing twice in the same month keeps what applied before the first change.

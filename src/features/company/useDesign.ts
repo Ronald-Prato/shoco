@@ -1,5 +1,6 @@
 import { useAction, useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
+import type { Change } from "@shared/changes";
 import { isHexColor } from "@shared/invoice/color";
 import type { Branding } from "@shared/invoice/model";
 import type { PreviewLogo } from "@/features/invoices/InvoicePreview";
@@ -24,10 +25,10 @@ export function useDesign() {
   const uploadLogo = useAction(api.companies.uploadLogo);
   const removeLogo = useMutation(api.companies.removeLogo);
   const updateBranding = useMutation(api.companies.updateBranding);
-  const save = async (design: Design) => {
-    if (design.logo?.bytes) await uploadLogo({ bytes: design.logo.bytes });
-    else if (!design.logo && logo) await removeLogo();
-    await updateBranding({ branding: design.branding });
+  const save = async ({ before, after }: Change<Design>) => {
+    if (after.logo?.bytes) await uploadLogo({ bytes: after.logo.bytes });
+    else if (!after.logo && before.logo) await removeLogo();
+    await updateBranding({ before: before.branding, after: after.branding });
   };
   const saved: Design = { branding, logo, accentText: branding.accent };
   return { saved, save };

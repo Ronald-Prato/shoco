@@ -16,7 +16,9 @@ const nested = ({ logo, accentText, ...branding }: ReturnType<typeof flat>): Des
 export function DesignSettings() {
   const wide = useWide();
   const { saved, save } = useDesign();
-  const form = useSettingsForm(flat(saved), (value) => save(nested(value)));
+  const form = useSettingsForm(flat(saved), ({ before, after }) =>
+    save({ before: nested(before), after: nested(after) }),
+  );
   const design = nested(form.value);
   return (
     <View style={wide ? styles.columns : styles.stack}>

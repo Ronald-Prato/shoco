@@ -6,20 +6,20 @@ import type { Finding, FindingCode } from "@shared/invoice/compliance";
 import type { ClientSnapshot, Currency, InvoiceDocument } from "@shared/invoice/model";
 import { type FontFamily, unprintable } from "@shared/invoice/text";
 import { LIMITS } from "@shared/limits";
-import { formatMoney, formatQuantity, parseMoney } from "@shared/money";
+import { formatMoney, parseMoney } from "@shared/money";
 import { ClientDialog } from "@/features/clients/ClientDialog";
 import { useCompany } from "@/features/company/CompanyContext";
 import { useI18n } from "@/i18n";
 import { Button } from "@/ui/Button";
 import { Checkbox, Segmented } from "@/ui/Choice";
 import { DateField } from "@/ui/DateField";
-import { Notice } from "@/ui/Feedback";
 import { TextField } from "@/ui/Field";
 import { Icon } from "@/ui/Icon";
 import { Column, Row, Section } from "@/ui/Section";
 import { Text } from "@/ui/Text";
 import { color, radius, space } from "@/ui/theme";
-import { convertPrices, type EditorForm, isInvalid, parseRate } from "./form";
+import { CurrencyDialog } from "./CurrencyDialog";
+import { type EditorForm, isInvalid, parseRate } from "./form";
 import { LinesEditor } from "./LinesEditor";
 import { ClientPicker } from "./Pickers";
 
@@ -30,6 +30,7 @@ type Props = {
   document: InvoiceDocument;
   /** The chosen client, or the one on the invoice that a credit note corrects. */
   client: ClientSnapshot | null;
+  onPickClient: (id: Id<"clients">, client: ClientSnapshot) => void;
   /** Empty until the first attempt to issue. */
   findings: readonly Finding[];
   isCredit: boolean;
@@ -45,6 +46,7 @@ export function EditorFields({
   onChange,
   document,
   client,
+  onPickClient,
   findings,
   isCredit,
   creditableCents,
@@ -90,7 +92,7 @@ export function EditorFields({
         client={client}
         clientId={isCredit ? undefined : form.clientId}
         error={errorFor("clientName", "clientAddress")}
-        onPick={set("clientId")}
+        onPick={onPickClient}
       />
       <View style={styles.group}>
         <Row>
@@ -198,7 +200,6 @@ export function EditorFields({
         onChange={onChange}
         isCredit={isCredit}
         font={document.branding.font}
-        usdRate={usdRate}
         exemption={
           tax.regime === "standard" ? (
             <Checkbox label={e.someExempt} checked={showExempt} onChange={toggleExempt} />
@@ -232,7 +233,7 @@ function ClientField({
   /** Absent when the client is not to be changed. */
   clientId: Id<"clients"> | undefined;
   error: string | undefined;
-  onPick: (id: Id<"clients">) => void;
+  onPick: (id: Id<"clients">, client: ClientSnapshot) => void;
 }) {
   const { t } = useI18n();
   const e = t.editor;
@@ -240,7 +241,12 @@ function ClientField({
   return (
     <View style={styles.field}>
       <Text variant="label">{e.client}</Text>
-      {client ? (
+      {clientId && !client ? (
+        // On its way. The rest of the form does not move when it arrives.
+        <View style={styles.client} aria-busy>
+          <Text>{"\n"}</Text>
+        </View>
+      ) : client ? (
         <View style={[styles.client, error && styles.clientError]}>
           <View style={styles.flex}>
             <Text variant="strong">{client.name}</Text>
@@ -327,7 +333,6 @@ function MoreOptions({
   onChange,
   isCredit,
   font,
-  usdRate,
   exemption,
 }: {
   form: EditorForm;
@@ -335,23 +340,18 @@ function MoreOptions({
   onChange: (update: (form: EditorForm) => EditorForm) => void;
   isCredit: boolean;
   font: FontFamily;
-  /** Florins per dollar. */
-  usdRate: number;
   exemption: ReactNode;
 }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const e = t.editor;
   const latePrepayment = form.prepaidDate > form.issueDate;
   const [opened, setOpen] = useState(false);
   const open = opened || latePrepayment;
-  /** The currency that the prices were typed in, once the document has another. */
-  const [typedIn, setTypedIn] = useState<Currency | null>(null);
+  const [changingTo, setChangingTo] = useState<Currency | null>(null);
   const setCurrency = (currency: Currency) => {
-    const priced = form.lines.some((line) => parseMoney(line.price));
-    if (priced && currency !== form.currency) {
-      setTypedIn(typedIn === null ? form.currency : null);
-    }
-    set("currency")(currency);
+    if (currency === form.currency) return;
+    if (form.lines.some((line) => parseMoney(line.price))) setChangingTo(currency);
+    else set("currency")(currency);
   };
   const textError = useTextError(font);
   const set = <Key extends keyof EditorForm>(key: Key) => {
@@ -398,19 +398,13 @@ function MoreOptions({
               />
             )}
           </View>
-          {typedIn ? (
-            <Notice>
-              <Text>{e.pricesKept(form.currency)}</Text>
-              <Button
-                small
-                kind="secondary"
-                label={e.convertPrices(form.currency, formatQuantity(usdRate / 10, locale))}
-                onPress={() => {
-                  onChange((before) => convertPrices(before, typedIn, usdRate));
-                  setTypedIn(null);
-                }}
-              />
-            </Notice>
+          {changingTo ? (
+            <CurrencyDialog
+              to={changingTo}
+              rate={form.rate}
+              onChange={onChange}
+              onClose={() => setChangingTo(null)}
+            />
           ) : null}
           <Row>
             {form.currency === "USD" && !isCredit ? (
