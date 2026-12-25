@@ -30,6 +30,7 @@ type Props = {
   document: InvoiceDocument;
   /** The chosen client, or the one on the invoice that a credit note corrects. */
   client: ClientSnapshot | null;
+  onPickClient: (id: Id<"clients">, client: ClientSnapshot) => void;
   /** Empty until the first attempt to issue. */
   findings: readonly Finding[];
   isCredit: boolean;
@@ -45,6 +46,7 @@ export function EditorFields({
   onChange,
   document,
   client,
+  onPickClient,
   findings,
   isCredit,
   creditableCents,
@@ -90,7 +92,7 @@ export function EditorFields({
         client={client}
         clientId={isCredit ? undefined : form.clientId}
         error={errorFor("clientName", "clientAddress")}
-        onPick={set("clientId")}
+        onPick={onPickClient}
       />
       <View style={styles.group}>
         <Row>
@@ -231,7 +233,7 @@ function ClientField({
   /** Absent when the client is not to be changed. */
   clientId: Id<"clients"> | undefined;
   error: string | undefined;
-  onPick: (id: Id<"clients">) => void;
+  onPick: (id: Id<"clients">, client: ClientSnapshot) => void;
 }) {
   const { t } = useI18n();
   const e = t.editor;
@@ -239,7 +241,12 @@ function ClientField({
   return (
     <View style={styles.field}>
       <Text variant="label">{e.client}</Text>
-      {client ? (
+      {clientId && !client ? (
+        // On its way. The rest of the form does not move when it arrives.
+        <View style={styles.client} aria-busy>
+          <Text>{"\n"}</Text>
+        </View>
+      ) : client ? (
         <View style={[styles.client, error && styles.clientError]}>
           <View style={styles.flex}>
             <Text variant="strong">{client.name}</Text>

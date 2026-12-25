@@ -6,6 +6,7 @@ import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native"
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { blockers, checkDocument, type Finding } from "@shared/invoice/compliance";
+import type { ClientSnapshot } from "@shared/invoice/model";
 import { creditProblem, formatNumber } from "@shared/invoice/totals";
 import { formatMoney } from "@shared/money";
 import { type Company, useCompany } from "@/features/company/CompanyContext";
@@ -147,7 +148,10 @@ function Editor(props: EditorProps) {
     api.clients.get,
     form.clientId && !isCredit ? { id: form.clientId } : "skip",
   );
-  const client = credited?.client ?? chosen;
+  // Shown at once, before the answer of the query: nothing below moves later under a press.
+  const [picked, setPicked] = useState<{ id: string; client: ClientSnapshot } | null>(null);
+  const known = picked?.id === form.clientId ? picked?.client : null;
+  const client = credited?.client ?? chosen ?? known;
   const draft = toDraft(form, company);
   const badNumber = hasInvalidNumber(form)
     ? e.invalidNumber
@@ -343,6 +347,10 @@ function Editor(props: EditorProps) {
               onChange={setForm}
               document={document}
               client={client ?? null}
+              onPickClient={(id, client) => {
+                setPicked({ id, client });
+                setForm((before) => ({ ...before, clientId: id }));
+              }}
               findings={attempted ? missing : []}
               isCredit={isCredit}
               creditableCents={credited && credited.creditable.totalCents}

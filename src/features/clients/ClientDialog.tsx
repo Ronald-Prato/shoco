@@ -18,8 +18,8 @@ type Props = {
   client?: ClientSnapshot;
   initialName?: string;
   onClose: () => void;
-  /** Gets the id of a new client. */
-  onSaved?: (id: Id<"clients">) => void;
+  /** Gets a new client. */
+  onSaved?: (id: Id<"clients">, client: ClientSnapshot) => void;
 };
 
 /** Mounted while it is open. Used from the client pages and from the invoice editor. */
@@ -50,7 +50,7 @@ export function ClientDialog({ id, client, initialName = "", onClose, onSaved }:
     setAttempted(true);
     if (!form.name.trim() || !form.address.trim()) return;
     if (id) await update({ id, before: baseline, after: form });
-    else onSaved?.(await create({ client: form }));
+    else onSaved?.(await create({ client: form }), form);
     onClose();
   });
   return (

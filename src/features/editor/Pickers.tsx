@@ -3,7 +3,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { api } from "@convex/_generated/api";
 import type { Doc, Id } from "@convex/_generated/dataModel";
-import type { Currency } from "@shared/invoice/model";
+import type { ClientSnapshot, Currency } from "@shared/invoice/model";
 import { formatMoney } from "@shared/money";
 import { ClientDialog } from "@/features/clients/ClientDialog";
 import { useI18n } from "@/i18n";
@@ -21,7 +21,7 @@ export function ClientPicker({
   onPick,
   onClose,
 }: {
-  onPick: (id: Id<"clients">) => void;
+  onPick: (id: Id<"clients">, client: ClientSnapshot) => void;
   onClose: () => void;
 }) {
   const { t } = useI18n();
@@ -60,7 +60,7 @@ export function ClientPicker({
             <ListRow
               key={client._id}
               onPress={() => {
-                onPick(client._id);
+                onPick(client._id, client);
                 onClose();
               }}
             >
