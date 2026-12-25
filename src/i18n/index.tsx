@@ -46,9 +46,12 @@ export function useI18n(): I18n {
   return value;
 }
 
-/** The code of an error thrown with `fail` in the backend, or null for anything else. */
-export function errorCode(error: unknown): AppErrorCode | null {
+/** What to tell the person about anything thrown by the backend. Null if it was not expected. */
+export function errorText(error: unknown, t: Dictionary): string | null {
   if (!(error instanceof ConvexError)) return null;
-  const code = (error.data as { code?: string } | undefined)?.code;
-  return APP_ERROR_CODES.find((known) => known === code) ?? null;
+  const { code, detail = "" } = (error.data ?? {}) as { code?: string; detail?: string };
+  const known: AppErrorCode | undefined = APP_ERROR_CODES.find((candidate) => candidate === code);
+  if (!known) return null;
+  const field = known === "invalidInput" && (t.fields as Partial<Record<string, string>>)[detail];
+  return field ? t.invalidField(field) : t.errors[known];
 }

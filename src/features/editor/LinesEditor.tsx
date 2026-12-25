@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import type { Finding } from "@shared/invoice/compliance";
+import { LIMITS } from "@shared/limits";
 import { centsToInput, formatAmount, lineTotal } from "@shared/money";
 import { useI18n } from "@/i18n";
 import { Button, IconButton } from "@/ui/Button";
@@ -22,10 +23,20 @@ type Props = {
   roomy: boolean;
 };
 
+/** Of the widest digit in the "strong" text. */
+const DIGIT_WIDTH = 9;
+
 export function LinesEditor({ lines, onChange, findings, showExempt, roomy }: Props) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const e = t.editor;
   const [picking, setPicking] = useState(false);
+  // Every row gives the amounts the room that the longest one needs.
+  const longest = Math.max(
+    ...lines.map(toLine).map(({ quantityMilli, unitPriceCents }) => {
+      return formatAmount(lineTotal(quantityMilli, unitPriceCents), locale).length;
+    }),
+  );
+  const amountWidth = Math.max(roomy ? 92 : 84, longest * DIGIT_WIDTH);
   const update = (index: number, change: Partial<LineForm>) =>
     onChange(lines.map((line, position) => (position === index ? { ...line, ...change } : line)));
   const insert = (line: LineForm) => {
@@ -47,7 +58,7 @@ export function LinesEditor({ lines, onChange, findings, showExempt, roomy }: Pr
           <Text variant="label" tone="muted" style={styles.price} align="right">
             {e.unitPrice}
           </Text>
-          <Text variant="label" tone="muted" style={styles.amount} align="right">
+          <Text variant="label" tone="muted" style={{ width: amountWidth }} align="right">
             {e.amount}
           </Text>
           <View style={styles.remove} />
@@ -59,6 +70,7 @@ export function LinesEditor({ lines, onChange, findings, showExempt, roomy }: Pr
           line={line}
           position={index + 1}
           roomy={roomy}
+          amountWidth={amountWidth}
           showExempt={showExempt}
           canRemove={lines.length > 1}
           problems={findings.filter((finding) => finding.line === index)}
@@ -72,6 +84,7 @@ export function LinesEditor({ lines, onChange, findings, showExempt, roomy }: Pr
           kind="secondary"
           icon="plus"
           label={e.addLine}
+          disabled={lines.length >= LIMITS.lines}
           onPress={() => onChange([...lines, emptyLine()])}
         />
         <Button
@@ -103,6 +116,7 @@ function LineRow({
   line,
   position,
   roomy,
+  amountWidth,
   showExempt,
   canRemove,
   problems,
@@ -112,6 +126,7 @@ function LineRow({
   line: LineForm;
   position: number;
   roomy: boolean;
+  amountWidth: number;
   showExempt: boolean;
   canRemove: boolean;
   problems: readonly Finding[];
@@ -129,11 +144,11 @@ function LineRow({
       placeholder={e.description}
       value={line.description}
       onChangeText={(text) => onChange({ description: text })}
-      invalid={has("lineDescription")}
+      invalid={has("lineDescription") || has("unprintable")}
       multiline
       growing
       numberOfLines={1}
-      maxLength={600}
+      maxLength={LIMITS.description}
     />
   );
   const quantity = (
@@ -160,7 +175,7 @@ function LineRow({
     />
   );
   const amount = (
-    <Text variant="strong" align="right">
+    <Text variant="strong" align="right" lines={1}>
       {formatAmount(lineTotal(quantityMilli, unitPriceCents), locale)}
     </Text>
   );
@@ -185,7 +200,7 @@ function LineRow({
           <View style={styles.description}>{description}</View>
           <View style={styles.quantity}>{quantity}</View>
           <View style={styles.price}>{price}</View>
-          <View style={[styles.amount, styles.centred]}>{amount}</View>
+          <View style={[{ width: amountWidth }, styles.centred]}>{amount}</View>
           <View style={styles.remove}>{remove}</View>
         </View>
         {exempt}
@@ -204,7 +219,7 @@ function LineRow({
           <Text tone="faint">×</Text>
         </View>
         <View style={styles.description}>{price}</View>
-        <View style={[styles.narrowAmount, styles.centred]}>{amount}</View>
+        <View style={[{ width: amountWidth }, styles.centred]}>{amount}</View>
       </View>
       {exempt}
     </View>
@@ -220,10 +235,8 @@ const styles = StyleSheet.create({
   description: { flex: 1, minWidth: 0 },
   quantity: { width: 76 },
   price: { width: 116 },
-  amount: { width: 92 },
   remove: { width: 40 },
   narrowQuantity: { width: 76 },
-  narrowAmount: { minWidth: 84 },
   times: { width: 12, alignItems: "center" },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
 });

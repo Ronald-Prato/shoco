@@ -7,6 +7,7 @@
 import { addMonths, isIsoDate, monthOf } from "../dates";
 import { lineTotal } from "../money";
 import type { InvoiceDocument } from "./model";
+import { unprintable } from "./text";
 
 export type FindingCode =
   | "issuerName"
@@ -23,14 +24,27 @@ export type FindingCode =
   | "lineQuantity"
   | "zeroTotal"
   | "creditReason"
+  | "creditBeforeInvoice"
+  | "unprintable"
   | "lateInvoice"
   | "datedBeforeLast";
 
-export type Finding = { code: FindingCode; severity: "blocker" | "warning"; line?: number };
+export type Finding = {
+  code: FindingCode;
+  severity: "blocker" | "warning";
+  line?: number;
+  /** With "unprintable": the characters. */
+  detail?: string;
+};
 
 export function checkDocument(
   document: InvoiceDocument,
-  context: { today?: string; lastIssueDate?: string } = {},
+  context: {
+    today?: string;
+    lastIssueDate?: string;
+    /** When the invoice that a credit note corrects was issued. */
+    creditedIssueDate?: string;
+  } = {},
 ): Finding[] {
   const findings: Finding[] = [];
   const block = (code: FindingCode, line?: number) =>
@@ -47,6 +61,8 @@ export function checkDocument(
   const supplyDateValid = isIsoDate(document.supplyDate);
   if (!issueDateValid) block("issueDate");
   else if (context.today && document.issueDate > context.today) block("futureIssueDate");
+  else if (context.creditedIssueDate && document.issueDate < context.creditedIssueDate)
+    block("creditBeforeInvoice");
   if (!supplyDateValid) block("supplyDate");
   if (document.dueDate && document.dueDate < document.issueDate) block("dueBeforeIssue");
 
@@ -61,6 +77,25 @@ export function checkDocument(
   if (document.lines.length > 0 && (!hasAmount || document.totals.totalCents <= 0))
     block("zeroTotal");
   if (document.kind === "credit" && !document.creditReason?.trim()) block("creditReason");
+
+  // The PDF would show question marks, and an issued document cannot be corrected.
+  const checkText = (texts: readonly (string | undefined)[], line?: number) => {
+    const found = unprintable(texts.filter(Boolean).join("\n"), document.branding.font);
+    if (found.length > 0) {
+      findings.push({ code: "unprintable", severity: "blocker", line, detail: found.join(" ") });
+    }
+  };
+  document.lines.forEach((line, index) => checkText([line.description], index));
+  checkText([
+    ...Object.values(document.issuer),
+    ...Object.values(document.client),
+    document.number,
+    document.reference,
+    document.notes,
+    document.paymentInstructions,
+    document.footer,
+    document.creditReason,
+  ]);
 
   if (document.kind === "invoice" && issueDateValid && supplyDateValid) {
     const latest = `${addMonths(monthOf(document.supplyDate), 1)}-15`;

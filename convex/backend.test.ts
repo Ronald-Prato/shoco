@@ -90,7 +90,7 @@ function draft(clientId: Id<"clients">, overrides: Record<string, unknown> = {})
 }
 
 const issue = (user: User, clientId: Id<"clients">, overrides = {}) =>
-  user.mutation(api.invoices.issue, { key: key(), draft: draft(clientId, overrides) });
+  user.mutation(api.invoices.issue, { key: key(), base: null, draft: draft(clientId, overrides) });
 
 const pay = (user: User, invoiceId: Id<"invoices">, amountCents: number, overrides = {}) =>
   user.mutation(api.payments.record, {
@@ -108,22 +108,28 @@ const paymentsOf = async (user: User, invoiceId: Id<"invoices">) =>
   (await user.query(api.payments.listByInvoice, { invoiceId, paginationOpts: FIRST_PAGE })).page;
 
 /** Issues a credit note with the lines of an invoice that `pick` keeps. */
-async function credit(user: User, id: Id<"invoices">, pick: (index: number) => boolean) {
+async function credit(
+  user: User,
+  id: Id<"invoices">,
+  pick: (index: number) => boolean,
+  overrides = {},
+) {
   const creditKey = key();
   await user.mutation(api.invoices.startCredit, { id, key: creditKey });
   const { input } = (await user.query(api.invoices.draft, { key: creditKey }))!;
   const lines = input.lines.filter((_, index) => pick(index));
-  const draft = { ...input, lines, creditReason: "Not delivered" };
-  return await user.mutation(api.invoices.issue, { key: creditKey, draft });
+  const draft = { ...input, lines, creditReason: "Not delivered", ...overrides };
+  return await user.mutation(api.invoices.issue, { key: creditKey, base: 1, draft });
 }
 
 /** What the tax report says, after checking that its entries add up to it. */
-async function reported(user: User) {
-  const report = await december(user);
-  const { page } = await user.query(api.payments.listByMonth, {
-    month: "2026-12",
-    paginationOpts: FIRST_PAGE,
-  });
+async function reported(user: User, month = "2026-12") {
+  const report = await user.query(api.reports.month, { month });
+  const args = { month, paginationOpts: FIRST_PAGE };
+  const page = [
+    ...(await user.query(api.payments.listByMonth, args)).page,
+    ...(await user.query(api.invoices.listByMonth, args)).page,
+  ];
   const sum = (key: "awgCents" | "awgTaxableCents") =>
     page.reduce((total, entry) => total + entry[key], 0);
   expect([sum("awgCents"), sum("awgTaxableCents")]).toEqual([
@@ -199,7 +205,7 @@ describe("issuing", () => {
 
   it("returns the same document when a request is retried", async () => {
     const { user, clientId } = await business(backend());
-    const args = { key: key(), draft: draft(clientId) };
+    const args = { key: key(), base: null, draft: draft(clientId) };
     const first = await user.mutation(api.invoices.issue, args);
     expect(await user.mutation(api.invoices.issue, args)).toEqual(first);
     expect((await user.query(api.companies.get, {})).nextInvoice).toBe(2);
@@ -230,9 +236,35 @@ describe("issuing", () => {
     expect(invoice?.document.client.name).toBe("Playa Kitchen NV");
   });
 
-  it("does not let issued documents be edited or deleted", async () => {
+  it("never overwrites changes made in another window", async () => {
     const { user, clientId } = await business(backend());
     const args = { key: key(), draft: draft(clientId) };
+    const save = (base: number | null, notes: string) =>
+      user.mutation(api.invoices.saveDraft, { ...args, base, draft: { ...args.draft, notes } });
+    expect(await save(null, "one")).toBe(1);
+    expect(await save(1, "two")).toBe(2);
+    await expect(save(1, "from another window")).rejects.toThrow("draftChanged");
+    await expect(save(null, "from another window")).rejects.toThrow("draftChanged");
+    await expect(user.mutation(api.invoices.issue, { ...args, base: 1 })).rejects.toThrow(
+      "draftChanged",
+    );
+    const saved = await user.query(api.invoices.draft, { key: args.key });
+    expect(saved).toMatchObject({ revision: 2, input: { notes: "two" } });
+    await user.mutation(api.invoices.deleteDraft, { key: args.key });
+    await expect(save(2, "three")).rejects.toThrow("draftChanged");
+  });
+
+  it("refuses text that the PDF cannot print", async () => {
+    const { user, clientId } = await business(backend());
+    await expect(issue(user, clientId, { notes: "Danki 🦉" })).rejects.toThrow("unprintable");
+    expect((await issue(user, clientId, { notes: "Danki, señor Łukasz" })).number).toBe(
+      "INV-00001",
+    );
+  });
+
+  it("does not let issued documents be edited or deleted", async () => {
+    const { user, clientId } = await business(backend());
+    const args = { key: key(), base: null, draft: draft(clientId) };
     await user.mutation(api.invoices.issue, args);
     await expect(user.mutation(api.invoices.saveDraft, args)).rejects.toThrow("notDraft");
     await expect(user.mutation(api.invoices.deleteDraft, { key: args.key })).rejects.toThrow(
@@ -379,6 +411,7 @@ describe("the taxable part of what was collected", () => {
     await expect(
       user.mutation(api.invoices.issue, {
         key: creditKey,
+        base: 1,
         draft: { ...input, lines, creditReason: "x" },
       }),
     ).rejects.toThrow("creditCategory");
@@ -406,15 +439,83 @@ describe("the taxable part of what was collected", () => {
   });
 });
 
+describe("a sale and its months", () => {
+  const NOVEMBER = { issueDate: "2026-11-02", supplyDate: "2026-11-02", dueDate: "2026-11-30" };
+  const period = async (user: User) => [
+    await reported(user, "2026-11"),
+    await reported(user, "2026-12"),
+  ];
+
+  it("reports the same whatever the order in which things were typed", async () => {
+    // Paid in two parts, the exempt line credited in between, and the excess refunded.
+    const steps = [
+      (user: User, id: Id<"invoices">) => pay(user, id, 45_000, { date: "2026-11-10" }),
+      (user: User, id: Id<"invoices">) =>
+        credit(user, id, (index) => index === 1, { issueDate: "2026-12-03" }),
+      (user: User, id: Id<"invoices">) => pay(user, id, 10_000, { date: "2026-12-04" }),
+    ];
+    const orders = [
+      [0, 1, 2],
+      [0, 2, 1],
+      [1, 0, 2],
+      [1, 2, 0],
+      [2, 0, 1],
+      [2, 1, 0],
+    ];
+    for (const order of orders) {
+      const { user, clientId } = await business(backend());
+      const { id } = await issue(user, clientId, NOVEMBER);
+      for (const step of order) await steps[step]!(user, id);
+      expect(await period(user)).toEqual([
+        { turnover: 45_000, taxable: 27_000 },
+        // 550 of the 600 that are left were collected, all taxable.
+        { turnover: 10_000, taxable: 28_000 },
+      ]);
+    }
+  });
+
+  it("counts once when the basis changes, before or after being paid", async () => {
+    const setBasis = (user: User, basis: "cash" | "invoice", from: "now" | "always") =>
+      user.mutation(api.companies.updateTax, { tax: { regime: "standard", basis }, from });
+    const sold = { turnover: 100_000, taxable: 60_000 };
+    const nothing = { turnover: 0, taxable: 0 };
+
+    const cash = await business(backend());
+    const unpaid = await issue(cash.user, cash.clientId, NOVEMBER);
+    await setBasis(cash.user, "invoice", "now");
+    await pay(cash.user, unpaid.id, 100_000);
+    expect(await period(cash.user)).toEqual([nothing, sold]);
+    expect(await december(cash.user)).toMatchObject({ basis: "invoice", otherBasis: true });
+    // A new sale counts when it is invoiced, not again when it is paid.
+    const { id } = await issue(cash.user, cash.clientId);
+    await pay(cash.user, id, 100_000);
+    expect(await period(cash.user)).toEqual([nothing, { turnover: 200_000, taxable: 120_000 }]);
+
+    const invoice = await business(backend());
+    await setBasis(invoice.user, "invoice", "always");
+    const counted = await issue(invoice.user, invoice.clientId, NOVEMBER);
+    await setBasis(invoice.user, "cash", "now");
+    await pay(invoice.user, counted.id, 60_000);
+    expect(await period(invoice.user)).toEqual([sold, nothing]);
+    // Its credit note follows the invoice, whatever the basis is by then.
+    await credit(invoice.user, counted.id, (index) => index === 1);
+    expect(await period(invoice.user)).toEqual([sold, { turnover: -40_000, taxable: 0 }]);
+  });
+});
+
 describe("limits", () => {
   it("refuses documents above the largest amount", async () => {
     const { user, clientId } = await business(backend());
     const line = { description: "Work", taxCategory: "taxable" as const, unitPriceCents: 6e9 };
     const lines = (quantityMilli: number, count: number) =>
       Array.from({ length: count }, () => ({ ...line, quantityMilli }));
-    await expect(issue(user, clientId, { lines: lines(2_000, 1) })).rejects.toThrow("amount");
-    await expect(issue(user, clientId, { lines: lines(1_000, 2) })).rejects.toThrow("amount");
-    await expect(issue(user, clientId, { lines: lines(1e9, 1) })).rejects.toThrow("amount");
+    await expect(issue(user, clientId, { lines: lines(2_000, 1) })).rejects.toThrow(
+      "totalTooLarge",
+    );
+    await expect(issue(user, clientId, { lines: lines(1_000, 2) })).rejects.toThrow(
+      "totalTooLarge",
+    );
+    await expect(issue(user, clientId, { lines: lines(1e9, 1) })).rejects.toThrow("totalTooLarge");
     expect((await issue(user, clientId, { lines: lines(1_000, 1) })).number).toBe("INV-00001");
   });
 
@@ -466,11 +567,12 @@ describe("credit notes", () => {
     });
 
     await expect(
-      user.mutation(api.invoices.issue, { key: creditKey, draft: saved!.input }),
+      user.mutation(api.invoices.issue, { key: creditKey, base: 1, draft: saved!.input }),
     ).rejects.toThrow("creditReason");
     const lines = [saved!.input.lines[0]!];
     const credit = await user.mutation(api.invoices.issue, {
       key: creditKey,
+      base: 1,
       draft: { ...saved!.input, lines, creditReason: "Not delivered" },
     });
     expect(credit.number).toBe("CN-00001");
@@ -484,6 +586,21 @@ describe("credit notes", () => {
     expect(credits.page).toMatchObject([{ number: "CN-00001", totalCents: 60_000 }]);
   });
 
+  it("is made out to the client on the invoice, and never dated before it", async () => {
+    const { user, clientId } = await business(backend());
+    const { id } = await issue(user, clientId);
+    await user.mutation(api.clients.save, {
+      id: clientId,
+      client: { name: "Renamed NV", address: "San Nicolas" },
+    });
+    await expect(credit(user, id, () => true, { issueDate: "2026-11-30" })).rejects.toThrow(
+      "creditBeforeInvoice",
+    );
+    const note = await credit(user, id, () => true);
+    const issued = await user.query(api.invoices.get, { id: note.id });
+    expect(issued?.document.client).toMatchObject({ name: "Playa Kitchen NV", address: "Noord" });
+  });
+
   it("refunds a paid invoice and never credits more than was charged", async () => {
     const { user, clientId } = await business(backend());
     const { id } = await issue(user, clientId);
@@ -493,11 +610,12 @@ describe("credit notes", () => {
     const { input } = (await user.query(api.invoices.draft, { key: creditKey }))!;
     const doubled = { ...input, creditReason: "x", lines: [...input.lines, ...input.lines] };
     await expect(
-      user.mutation(api.invoices.issue, { key: creditKey, draft: doubled }),
+      user.mutation(api.invoices.issue, { key: creditKey, base: 1, draft: doubled }),
     ).rejects.toThrow("creditTooLarge");
 
     await user.mutation(api.invoices.issue, {
       key: creditKey,
+      base: 1,
       draft: { ...input, creditReason: "Cancelled" },
     });
     expect(await user.query(api.invoices.get, { id })).toMatchObject({

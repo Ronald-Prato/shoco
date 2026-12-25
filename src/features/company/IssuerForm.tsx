@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 import type { Issuer } from "@shared/invoice/model";
+import { LIMITS } from "@shared/limits";
 import { useI18n } from "@/i18n";
 import { TextField, type TextFieldProps } from "@/ui/Field";
 import { Column, Row } from "@/ui/Section";
@@ -8,6 +9,17 @@ import { space } from "@/ui/theme";
 
 export type IssuerFields = Required<Issuer>;
 type Field = keyof IssuerFields;
+
+const MAX_LENGTH: Record<Field, number> = {
+  legalName: LIMITS.name,
+  tradeName: LIMITS.name,
+  address: LIMITS.address,
+  persoonsnummer: LIMITS.registration,
+  kvkNumber: LIMITS.registration,
+  email: LIMITS.email,
+  phone: LIMITS.phone,
+  website: LIMITS.website,
+};
 
 const REQUIRED: readonly Field[] = ["legalName", "address", "persoonsnummer"];
 
@@ -44,6 +56,7 @@ export function IssuerForm({
     return {
       label: t.issuer[name],
       value: value[name],
+      maxLength: MAX_LENGTH[name],
       onChangeText: (text: string) => onChange({ ...value, [name]: text }),
       onBlur: () => setTouched((before) => new Set(before).add(name)),
       error: missing ? t.common.required : undefined,

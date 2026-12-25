@@ -24,6 +24,18 @@ export async function openPage(browser, viewport = DESKTOP) {
   return { page, context, problems };
 }
 
+/**
+ * Opens a page of the app. Right after a save the app takes its spare entry out of
+ * the history, and Chrome cancels a visit that starts in that instant.
+ */
+export async function visit(page, path) {
+  const open = () => page.goto(`${APP_URL}${path}`);
+  await open().catch((error) => {
+    if (!error.message.includes("ERR_ABORTED")) throw error;
+    return open();
+  });
+}
+
 export const button = (page, name) =>
   page.getByRole("button", { name, exact: typeof name === "string" });
 export const field = (page, name) => page.getByLabel(name, { exact: true });
@@ -72,7 +84,7 @@ export async function issue(page, label = "Issue invoice") {
 export async function firstInvoice(page) {
   await signIn(page);
   await setUpBusiness(page);
-  await page.goto(`${APP_URL}/editor/new`);
+  await visit(page, "/editor/new");
   await addClient(page, "Playa Kitchen NV", { phone: "593 0000", email: "ap@example.com" });
   await fillLine(page, 1, "Website design", "1", "1850");
   await button(page, "Add another line").click();

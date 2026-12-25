@@ -1,9 +1,11 @@
 import { type ReactNode, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import type { Doc } from "@convex/_generated/dataModel";
+import type { Id } from "@convex/_generated/dataModel";
 import { addDays } from "@shared/dates";
 import type { Finding, FindingCode } from "@shared/invoice/compliance";
-import type { InvoiceDocument } from "@shared/invoice/model";
+import type { ClientSnapshot, InvoiceDocument } from "@shared/invoice/model";
+import { type FontFamily, unprintable } from "@shared/invoice/text";
+import { LIMITS } from "@shared/limits";
 import { formatMoney } from "@shared/money";
 import { ClientDialog } from "@/features/clients/ClientDialog";
 import { useCompany } from "@/features/company/CompanyContext";
@@ -25,7 +27,8 @@ type Props = {
   /** Takes a function, so an answer that arrives late never undoes newer typing. */
   onChange: (update: (form: EditorForm) => EditorForm) => void;
   document: InvoiceDocument;
-  client: Doc<"clients"> | null;
+  /** The chosen client, or the one on the invoice that a credit note corrects. */
+  client: ClientSnapshot | null;
   /** Empty until the first attempt to issue. */
   findings: readonly Finding[];
   isCredit: boolean;
@@ -68,6 +71,7 @@ export function EditorFields({
     const found = findings.find(({ code }) => codes.includes(code));
     return found ? t.findings[found.code] : undefined;
   };
+  const textError = useTextError(document.branding.font);
   // Moving the invoice date keeps the days the customer has to pay.
   const setIssueDate = (issueDate: string) => {
     const days = form.dueDate && form.issueDate ? daysBetween(form.issueDate, form.dueDate) : null;
@@ -81,8 +85,8 @@ export function EditorFields({
     <>
       <ClientField
         client={client}
+        clientId={isCredit ? undefined : form.clientId}
         error={errorFor("clientName", "clientAddress")}
-        locked={isCredit}
         onPick={set("clientId")}
       />
       <View style={styles.group}>
@@ -92,7 +96,7 @@ export function EditorFields({
               label={e.issueDate}
               value={form.issueDate}
               onChange={setIssueDate}
-              error={errorFor("issueDate", "futureIssueDate")}
+              error={errorFor("issueDate", "futureIssueDate", "creditBeforeInvoice")}
             />
           </Column>
           <Column basis={150}>
@@ -144,8 +148,8 @@ export function EditorFields({
           hint={e.reasonHint}
           value={form.creditReason}
           onChangeText={set("creditReason")}
-          error={errorFor("creditReason")}
-          maxLength={400}
+          error={errorFor("creditReason") ?? textError(form.creditReason)}
+          maxLength={LIMITS.creditReason}
         />
       ) : null}
       <Section
@@ -188,6 +192,7 @@ export function EditorFields({
         form={form}
         onChange={onChange}
         isCredit={isCredit}
+        font={document.branding.font}
         exemption={
           tax.regime === "standard" ? (
             <Checkbox label={e.someExempt} checked={showExempt} onChange={toggleExempt} />
@@ -198,20 +203,30 @@ export function EditorFields({
   );
 }
 
+/** Says which characters of a text the PDF cannot print. */
+function useTextError(font: FontFamily) {
+  const { t } = useI18n();
+  return (text: string) => {
+    const found = unprintable(text, font);
+    return found.length > 0 ? `${t.findings.unprintable}: ${found.join(" ")}` : undefined;
+  };
+}
+
 function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 }
 
 function ClientField({
   client,
+  clientId,
   error,
-  locked,
   onPick,
 }: {
-  client: Doc<"clients"> | null;
+  client: ClientSnapshot | null;
+  /** Absent when the client is not to be changed. */
+  clientId: Id<"clients"> | undefined;
   error: string | undefined;
-  locked: boolean;
-  onPick: (id: Doc<"clients">["_id"]) => void;
+  onPick: (id: Id<"clients">) => void;
 }) {
   const { t } = useI18n();
   const e = t.editor;
@@ -227,10 +242,12 @@ function ClientField({
               {client.address}
             </Text>
           </View>
-          <Button small kind="ghost" label={t.common.edit} onPress={() => setDialog("edit")} />
-          {locked ? null : (
-            <Button small kind="ghost" label={e.changeClient} onPress={() => setDialog("pick")} />
-          )}
+          {clientId ? (
+            <>
+              <Button small kind="ghost" label={t.common.edit} onPress={() => setDialog("edit")} />
+              <Button small kind="ghost" label={e.changeClient} onPress={() => setDialog("pick")} />
+            </>
+          ) : null}
         </View>
       ) : (
         <Pressable
@@ -250,8 +267,8 @@ function ClientField({
         </Text>
       ) : null}
       {dialog === "pick" ? <ClientPicker onPick={onPick} onClose={() => setDialog(null)} /> : null}
-      {dialog === "edit" && client ? (
-        <ClientDialog client={client} onClose={() => setDialog(null)} />
+      {dialog === "edit" && client && clientId ? (
+        <ClientDialog id={clientId} client={client} onClose={() => setDialog(null)} />
       ) : null}
     </View>
   );
@@ -303,17 +320,20 @@ function MoreOptions({
   form,
   onChange,
   isCredit,
+  font,
   exemption,
 }: {
   form: EditorForm;
   /** Takes a function, so an answer that arrives late never undoes newer typing. */
   onChange: (update: (form: EditorForm) => EditorForm) => void;
   isCredit: boolean;
+  font: FontFamily;
   exemption: ReactNode;
 }) {
   const { t } = useI18n();
   const e = t.editor;
   const [open, setOpen] = useState(false);
+  const textError = useTextError(font);
   const set = <Key extends keyof EditorForm>(key: Key) => {
     return (value: EditorForm[Key]) => onChange((before) => ({ ...before, [key]: value }));
   };
@@ -377,7 +397,8 @@ function MoreOptions({
                 hint={e.referenceHint}
                 value={form.reference}
                 onChangeText={set("reference")}
-                maxLength={200}
+                error={textError(form.reference)}
+                maxLength={LIMITS.reference}
               />
             </Column>
             {isCredit ? null : (
@@ -397,15 +418,17 @@ function MoreOptions({
             placeholder={t.settings.paymentPlaceholder}
             value={form.paymentInstructions}
             onChangeText={set("paymentInstructions")}
+            error={textError(form.paymentInstructions)}
             multiline
-            maxLength={2000}
+            maxLength={LIMITS.text}
           />
           <TextField
             label={e.notes}
             value={form.notes}
             onChangeText={set("notes")}
+            error={textError(form.notes)}
             multiline
-            maxLength={2000}
+            maxLength={LIMITS.text}
           />
           {exemption}
         </>
@@ -436,7 +459,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: color.lineStrong,
+    borderColor: color.outline,
   },
   choose: { gap: space.md, borderStyle: "dashed" },
   clientError: { borderColor: color.danger },

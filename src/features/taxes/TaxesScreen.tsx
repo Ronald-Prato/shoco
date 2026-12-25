@@ -3,13 +3,13 @@ import type { FunctionReturnType } from "convex/server";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { api } from "@convex/_generated/api";
-import { toCsv } from "@shared/csv";
+import { csvLines, toCsv } from "@shared/csv";
 import { addMonths, formatDate, formatMonth, isIsoMonth, monthOf } from "@shared/dates";
 import { BPS_SCALE, formatMoney } from "@shared/money";
 import { useI18n } from "@/i18n";
 import { openLink, saveFile } from "@/lib/browser";
 import { useTask, useToday, useWide } from "@/lib/hooks";
-import { fetchAll } from "@/lib/pages";
+import { pagesOf } from "@/lib/pages";
 import { Button, IconButton } from "@/ui/Button";
 import { EmptyState, Loading, Notice } from "@/ui/Feedback";
 import { List, ListRow } from "@/ui/List";
@@ -35,28 +35,37 @@ export function TaxesScreen() {
   const params = useLocalSearchParams<{ month?: string }>();
   const month = params.month && isIsoMonth(params.month) ? params.month : current;
   const report = useQuery(api.reports.month, { month });
-  const entries = report?.basis === "invoice" ? api.invoices.listByMonth : api.payments.listByMonth;
-  const { results, status, loadMore } = usePaginatedQuery(entries, report ? { month } : "skip", {
-    initialNumItems: PAGE_SIZE,
-  });
+  // Sales on the cash basis and then the ones on the invoice basis. Almost always one is empty.
+  const page = { initialNumItems: PAGE_SIZE };
+  const collected = usePaginatedQuery(api.payments.listByMonth, { month }, page);
+  const invoiced = usePaginatedQuery(api.invoices.listByMonth, { month }, page);
+  const first = collected.status === "Exhausted" ? invoiced : collected;
+  const results: TaxEntry[] =
+    collected.status === "Exhausted"
+      ? [...collected.results, ...invoiced.results]
+      : collected.results;
+  const loading = !report || (results.length === 0 && first.status === "LoadingFirstPage");
   const convex = useConvex();
   const [exportCsv, exporting] = useTask(async () => {
-    const rows = await fetchAll<TaxEntry>((paginationOpts) =>
-      convex.query(entries, { month, paginationOpts }),
-    );
-    const csv = toCsv([
-      t.taxes.csv,
-      ...rows.map((row) => [
-        row.date,
-        row.number,
-        row.clientName,
-        row.currency,
-        row.amountCents / 100,
-        row.awgCents / 100,
-        row.awgTaxableCents / 100,
-      ]),
-    ]);
-    saveFile(new Blob([csv], { type: "text/csv" }), `shoco-${month}.csv`);
+    const parts = [toCsv([t.taxes.csv])];
+    for (const list of [api.payments.listByMonth, api.invoices.listByMonth]) {
+      const pages = pagesOf<TaxEntry>((paginationOpts) =>
+        convex.query(list, { month, paginationOpts }),
+      );
+      for await (const entries of pages) {
+        const rows = entries.map((entry) => [
+          entry.date,
+          entry.number,
+          entry.clientName,
+          entry.currency,
+          entry.amountCents / 100,
+          entry.awgCents / 100,
+          entry.awgTaxableCents / 100,
+        ]);
+        parts.push(csvLines(rows));
+      }
+    }
+    saveFile(new Blob(parts, { type: "text/csv" }), `shoco-${month}.csv`);
   });
   const show = (next: string) => router.setParams({ month: next });
   return (
@@ -112,7 +121,7 @@ export function TaxesScreen() {
             />
           ) : null}
         </View>
-        {status === "LoadingFirstPage" ? (
+        {loading ? (
           <Loading />
         ) : results.length > 0 ? (
           <List label={t.taxes.entries}>
@@ -129,7 +138,7 @@ export function TaxesScreen() {
                     {[
                       entry.number,
                       formatDate(entry.date, locale),
-                      entry.kind === "adjustment" ? t.taxes.adjustment : null,
+                      entry.awgCents === 0 ? t.taxes.adjustment : null,
                     ]
                       .filter(Boolean)
                       .join(" · ")}
@@ -138,7 +147,7 @@ export function TaxesScreen() {
                 <View>
                   <Text variant="strong" align="right">
                     {formatMoney(
-                      entry.kind === "adjustment" ? entry.awgTaxableCents : entry.awgCents,
+                      entry.awgCents === 0 ? entry.awgTaxableCents : entry.awgCents,
                       "AWG",
                       locale,
                     )}
@@ -159,7 +168,7 @@ export function TaxesScreen() {
             text={report?.regime === "standard" ? t.taxes.noEntriesText : undefined}
           />
         )}
-        <LoadMore status={status} loadMore={loadMore} />
+        <LoadMore status={first.status} loadMore={first.loadMore} />
       </View>
     </Page>
   );
@@ -217,7 +226,13 @@ function Due({ report }: { report: Report }) {
           </View>
         </View>
         <Text variant="small" tone="muted">
-          {`${report.basis === "cash" ? t.taxes.cashBasis : t.taxes.invoiceBasis} `}
+          {[
+            report.basis === "cash" ? t.taxes.cashBasis : t.taxes.invoiceBasis,
+            report.otherBasis ? t.taxes.otherBasis : null,
+            "",
+          ]
+            .filter((text) => text !== null)
+            .join(" ")}
           <TextLink small href={TAX_SETTINGS}>
             {t.taxes.changeBasis}
           </TextLink>

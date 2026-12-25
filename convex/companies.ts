@@ -8,6 +8,7 @@ import {
   vIssuer,
 } from "../shared/invoice/model";
 import { TERMS_VERSION } from "../shared/legal";
+import { LIMITS } from "../shared/limits";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { action, internalMutation, type MutationCtx } from "./_generated/server";
@@ -108,14 +109,18 @@ export const updateInvoicing = companyMutation({
     await ctx.db.patch("companies", company._id, {
       nextInvoice,
       invoicing: {
-        prefix: input.text(invoicing.prefix, "prefix", 12),
-        creditPrefix: input.required(invoicing.creditPrefix, "creditPrefix", 12),
+        prefix: input.text(invoicing.prefix, "prefix", LIMITS.prefix),
+        creditPrefix: input.required(invoicing.creditPrefix, "creditPrefix", LIMITS.prefix),
         termsDays: input.integer(invoicing.termsDays, "termsDays", 0, 365),
         currency: invoicing.currency,
         language: invoicing.language,
         usdRate: input.usdRate(invoicing.usdRate),
-        paymentInstructions: input.longText(invoicing.paymentInstructions, "paymentInstructions"),
-        footer: input.optional(invoicing.footer, "footer", 240),
+        paymentInstructions: input.optional(
+          invoicing.paymentInstructions,
+          "paymentInstructions",
+          LIMITS.text,
+        ),
+        footer: input.optional(invoicing.footer, "footer", LIMITS.footer),
       },
     });
     return null;

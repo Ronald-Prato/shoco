@@ -76,15 +76,33 @@ function Row({
   const client = invoice.clientName ?? t.invoices.noClient;
   const date = (value: string | null) => (value ? formatDate(value, locale) : "–");
   const sign = invoice.kind === "credit" ? -1 : 1;
-  const amount = formatMoney(sign * invoice.totalCents, invoice.currency, locale);
+  const money = (cents: number) => formatMoney(cents, invoice.currency, locale);
+  // What is left matters more than the total, once they are different.
+  const partial = invoice.balanceCents !== 0 && invoice.balanceCents !== invoice.totalCents;
+  const amount = (
+    <>
+      <Text variant="strong" align="right" lines={1}>
+        {money(partial ? invoice.balanceCents : sign * invoice.totalCents)}
+      </Text>
+      {partial ? (
+        <Text variant="small" tone="muted" align="right" lines={1}>
+          {t.invoices.ofTotal(money(invoice.totalCents))}
+        </Text>
+      ) : null}
+    </>
+  );
+  const about = [
+    showClient ? number : null,
+    invoice.status === "draft" ? invoice.subject : null,
+    showClient && !wide ? date(invoice.issueDate) : null,
+  ];
   const names = (
     <View style={styles.main}>
       <Text variant="strong" lines={1}>
         {showClient ? client : number}
       </Text>
       <Text variant="small" tone="muted" lines={1}>
-        {showClient ? number : ""}
-        {!showClient || wide ? "" : ` · ${date(invoice.issueDate)}`}
+        {about.filter(Boolean).join(" · ")}
       </Text>
     </View>
   );
@@ -100,8 +118,8 @@ function Row({
       <>
         {names}
         <View style={styles.end}>
-          <Text variant="strong">{amount}</Text>
-          {tag}
+          {amount}
+          <View>{tag}</View>
         </View>
       </>
     );
@@ -116,9 +134,7 @@ function Row({
         {date(invoice.dueDate)}
       </Text>
       <View style={styles.status}>{tag}</View>
-      <Text variant="strong" align="right" style={styles.amount}>
-        {amount}
-      </Text>
+      <View style={styles.amount}>{amount}</View>
     </>
   );
 }
@@ -128,6 +144,6 @@ const styles = StyleSheet.create({
   main: { flex: 1, minWidth: 0 },
   date: { width: 112 },
   status: { width: 138 },
-  amount: { width: 140 },
+  amount: { width: 160 },
   end: { alignItems: "flex-end", gap: 4 },
 });

@@ -15,6 +15,7 @@ import {
   recordPayment,
   setUpBusiness,
   signIn,
+  visit,
 } from "./helpers.mjs";
 import { APP_URL } from "./stack.mjs";
 
@@ -79,7 +80,7 @@ export const flows = {
     await customer.context.close();
 
     // 7% of what was collected: 2.5 + 1.5 + 3.
-    await page.goto(`${APP_URL}/taxes`);
+    await visit(page, "/taxes");
     for (const amount of ["AWG 150.50", "AWG 53.75", "AWG 32.25", "AWG 64.50"]) {
       await page.getByText(amount, { exact: true }).waitFor();
     }
@@ -108,7 +109,7 @@ export const flows = {
     await page.getByText("To refund").first().waitFor();
     await recordPayment(page, undefined, "Record refund");
     await page.getByText("Refund due").waitFor({ state: "detached" });
-    await page.goto(`${APP_URL}/taxes`);
+    await visit(page, "/taxes");
     await page.getByText("AWG 1,850.00").first().waitFor();
   },
 
@@ -119,7 +120,7 @@ export const flows = {
     await page.getByText("Accept the terms to continue").waitFor();
     await setUpBusiness(page, "Studio Ñandú");
 
-    await page.goto(`${APP_URL}/settings?section=design`);
+    await visit(page, "/settings?section=design");
     const [chooser] = await Promise.all([
       page.waitForEvent("filechooser"),
       button(page, "Upload logo").click(),
@@ -136,21 +137,33 @@ export const flows = {
     await page.getByRole("link", { name: "Clients" }).click();
     await button(page.getByRole("dialog", { name: "Leave without saving?" }), "Cancel").click();
     await editorial.waitFor();
+    // So does the Back button of the browser, as many times as it is pressed.
+    for (let press = 0; press < 2; press++) {
+      await page.evaluate(() => window.history.back());
+      await button(page.getByRole("dialog", { name: "Leave without saving?" }), "Cancel").click();
+    }
+    await editorial.waitFor();
+    // Half a colour cannot be saved.
+    const code = field(page, "Colour code");
+    await code.fill("#123");
+    await page.getByText(/six digits/).waitFor();
+    assert.ok(await button(page, "Save").isDisabled());
+    await code.fill("#1F5FBF");
     await button(page, "Save").click();
     await page.getByText("Saved", { exact: true }).waitFor();
     await page.getByRole("link", { name: "Clients" }).click();
     await page.getByRole("heading", { name: "Clients", level: 1 }).waitFor();
-    await page.goto(`${APP_URL}/settings?section=design`);
+    await visit(page, "/settings?section=design");
     await button(page, "Remove logo").waitFor();
     await editorial.waitFor();
 
-    await page.goto(`${APP_URL}/settings?section=invoicing`);
+    await visit(page, "/settings?section=invoicing");
     await field(page, "Invoice prefix").fill("2026-");
     await field(page, "Next number").fill("118");
     await button(page, "Save").click();
     await page.getByText("Your next invoice will be 2026-00118").waitFor();
 
-    await page.goto(`${APP_URL}/editor/new`);
+    await visit(page, "/editor/new");
     await addClient(page, "Café Boca Prins");
     await fillLine(page, 1, "Coffee beans", "3", "25,50");
     await button(page, /More options/).click();
@@ -160,7 +173,7 @@ export const flows = {
 
     // A number that cannot be read is never saved as another one.
     await field(page, "Price, line 1").fill("12..50");
-    await page.getByText("Not saved: check the highlighted numbers").waitFor();
+    await page.getByText("Not saved · Check the highlighted numbers").waitFor();
     // The problems come into view wherever the page is.
     await field(page, "Notes").scrollIntoViewIfNeeded();
     await button(page, "Issue invoice").click();
@@ -175,23 +188,67 @@ export const flows = {
     await page.getByRole("heading", { name: "2026-00118" }).first().waitFor();
     await page.getByText("USD 76.50").first().waitFor();
     // In florins at the peg of 1.79.
-    await page.goto(`${APP_URL}/home`);
+    await visit(page, "/home");
     await page.getByText("AWG 136.94").first().waitFor();
+  },
+
+  async "settles changes made in two windows"({ page }) {
+    await signIn(page);
+    await setUpBusiness(page);
+    await visit(page, "/editor/new");
+    await addClient(page);
+    await fillLine(page, 1, "Design", "1", "100");
+    await page.getByText("Draft saved").waitFor();
+
+    const other = await page.context().newPage();
+    await other.goto(page.url());
+    const price = field(page, "Price, line 1");
+    const otherPrice = field(other, "Price, line 1");
+    // Without changes of its own, a window follows the other one.
+    await otherPrice.fill("200");
+    await other.getByText("Draft saved").waitFor();
+    await page.waitForFunction(
+      (label) => document.querySelector(`[aria-label="${label}"]`)?.value === "200.00",
+      "Price, line 1",
+    );
+    // With changes that are not saved yet, it asks.
+    await price.fill("3..00");
+    await otherPrice.fill("400");
+    await other.getByText("Draft saved").waitFor();
+    await page.getByText("This draft was changed in another window").waitFor();
+    await page.bringToFront();
+    await price.fill("300");
+    await button(page, "Back").click();
+    await button(page.getByRole("dialog", { name: "Leave without saving?" }), "Cancel").click();
+    await button(page, "Keep this version").click();
+    await page.getByText("Draft saved").waitFor();
+    await other.waitForFunction(
+      (label) => document.querySelector(`[aria-label="${label}"]`)?.value === "300.00",
+      "Price, line 1",
+    );
+    await issue(page);
+    await other.getByRole("heading", { name: "INV-00001", level: 1 }).waitFor();
+    await other.close();
   },
 
   async "downloads every record and deletes the account"({ page }) {
     await firstInvoice(page);
     await page.waitForTimeout(1500);
-    await page.goto(`${APP_URL}/settings?section=account`);
+    await visit(page, "/settings?section=account");
     const zip = await downloadFrom(page, () => button(page, "Download my records").click());
     const files = unzipSync(zip.bytes);
     assert.deepEqual(Object.keys(files).sort(), [
-      "data.json",
+      "data/clients.json",
+      "data/invoices.json",
+      "data/items.json",
+      "data/payments.json",
       "invoices.csv",
       "payments.csv",
       "pdf/INV-00001.pdf",
     ]);
     assert.match(strFromU8(files["invoices.csv"]), /INV-00001,invoice,open/);
+    const [saved] = JSON.parse(strFromU8(files["data/invoices.json"]));
+    assert.equal(saved.totals.totalCents, 215_000);
 
     await button(page, "Delete account").click();
     const dialog = page.getByRole("dialog");
@@ -207,11 +264,15 @@ export const flows = {
     await page.getByRole("heading", { name: /Facturas para Aruba/ }).waitFor();
     await button(page, "English").click();
     await firstInvoice(page);
-    await page.goto(`${APP_URL}/home`);
+    await visit(page, "/home");
     await page.getByText("AWG 2,150.00").first().waitFor();
     await button(page, "Menu").click();
     await page.getByRole("menuitem", { name: "Taxes" }).click();
     await page.getByRole("heading", { name: "Taxes" }).waitFor();
+    // The document can be read without enlarging the page.
+    await visit(page, "/invoices");
+    await page.getByRole("link", { name: /INV-00001/ }).click();
+    await page.getByText("Website design").first().waitFor();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     );

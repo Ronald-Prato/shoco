@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { DesignEditor } from "@/features/company/DesignEditor";
 import { SamplePreview } from "@/features/company/SamplePreview";
-import { useDesign } from "@/features/company/useDesign";
+import { designComplete, useDesign } from "@/features/company/useDesign";
 import { useWide } from "@/lib/hooks";
 import { color, radius, space } from "@/ui/theme";
 import { SaveBar } from "./SaveBar";
@@ -15,7 +15,7 @@ export function DesignSettings() {
     <View style={wide ? styles.columns : styles.stack}>
       <View style={[styles.stack, wide && styles.flex]}>
         <DesignEditor value={form.value} onChange={form.setValue} />
-        <SaveBar form={form} />
+        <SaveBar form={form} blocked={!designComplete(form.value)} />
       </View>
       <View style={[styles.preview, wide && styles.flex]}>
         <SamplePreview design={form.value} />

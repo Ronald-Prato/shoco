@@ -7,7 +7,7 @@ export const control: CSSProperties = {
   width: "100%",
   height: CONTROL_HEIGHT,
   padding: `0 ${space.md}px`,
-  border: `1px solid ${color.lineStrong}`,
+  border: `1px solid ${color.outline}`,
   borderRadius: radius.md,
   background: color.surface,
   color: color.ink,

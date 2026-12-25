@@ -1,4 +1,4 @@
-import { applyBps, lineTotal, MAX_CENTS, mulDiv } from "../money";
+import { applyBps, lineTotal, MAX_CENTS, mulDiv, toAwg } from "../money";
 import type { InvoiceStatus, Line, Totals } from "./model";
 
 /** Taxable and exempt say what was sold. Whether the business owes the tax is up to its regime. */
@@ -47,21 +47,64 @@ export function statusOf(settlement: Settlement): Exclude<InvoiceStatus, "draft"
   return balanceOf(settlement) > 0 ? "open" : "paid";
 }
 
-export type TaxedSettlement = Settlement & { taxableCents: number; creditedTaxableCents: number };
+type TaxedSettlement = Settlement & { taxableCents: number; creditedTaxableCents: number };
 
 /**
  * The taxable part of everything collected so far on an invoice. Money pays for
  * what is left of the invoice after its credit notes, in proportion. Whatever was
  * paid above that is the credited part, waiting to be refunded.
  */
-export function taxableCollected(invoice: TaxedSettlement): number {
+function taxableCollected(invoice: TaxedSettlement): number {
   const { paidCents, creditedCents, creditedTaxableCents } = invoice;
   const net = invoice.totalCents - creditedCents;
   const netTaxable = invoice.taxableCents - creditedTaxableCents;
-  if (paidCents > net) {
+  if (paidCents > net && creditedCents > 0) {
     return netTaxable + mulDiv(paidCents - net, creditedTaxableCents, creditedCents);
   }
   return net === 0 ? 0 : mulDiv(paidCents, netTaxable, net);
+}
+
+/** Something that changed what an invoice collected: money in or out, or a credit note. */
+export type LedgerEntry = {
+  /** Negative for refunds, zero for credit notes. */
+  amountCents: number;
+  creditedCents: number;
+  creditedTaxableCents: number;
+};
+
+/** How much an entry moves the florins collected, and their taxable part. */
+export type Collected = { awgCents: number; awgTaxableCents: number };
+
+/**
+ * Goes through the entries of an invoice from the oldest date to the newest and
+ * works out what each one collected. Every move is the difference between two
+ * running totals, so a month depends on what happened up to its end and never on
+ * the order in which things were typed, and no cent is lost to rounding.
+ */
+export function settleEntries(
+  invoice: { totalCents: number; taxableCents: number; awgRate: number },
+  entries: readonly LedgerEntry[],
+) {
+  const state = { paidCents: 0, creditedCents: 0, creditedTaxableCents: 0 };
+  let before: Collected = { awgCents: 0, awgTaxableCents: 0 };
+  const moves = entries.map((entry): Collected => {
+    state.paidCents += entry.amountCents;
+    state.creditedCents += entry.creditedCents;
+    state.creditedTaxableCents += entry.creditedTaxableCents;
+    const { totalCents, taxableCents, awgRate } = invoice;
+    const taxable = taxableCollected({ totalCents, taxableCents, ...state });
+    const after = {
+      awgCents: toAwg(state.paidCents, awgRate),
+      awgTaxableCents: toAwg(taxable, awgRate),
+    };
+    const move = {
+      awgCents: after.awgCents - before.awgCents,
+      awgTaxableCents: after.awgTaxableCents - before.awgTaxableCents,
+    };
+    before = after;
+    return move;
+  });
+  return { ...state, moves };
 }
 
 /** What is left of an invoice to credit. */

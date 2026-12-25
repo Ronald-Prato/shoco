@@ -38,8 +38,8 @@ export const vTaxSettings = v.object({ regime: vTaxRegime, basis: vTaxBasis });
 export const vPaymentKind = v.union(
   v.literal("payment"),
   v.literal("refund"),
-  /** No money moved: a credit note changed how much of what was paid is taxable. */
-  v.literal("adjustment"),
+  /** No money moves, but the note may change how much of what was paid is taxable. */
+  v.literal("credit"),
 );
 
 export const vEventType = v.union(
@@ -117,6 +117,8 @@ export default defineSchema({
     key: v.string(),
     kind: vDocumentKind,
     status: vInvoiceStatus,
+    /** Goes up with every save of a draft, so two windows never overwrite each other. */
+    revision: v.number(),
 
     clientId: v.optional(v.id("clients")),
     issueDate: v.string(),
@@ -137,6 +139,9 @@ export default defineSchema({
 
     number: v.optional(v.string()),
     issuedAt: v.optional(v.number()),
+    /** The month of the sale. For a credit note, the month of the invoice it corrects. */
+    saleMonth: v.optional(v.string()),
+    /** Drafts of credit notes have it too: they name who the invoice was made out to. */
     client: v.optional(vClientSnapshot),
     issuer: v.optional(vIssuer),
     branding: v.optional(vBranding),
@@ -165,6 +170,7 @@ export default defineSchema({
       filterFields: ["companyId", "status"],
     }),
 
+  /** Everything that changed what an invoice collected, credit notes included. */
   payments: defineTable({
     companyId: v.id("companies"),
     invoiceId: v.id("invoices"),
@@ -172,15 +178,18 @@ export default defineSchema({
     requestId: v.string(),
     kind: vPaymentKind,
     date: v.string(),
-    /** Negative for refunds. */
+    saleMonth: v.string(),
+    /** Negative for refunds, zero for credit notes. */
     amountCents: v.number(),
-    /** The same amount in florins, and its taxable part, as reported to DIMP. */
+    creditedCents: v.number(),
+    creditedTaxableCents: v.number(),
+    /** What it adds to the florins collected, and to their taxable part. See lib/ledger.ts. */
     awgCents: v.number(),
     awgTaxableCents: v.number(),
     method: v.optional(vPaymentMethod),
     reference: v.optional(v.string()),
   })
-    .index("by_invoice", ["invoiceId"])
+    .index("by_invoice_date", ["invoiceId", "date"])
     .index("by_request", ["companyId", "requestId"])
     .index("by_company_date", ["companyId", "date"]),
 
@@ -196,13 +205,17 @@ export default defineSchema({
     .index("by_invoice", ["invoiceId"])
     .index("by_company", ["companyId"]),
 
-  /** Running totals in florins, one per company and month, kept by lib/ledger.ts. */
+  /**
+   * Running totals in florins, kept by lib/ledger.ts: what happened in a month to the
+   * sales of another (or the same) one. The basis of the sale month says which count.
+   */
   months: defineTable({
     companyId: v.id("companies"),
     month: v.string(),
+    saleMonth: v.string(),
     invoicedCents: v.number(),
     invoicedTaxableCents: v.number(),
     collectedCents: v.number(),
     collectedTaxableCents: v.number(),
-  }).index("by_company_month", ["companyId", "month"]),
+  }).index("by_company_month", ["companyId", "month", "saleMonth"]),
 });

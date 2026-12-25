@@ -1,35 +1,28 @@
 /** Checks and cleans what the client sends. The validators guard shapes; this guards values. */
 import { isIsoDate } from "../../shared/dates";
 import { isHexColor } from "../../shared/invoice/color";
+import { LIMITS } from "../../shared/limits";
 import type { Branding, ClientSnapshot, Issuer, Line } from "../../shared/invoice/model";
 import { withinLimit } from "../../shared/invoice/totals";
 import { BPS_SCALE, MAX_CENTS, QUANTITY_SCALE } from "../../shared/money";
 import { fail } from "./errors";
 
-const SHORT = 160;
-const LONG = 2000;
-const MAX_LINES = 100;
-
-export function text(value: string, field: string, max = SHORT): string {
+export function text(value: string, field: string, max: number): string {
   const trimmed = value.trim();
   if (trimmed.length > max) fail("invalidInput", field);
   return trimmed;
 }
 
-export function required(value: string, field: string, max = SHORT): string {
+export function required(value: string, field: string, max: number): string {
   return text(value, field, max) || fail("invalidInput", field);
 }
 
 export function optional(
   value: string | undefined,
   field: string,
-  max = SHORT,
+  max: number,
 ): string | undefined {
   return value === undefined ? undefined : text(value, field, max) || undefined;
-}
-
-export function longText(value: string | undefined, field: string): string | undefined {
-  return optional(value, field, LONG);
 }
 
 export function integer(value: number, field: string, min: number, max: number): number {
@@ -49,24 +42,24 @@ export function draftDate(value: string, field: string): string {
 
 export function issuer(value: Issuer): Issuer {
   return {
-    legalName: required(value.legalName, "legalName"),
-    tradeName: optional(value.tradeName, "tradeName"),
-    address: required(value.address, "address", 400),
-    persoonsnummer: required(value.persoonsnummer, "persoonsnummer", 40),
-    kvkNumber: optional(value.kvkNumber, "kvkNumber", 40),
-    email: optional(value.email, "email"),
-    phone: optional(value.phone, "phone", 40),
-    website: optional(value.website, "website"),
+    legalName: required(value.legalName, "legalName", LIMITS.name),
+    tradeName: optional(value.tradeName, "tradeName", LIMITS.name),
+    address: required(value.address, "address", LIMITS.address),
+    persoonsnummer: required(value.persoonsnummer, "persoonsnummer", LIMITS.registration),
+    kvkNumber: optional(value.kvkNumber, "kvkNumber", LIMITS.registration),
+    email: optional(value.email, "email", LIMITS.email),
+    phone: optional(value.phone, "phone", LIMITS.phone),
+    website: optional(value.website, "website", LIMITS.website),
   };
 }
 
 export function client(value: ClientSnapshot): ClientSnapshot {
   return {
-    name: required(value.name, "name"),
-    address: text(value.address, "address", 400),
-    email: optional(value.email, "email"),
-    phone: optional(value.phone, "phone", 40),
-    taxId: optional(value.taxId, "taxId", 40),
+    name: required(value.name, "name", LIMITS.name),
+    address: text(value.address, "address", LIMITS.address),
+    email: optional(value.email, "email", LIMITS.email),
+    phone: optional(value.phone, "phone", LIMITS.phone),
+    taxId: optional(value.taxId, "taxId", LIMITS.registration),
   };
 }
 
@@ -76,14 +69,14 @@ export function branding(value: Branding): Branding {
 }
 
 export function lines(value: Line[]): Line[] {
-  if (value.length > MAX_LINES) fail("invalidInput", "lines");
+  if (value.length > LIMITS.lines) fail("invalidInput", "lines");
   const lines = value.map((line) => ({
-    description: text(line.description, "description", 600),
+    description: text(line.description, "description", LIMITS.description),
     quantityMilli: integer(line.quantityMilli, "quantity", 0, 1_000_000 * QUANTITY_SCALE),
     unitPriceCents: integer(line.unitPriceCents, "unitPrice", 0, MAX_CENTS),
     taxCategory: line.taxCategory,
   }));
-  if (!withinLimit(lines)) fail("invalidInput", "amount");
+  if (!withinLimit(lines)) fail("totalTooLarge");
   return lines;
 }
 

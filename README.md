@@ -30,12 +30,12 @@ backend and the production build at http://localhost:4173, with a test sign-in.
 
 ## Check it
 
-| Command             | What it does                                         |
-| ------------------- | ---------------------------------------------------- |
-| `bun run typecheck` | Types of the app and of the backend                  |
-| `bun run lint`      | ESLint, with no warnings allowed                     |
-| `bun run test`      | Money, tax, layout, PDF and backend rules            |
-| `bun run test:e2e`  | Five real journeys in Chrome against a local backend |
+| Command             | What it does                                        |
+| ------------------- | --------------------------------------------------- |
+| `bun run typecheck` | Types of the app and of the backend                 |
+| `bun run lint`      | ESLint, with no warnings allowed                    |
+| `bun run test`      | Money, tax, layout, PDF and backend rules           |
+| `bun run test:e2e`  | Six real journeys in Chrome against a local backend |
 
 ## Where things are
 
@@ -59,12 +59,17 @@ backend and the production build at http://localhost:4173, with a test sign-in.
   notes. The original PDF is archived by the backend.
 - **Requests can be repeated.** The client makes the key of a draft and of a payment,
   so a retry never creates a second one or uses a second number.
-- **Totals are kept, not recomputed.** `lib/ledger.ts` updates one row per month, and the
+- **Drafts have a revision.** A save names the revision it changes. If another window saved
+  first, the backend refuses it and the editor asks which version to keep.
+- **Totals are kept, not recomputed.** `lib/ledger.ts` updates a few rows per month, and the
   Convex aggregate component keeps what is owed sorted by due date. The dashboard is exact
   and costs the same with ten invoices or ten thousand.
-- **Tax follows the lines that are left.** The taxable part of what was collected comes from
-  running totals per invoice, so credit notes and refunds move exactly their own lines. See
-  `taxableCollected` in `shared/invoice/totals.ts`.
+- **Tax follows dates, not typing order.** Every payment, refund or credit note goes through
+  the entries of its invoice again by date (`settleEntries` in `shared/invoice/totals.ts`).
+  The taxable part follows the lines that are left after the credit notes.
+- **A sale is reported once.** It keeps the basis its business had in the month it was
+  invoiced, so changing between the cash and the invoice basis neither loses nor repeats it.
+  See `saleMonthsOn` in `shared/tax.ts`.
 - **Money is whole cents.** Quantities are thousandths and rates ten-thousandths.
 - **Every company function goes through `companyQuery` or `companyMutation`.** They load
   the business of the signed-in user. ESLint forbids the raw builders.
@@ -78,6 +83,17 @@ backend and the production build at http://localhost:4173, with a test sign-in.
 - Rates of BBO, BAVP and BAZV, and the filing date: `shared/tax.ts` and `shared/dates.ts`.
 - Terms and privacy: `src/features/legal/`. Before a public launch, fill in `OPERATOR` in
   `shared/legal.ts` and have an Aruban lawyer review the texts.
+
+## Changing the schema
+
+There is no production data yet, so the schema has no old shapes to support. From the first
+real business on, a change that existing rows would not fit goes out in three deploys:
+
+1. Widen: add the field as optional and write it from the new code.
+2. Migrate: fill the old rows in batches with `@convex-dev/migrations`.
+3. Narrow: make it required and remove what it replaces.
+
+Convex checks every row against the schema when it deploys, and refuses if one does not fit.
 
 ## Deploy
 

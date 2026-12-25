@@ -5,26 +5,35 @@ import { fail } from "./lib/errors";
 import { companyQuery, type CompanyQueryCtx } from "./lib/functions";
 import { owedTotals } from "./lib/ledger";
 
+/** One row per month and sale month, so at most a few for each month that is still being paid. */
 async function monthTotals(ctx: CompanyQueryCtx, from: string, to: string) {
   const rows = await ctx.db
     .query("months")
     .withIndex("by_company_month", (q) =>
       q.eq("companyId", ctx.company._id).gte("month", from).lte("month", to),
     )
-    .take(24);
+    .collect();
   const { tax, taxHistory } = ctx.company;
   return (month: string) => {
     const { basis, regime } = taxSettingsFor(month, tax, taxHistory);
-    const row = rows.find((candidate) => candidate.month === month);
-    const turnoverCents = (basis === "cash" ? row?.collectedCents : row?.invoicedCents) ?? 0;
-    const taxableCents =
-      (basis === "cash" ? row?.collectedTaxableCents : row?.invoicedTaxableCents) ?? 0;
+    let [collectedCents, turnoverCents, taxableCents, otherBasis] = [0, 0, 0, false];
+    for (const row of rows.filter((candidate) => candidate.month === month)) {
+      const saleBasis = taxSettingsFor(row.saleMonth, tax, taxHistory).basis;
+      const cash = saleBasis === "cash";
+      const turnover = cash ? row.collectedCents : row.invoicedCents;
+      const taxable = cash ? row.collectedTaxableCents : row.invoicedTaxableCents;
+      collectedCents += row.collectedCents;
+      turnoverCents += turnover;
+      taxableCents += taxable;
+      if (saleBasis !== basis && (turnover !== 0 || taxable !== 0)) otherBasis = true;
+    }
     return {
       month,
       basis,
+      /** Some of it comes from sales invoiced before the basis changed. */
+      otherBasis,
       regime,
-      invoicedCents: row?.invoicedCents ?? 0,
-      collectedCents: row?.collectedCents ?? 0,
+      collectedCents,
       turnoverCents,
       taxableCents,
       exemptCents: turnoverCents - taxableCents,

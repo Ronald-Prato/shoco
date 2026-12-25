@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import { isHexColor } from "@shared/invoice/color";
 import { type Branding, MAX_LOGO_BYTES } from "@shared/invoice/model";
@@ -28,7 +27,7 @@ const TEMPLATES: readonly Branding["template"][] = ["clean", "band", "classic"];
 
 /** Every visual choice about the documents. The parent shows them in a live preview. */
 export function DesignEditor({
-  value: { branding: value, logo },
+  value: design,
   onChange,
 }: {
   value: Design;
@@ -36,11 +35,18 @@ export function DesignEditor({
 }) {
   const { t } = useI18n();
   const s = t.settings;
+  const { branding: value, logo, accentText } = design;
   const set = <Key extends keyof Branding>(key: Key, next: Branding[Key]) =>
-    onChange({ logo, branding: { ...value, [key]: next } });
+    onChange({ ...design, branding: { ...value, [key]: next } });
+  const setAccent = (text: string) =>
+    onChange({
+      ...design,
+      accentText: text,
+      branding: isHexColor(text) ? { ...value, accent: text } : value,
+    });
   return (
     <View style={styles.stack}>
-      <LogoPicker logo={logo} onChange={(next) => onChange({ branding: value, logo: next })} />
+      <LogoPicker logo={logo} onChange={(next) => onChange({ ...design, logo: next })} />
       <View style={styles.group}>
         <Text variant="label">{s.template}</Text>
         <RadioGroup label={s.template} style={styles.templates}>
@@ -59,7 +65,7 @@ export function DesignEditor({
           ))}
         </RadioGroup>
       </View>
-      <AccentPicker value={value.accent} onChange={(accent) => set("accent", accent)} />
+      <AccentPicker value={value.accent} text={accentText} onChange={setAccent} />
       <View style={styles.wrap}>
         <Segmented
           label={s.font}
@@ -155,29 +161,24 @@ function LogoPicker({
   );
 }
 
+/** Without `text`, only the swatches. */
 export function AccentPicker({
   value,
+  text,
   onChange,
-  compact = false,
 }: {
   value: string;
+  /** What is typed in the box, which may not be a colour yet. */
+  text?: string;
   onChange: (accent: string) => void;
-  /** Only the swatches, for the landing page. */
-  compact?: boolean;
 }) {
   const { t } = useI18n();
   const s = t.settings;
-  const [typed, setTyped] = useState(value);
-  // The typed text wins only while it is not a colour yet. The value may change elsewhere.
-  const text = isHexColor(typed) ? value : typed;
+  const invalid = text !== undefined && !isHexColor(text);
   const listed = ACCENTS.some((accent) => accent.toLowerCase() === value.toLowerCase());
-  const choose = (accent: string) => {
-    setTyped(accent);
-    onChange(accent);
-  };
   return (
     <View style={styles.group}>
-      {compact ? null : <Text variant="label">{s.accent}</Text>}
+      {text === undefined ? null : <Text variant="label">{s.accent}</Text>}
       <View style={styles.wrapTight}>
         <RadioGroup label={s.accent} style={styles.wrapTight}>
           {ACCENTS.map((accent, index) => {
@@ -188,7 +189,7 @@ export function AccentPicker({
                 {...radio(selected)}
                 {...(!listed && index === 0 ? { tabIndex: 0 } : {})}
                 aria-label={accent}
-                onPress={() => choose(accent)}
+                onPress={() => onChange(accent)}
                 style={[
                   styles.swatch,
                   { backgroundColor: accent },
@@ -200,19 +201,22 @@ export function AccentPicker({
             );
           })}
         </RadioGroup>
-        {compact ? null : (
+        {text === undefined ? null : (
           <ColorInput
             label={s.customColor}
+            codeLabel={s.colorCode}
             text={text}
-            invalid={!isHexColor(text)}
+            invalid={invalid}
             value={value}
-            onChange={(next) => {
-              setTyped(next);
-              if (isHexColor(next)) onChange(next);
-            }}
+            onChange={onChange}
           />
         )}
       </View>
+      {invalid ? (
+        <Text variant="small" tone="danger" live>
+          {s.invalidColor}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -233,7 +237,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1,
     borderStyle: "dashed",
-    borderColor: color.lineStrong,
+    borderColor: color.outline,
   },
   logo: { width: "100%", height: "100%" },
   logoActions: { flex: 1, gap: 6 },
