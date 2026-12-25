@@ -15,6 +15,7 @@ import {
   recordPayment,
   setUpBusiness,
   signIn,
+  visit,
 } from "./helpers.mjs";
 import { APP_URL } from "./stack.mjs";
 
@@ -79,7 +80,7 @@ export const flows = {
     await customer.context.close();
 
     // 7% of what was collected: 2.5 + 1.5 + 3.
-    await page.goto(`${APP_URL}/taxes`);
+    await visit(page, "/taxes");
     for (const amount of ["AWG 150.50", "AWG 53.75", "AWG 32.25", "AWG 64.50"]) {
       await page.getByText(amount, { exact: true }).waitFor();
     }
@@ -108,7 +109,7 @@ export const flows = {
     await page.getByText("To refund").first().waitFor();
     await recordPayment(page, undefined, "Record refund");
     await page.getByText("Refund due").waitFor({ state: "detached" });
-    await page.goto(`${APP_URL}/taxes`);
+    await visit(page, "/taxes");
     await page.getByText("AWG 1,850.00").first().waitFor();
   },
 
@@ -119,7 +120,7 @@ export const flows = {
     await page.getByText("Accept the terms to continue").waitFor();
     await setUpBusiness(page, "Studio Ñandú");
 
-    await page.goto(`${APP_URL}/settings?section=design`);
+    await visit(page, "/settings?section=design");
     const [chooser] = await Promise.all([
       page.waitForEvent("filechooser"),
       button(page, "Upload logo").click(),
@@ -152,17 +153,17 @@ export const flows = {
     await page.getByText("Saved", { exact: true }).waitFor();
     await page.getByRole("link", { name: "Clients" }).click();
     await page.getByRole("heading", { name: "Clients", level: 1 }).waitFor();
-    await page.goto(`${APP_URL}/settings?section=design`);
+    await visit(page, "/settings?section=design");
     await button(page, "Remove logo").waitFor();
     await editorial.waitFor();
 
-    await page.goto(`${APP_URL}/settings?section=invoicing`);
+    await visit(page, "/settings?section=invoicing");
     await field(page, "Invoice prefix").fill("2026-");
     await field(page, "Next number").fill("118");
     await button(page, "Save").click();
     await page.getByText("Your next invoice will be 2026-00118").waitFor();
 
-    await page.goto(`${APP_URL}/editor/new`);
+    await visit(page, "/editor/new");
     await addClient(page, "Café Boca Prins");
     await fillLine(page, 1, "Coffee beans", "3", "25,50");
     await button(page, /More options/).click();
@@ -187,14 +188,14 @@ export const flows = {
     await page.getByRole("heading", { name: "2026-00118" }).first().waitFor();
     await page.getByText("USD 76.50").first().waitFor();
     // In florins at the peg of 1.79.
-    await page.goto(`${APP_URL}/home`);
+    await visit(page, "/home");
     await page.getByText("AWG 136.94").first().waitFor();
   },
 
   async "settles changes made in two windows"({ page }) {
     await signIn(page);
     await setUpBusiness(page);
-    await page.goto(`${APP_URL}/editor/new`);
+    await visit(page, "/editor/new");
     await addClient(page);
     await fillLine(page, 1, "Design", "1", "100");
     await page.getByText("Draft saved").waitFor();
@@ -233,7 +234,7 @@ export const flows = {
   async "downloads every record and deletes the account"({ page }) {
     await firstInvoice(page);
     await page.waitForTimeout(1500);
-    await page.goto(`${APP_URL}/settings?section=account`);
+    await visit(page, "/settings?section=account");
     const zip = await downloadFrom(page, () => button(page, "Download my records").click());
     const files = unzipSync(zip.bytes);
     assert.deepEqual(Object.keys(files).sort(), [
@@ -263,13 +264,13 @@ export const flows = {
     await page.getByRole("heading", { name: /Facturas para Aruba/ }).waitFor();
     await button(page, "English").click();
     await firstInvoice(page);
-    await page.goto(`${APP_URL}/home`);
+    await visit(page, "/home");
     await page.getByText("AWG 2,150.00").first().waitFor();
     await button(page, "Menu").click();
     await page.getByRole("menuitem", { name: "Taxes" }).click();
     await page.getByRole("heading", { name: "Taxes" }).waitFor();
     // The document can be read without enlarging the page.
-    await page.goto(`${APP_URL}/invoices`);
+    await visit(page, "/invoices");
     await page.getByRole("link", { name: /INV-00001/ }).click();
     await page.getByText("Website design").first().waitFor();
     const overflow = await page.evaluate(
