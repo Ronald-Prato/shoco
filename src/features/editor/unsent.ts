@@ -10,12 +10,13 @@ import type { EditorForm } from "./form";
 /** What was typed, and the version it was typed on. */
 type Unsent = { form: EditorForm; version: string | null };
 
-const PREFIX = "shoco.unsent.";
+/** Everything stored under it is forgotten when the session ends. */
+export const UNSENT_PREFIX = "shoco.unsent.";
 
 export type UnsentStore = ReturnType<typeof unsentStore>;
 
 export function unsentStore(companyId: Id<"companies">, draftKey: string) {
-  const name = `${PREFIX}${companyId}.${draftKey}`;
+  const name = `${UNSENT_PREFIX}${companyId}.${draftKey}`;
   return {
     read(): Unsent | null {
       try {
@@ -29,4 +30,4 @@ export function unsentStore(companyId: Id<"companies">, draftKey: string) {
   };
 }
 
-export const forgetUnsent = () => tabStore.clear(PREFIX);
+export const forgetUnsent = () => tabStore.clear(UNSENT_PREFIX);

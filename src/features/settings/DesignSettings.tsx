@@ -25,7 +25,7 @@ export function DesignSettings() {
   const design = nested(form.value);
   return (
     <View style={wide ? styles.columns : styles.stack}>
-      <View style={[styles.stack, wide && styles.flex]}>
+      <View style={wide && styles.sidebar}>
         <DesignEditor value={design} onChange={(next) => form.setValue(flat(next))} />
         <SaveBar
           form={form}
@@ -51,7 +51,18 @@ export function DesignSettings() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  columns: { flexDirection: "row", alignItems: "flex-start", gap: space.xxl },
+  // The options come first when reading, and beside the document on wide screens.
+  columns: { flexDirection: "row-reverse", alignItems: "flex-start", gap: space.xl },
+  sidebar: {
+    // Stays in sight while the document scrolls.
+    position: "sticky" as never,
+    top: space.xl,
+    width: 340,
+    padding: space.xl,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: color.line,
+  },
   stack: { gap: space.xxl },
   preview: { padding: space.lg, borderRadius: radius.lg, backgroundColor: color.canvas },
 });

@@ -134,20 +134,73 @@ export const flows = {
     await page.getByText("AWG 1,850.00").first().waitFor();
   },
 
-  async "keeps a draft while typing and applies the design"({ page }) {
+  async "asks a new business a few things at a time"({ page }) {
     await signIn(page);
-    await field(page, "Legal name").waitFor();
+    const step = (number) => page.getByText(`Step ${number} of 5`, { exact: true }).waitFor();
+    const focused = (label) =>
+      page.waitForFunction(
+        (name) => document.activeElement?.getAttribute("aria-label") === name,
+        label,
+      );
+    await step(1);
+    // Only what this step asks for can hold it back, and it gets the focus.
+    await button(page, "Continue").click();
+    await page.getByText("This field is required").waitFor();
+    await focused("Legal name");
+    await field(page, "Legal name").fill("Studio Ñandú");
+    await page.keyboard.press("Enter");
+    await step(2);
+    await focused("Address");
+    await field(page, "Address").fill("Noord, Aruba");
+    await button(page, "Continue").click();
+    await step(3);
     await field(page, "Persoonsnummer").fill("123");
+    await button(page, "Continue").click();
+    await page.getByText("Your persoonsnummer has seven or eight digits").waitFor();
+
+    // Back, from the page or from the browser, keeps every answer.
+    await button(page, "Back").click();
+    await step(2);
+    await page.goBack();
+    await step(1);
+    assert.equal(await field(page, "Legal name").inputValue(), "Studio Ñandú");
+    await button(page, "Continue").click();
+    assert.equal(await field(page, "Address").inputValue(), "Noord, Aruba");
+    await button(page, "Continue").click();
+    await step(3);
+    assert.equal(await field(page, "Persoonsnummer").inputValue(), "123");
+    // So does reloading, and an address that is ahead leads to what is missing.
+    await page.reload();
+    await step(3);
+    await visit(page, "/welcome?step=contact");
+    await step(3);
+    await button(page, "Back").click();
+    await step(2);
+    await button(page, "Continue").click();
+    await field(page, "Persoonsnummer").fill("12345678");
+    await button(page, "Continue").click();
+
+    await step(4);
     await field(page, "Email").fill("accounts.example.com");
     await button(page, "Continue").click();
     await page.getByText("Accept the terms to continue").waitFor();
-    await page.getByText("Your persoonsnummer has seven or eight digits").waitFor();
     await page.getByText("It should look like name@example.com").waitFor();
-    // The first one gets the focus, even if it was out of sight.
-    await page.waitForFunction(
-      () => document.activeElement?.getAttribute("aria-label") === "Legal name",
-    );
+    await focused("Email");
     await field(page, "Email").fill("studio@example.com");
+    await button(page, "Continue").click();
+    await focused("I accept the terms and have read the privacy policy");
+    await page.getByRole("checkbox").click();
+    await button(page, "Continue").click();
+    await step(5);
+    await button(page, "Finish").click();
+    await page.getByRole("heading", { name: "Studio Ñandú", level: 1 }).waitFor();
+    await visit(page, "/settings");
+    assert.equal(await field(page, "Address").inputValue(), "Noord, Aruba");
+    assert.equal(await field(page, "Email").inputValue(), "studio@example.com");
+  },
+
+  async "keeps a draft while typing and applies the design"({ page }) {
+    await signIn(page);
     await setUpBusiness(page, "Studio Ñandú");
 
     await visit(page, "/settings?section=design");
@@ -157,35 +210,43 @@ export const flows = {
     ]);
     await chooser.setFiles({ name: "logo.png", mimeType: "image/png", buffer: LOGO });
     await button(page, "Remove logo").waitFor();
-    await page.getByRole("radio", { name: "Classic" }).click();
+    await page.getByRole("radio", { name: "Band" }).click();
     // Keys work as in any other group of options.
-    await page.getByRole("radio", { name: "Modern" }).focus();
+    await page.getByRole("radio", { name: "Band" }).focus();
     await page.keyboard.press("ArrowRight");
-    const editorial = page.getByRole("radio", { name: "Editorial", checked: true });
-    await editorial.waitFor();
+    const classic = page.getByRole("radio", { name: "Classic", checked: true });
+    await classic.waitFor();
     // Nothing is saved yet, so a link asks first.
     await page.getByRole("link", { name: "Clients" }).click();
     await button(page.getByRole("dialog", { name: "Leave without saving?" }), "Cancel").click();
-    await editorial.waitFor();
+    await classic.waitFor();
     // So does the Back button of the browser, as many times as it is pressed.
     for (let press = 0; press < 2; press++) {
       await page.evaluate(() => window.history.back());
       await button(page.getByRole("dialog", { name: "Leave without saving?" }), "Cancel").click();
     }
-    await editorial.waitFor();
+    await classic.waitFor();
     // Half a colour cannot be saved.
-    const code = field(page, "Colour code");
+    await button(page, "Colour: #0B6E69").click();
+    const picker = page.getByRole("dialog", { name: "Colour" });
+    const code = field(picker, "Colour code");
     await code.fill("#123");
+    await picker.getByText(/six digits/).waitFor();
+    await button(picker, "Done").click();
+    await picker.waitFor({ state: "detached" });
     await page.getByText(/six digits/).waitFor();
     assert.ok(await button(page, "Save").isDisabled());
-    await code.fill("#1F5FBF");
+    await button(page, "Colour: #123").click();
+    await picker.getByRole("radio", { name: "#1F5FBF" }).click();
+    await button(picker, "Done").click();
+    await button(page, "Colour: #1F5FBF").waitFor();
     await button(page, "Save").click();
     await page.getByText("Saved", { exact: true }).waitFor();
     await page.getByRole("link", { name: "Clients" }).click();
     await page.getByRole("heading", { name: "Clients", level: 1 }).waitFor();
     await visit(page, "/settings?section=design");
     await button(page, "Remove logo").waitFor();
-    await editorial.waitFor();
+    await classic.waitFor();
 
     await visit(page, "/settings?section=invoicing");
     await field(page, "Invoice prefix").fill("2026-");

@@ -134,18 +134,20 @@ type CheckboxProps = {
   label: string;
   children?: ReactNode;
   hint?: string;
+  invalid?: boolean;
 };
 
-export function Checkbox({ checked, onChange, label, children, hint }: CheckboxProps) {
+export function Checkbox({ checked, onChange, label, children, hint, invalid }: CheckboxProps) {
   return (
     <View style={styles.checkRow} {...choiceKeys}>
       <Pressable
         role="checkbox"
         aria-checked={checked}
         aria-label={label}
+        {...{ "aria-invalid": invalid }}
         onPress={() => onChange(!checked)}
         hitSlop={10}
-        style={[styles.box, checked && styles.boxChecked]}
+        style={[styles.box, checked && styles.boxChecked, invalid && styles.boxInvalid]}
       >
         {checked ? <Icon name="check" size={14} tint={color.surface} /> : null}
       </Pressable>
@@ -229,6 +231,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   boxChecked: { backgroundColor: color.sea, borderColor: color.sea },
+  boxInvalid: { borderColor: color.danger },
   checkText: { flex: 1, gap: 2 },
   card: {
     flex: 1,

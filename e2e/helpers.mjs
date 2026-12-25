@@ -49,8 +49,11 @@ export async function signIn(page, username = `user${randomUUID().slice(0, 8)}`)
 
 export async function setUpBusiness(page, name = "Cunucu Studio VBA") {
   await field(page, "Legal name").fill(name);
+  await button(page, "Continue").click();
   await field(page, "Address").fill("Caya G.F. Betico Croes 12\nOranjestad, Aruba");
+  await button(page, "Continue").click();
   await field(page, "Persoonsnummer").fill("12345678");
+  await button(page, "Continue").click();
   await page.getByRole("checkbox").click();
   await button(page, "Continue").click();
   await button(page, "Finish").click();

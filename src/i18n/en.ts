@@ -24,6 +24,7 @@ export const en = {
     signOut: "Sign out",
     language: "App language",
     continue: "Continue",
+    done: "Done",
     download: "Download",
     none: "None",
     required: "This field is required",
@@ -79,10 +80,27 @@ export const en = {
   },
   welcome: {
     step: (current: number, total: number) => `Step ${current} of ${total}`,
-    title: "Tell us about your business",
-    text: "These details go on every invoice. You can change them later.",
+    steps: {
+      name: {
+        title: "What is your business called?",
+        text: "The name goes at the top of every invoice. You can change it later.",
+      },
+      address: {
+        title: "Where is your business?",
+        text: "The law requires your address on every invoice.",
+      },
+      numbers: {
+        title: "What are your registration numbers?",
+        text: "You only need the persoonsnummer. Add the KvK number if you have one.",
+      },
+      contact: {
+        title: "How can your customers reach you?",
+        text: "All of this is optional. What you fill in is printed on your invoices.",
+      },
+    },
     designTitle: "Make it look like yours",
-    designText: "Pick a layout and a colour. The preview is exactly what your customers will get.",
+    designText:
+      "Add your logo and pick a colour. The preview is exactly what your customers will get.",
     finish: "Finish",
     skip: "Do this later",
     acceptBefore: "I accept the ",
