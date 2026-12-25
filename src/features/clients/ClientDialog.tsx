@@ -1,7 +1,9 @@
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import { api } from "@convex/_generated/api";
-import type { Doc, Id } from "@convex/_generated/dataModel";
+import type { Id } from "@convex/_generated/dataModel";
+import type { ClientSnapshot } from "@shared/invoice/model";
+import { LIMITS } from "@shared/limits";
 import { useI18n } from "@/i18n";
 import { useTask } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
@@ -11,14 +13,15 @@ import { Column, Row } from "@/ui/Section";
 
 type Props = {
   /** Absent for a new client. */
-  client?: Doc<"clients">;
+  id?: Id<"clients">;
+  client?: ClientSnapshot;
   initialName?: string;
   onClose: () => void;
   onSaved?: (id: Id<"clients">) => void;
 };
 
 /** Mounted while it is open. Used from the client pages and from the invoice editor. */
-export function ClientDialog({ client, initialName = "", onClose, onSaved }: Props) {
+export function ClientDialog({ id, client, initialName = "", onClose, onSaved }: Props) {
   const { t } = useI18n();
   const save = useMutation(api.clients.save);
   const [form, setForm] = useState({
@@ -39,9 +42,9 @@ export function ClientDialog({ client, initialName = "", onClose, onSaved }: Pro
   const [submit, busy] = useTask(async () => {
     setAttempted(true);
     if (!form.name.trim() || !form.address.trim()) return;
-    const id = await save({ id: client?._id, client: form });
+    const saved = await save({ id, client: form });
     onClose();
-    onSaved?.(id);
+    onSaved?.(saved);
   });
   return (
     <Dialog
@@ -60,7 +63,7 @@ export function ClientDialog({ client, initialName = "", onClose, onSaved }: Pro
         hint={t.clients.nameHint}
         error={required("name")}
         autoFocus={!form.name}
-        maxLength={200}
+        maxLength={LIMITS.name}
       />
       <TextField
         {...field("address")}
@@ -68,7 +71,7 @@ export function ClientDialog({ client, initialName = "", onClose, onSaved }: Pro
         error={required("address")}
         placeholder={t.issuer.addressPlaceholder}
         multiline
-        maxLength={400}
+        maxLength={LIMITS.address}
       />
       <Row>
         <Column basis={160}>
@@ -77,7 +80,7 @@ export function ClientDialog({ client, initialName = "", onClose, onSaved }: Pro
             optional={t.common.optional}
             inputMode="email"
             autoCapitalize="none"
-            maxLength={200}
+            maxLength={LIMITS.email}
           />
         </Column>
         <Column basis={160}>
@@ -86,11 +89,11 @@ export function ClientDialog({ client, initialName = "", onClose, onSaved }: Pro
             optional={t.common.optional}
             inputMode="tel"
             placeholder="+297"
-            maxLength={40}
+            maxLength={LIMITS.phone}
           />
         </Column>
       </Row>
-      <TextField {...field("taxId")} optional={t.common.optional} maxLength={40} />
+      <TextField {...field("taxId")} optional={t.common.optional} maxLength={LIMITS.registration} />
     </Dialog>
   );
 }

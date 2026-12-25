@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import { StyleSheet, View } from "react-native";
-import { errorCode, useI18n } from "@/i18n";
+import { errorText, useI18n } from "@/i18n";
 import { Icon } from "./Icon";
 import { Text } from "./Text";
 import { color, radius, space } from "./theme";
@@ -33,9 +33,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     () => ({
       notify: (text, tone = "ok") => show(text, tone),
       reportError: (error) => {
-        const code = errorCode(error);
-        if (!code) console.error(error);
-        show(code ? t.errors[code] : t.errors.unknown, "error");
+        const text = errorText(error, t);
+        if (!text) console.error(error);
+        show(text ?? t.errors.unknown, "error");
       },
     }),
     [show, t],

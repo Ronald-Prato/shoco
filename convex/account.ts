@@ -36,6 +36,13 @@ export const exportPage = companyQuery({
       page: await Promise.all(
         result.page.map(async (row) => ({
           row: { ...row, shareToken: undefined },
+          /** The document a payment belongs to, or the number of the document itself. */
+          number:
+            "invoiceId" in row
+              ? ((await ctx.db.get("invoices", row.invoiceId))?.number ?? null)
+              : "number" in row
+                ? (row.number ?? null)
+                : null,
           pdfUrl: "pdfId" in row && row.pdfId ? await ctx.storage.getUrl(row.pdfId) : null,
         })),
       ),

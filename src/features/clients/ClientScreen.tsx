@@ -84,7 +84,9 @@ function ClientDetail({ client }: { client: Doc<"clients"> }) {
       ) : (
         <EmptyState icon="file-text" title={t.clients.noDocuments} />
       )}
-      {editing ? <ClientDialog client={client} onClose={() => setEditing(false)} /> : null}
+      {editing ? (
+        <ClientDialog id={client._id} client={client} onClose={() => setEditing(false)} />
+      ) : null}
     </Page>
   );
 }

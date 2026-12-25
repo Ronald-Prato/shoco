@@ -10,6 +10,8 @@ export const color = {
   faint: "#64726E",
   line: "#E1E7E5",
   lineStrong: "#C6D0CD",
+  /** Edges of controls. At least 3:1 on white, so everyone can find them. */
+  outline: "#84928D",
   sea: "#0B6E69",
   seaSoft: "#E3F1EF",
   sun: "#FFC93C",

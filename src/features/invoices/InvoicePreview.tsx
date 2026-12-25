@@ -5,9 +5,10 @@ import { layoutInvoice, type Operation } from "@shared/invoice/layout";
 import type { InvoiceDocument } from "@shared/invoice/model";
 import type { FontFamily, FontWeight } from "@shared/invoice/text";
 import { useI18n } from "@/i18n";
+import { useWide } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
 import { DocumentViewer } from "@/ui/DocumentViewer";
-import { color, font, space } from "@/ui/theme";
+import { color, font, radius, space } from "@/ui/theme";
 import { InvoiceText } from "./InvoiceText";
 
 export type PreviewLogo = { url: string; width: number; height: number };
@@ -51,20 +52,19 @@ export function InvoicePreview({ document, logo, label }: Props) {
   );
 }
 
-/** A preview to read: it opens on the whole screen, and its text reaches screen readers. */
-export function ReadablePreview({
-  textShown = false,
-  ...preview
-}: Props & { textShown?: boolean }) {
+/**
+ * A preview to read. A whole page does not fit legibly on a phone, so there the text
+ * comes first. Elsewhere only screen readers get it. The page opens on the whole screen.
+ */
+export function ReadablePreview(preview: Props) {
   const { t } = useI18n();
+  const wide = useWide();
   const [open, setOpen] = useState(false);
   return (
     <View style={styles.readable}>
-      {textShown ? null : (
-        <View style={styles.spoken}>
-          <InvoiceText document={preview.document} />
-        </View>
-      )}
+      <View style={wide ? styles.spoken : styles.card}>
+        <InvoiceText document={preview.document} />
+      </View>
       <Pressable onPress={() => setOpen(true)} aria-hidden tabIndex={-1} style={styles.enlarge}>
         <InvoicePreview {...preview} />
       </Pressable>
@@ -145,6 +145,12 @@ const styles = StyleSheet.create({
   enlarge: { width: "100%", cursor: "zoom-in" as never },
   /** Out of sight, but read by screen readers. */
   spoken: { position: "absolute", width: 1, height: 1, overflow: "hidden" },
+  card: {
+    width: "100%",
+    padding: space.lg,
+    borderRadius: radius.md,
+    backgroundColor: color.surface,
+  },
   pages: { gap: space.lg },
   paper: {
     width: "100%",

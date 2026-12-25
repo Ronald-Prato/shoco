@@ -9,7 +9,11 @@ import { useCompany } from "./CompanyContext";
 import type { Design } from "./useDesign";
 
 /** An invented sale on the real letterhead of the business. */
-export function SamplePreview({ design: { branding, logo } }: { design: Design }) {
+export function SamplePreview({
+  design: { branding, logo },
+}: {
+  design: Pick<Design, "branding" | "logo">;
+}) {
   const { t } = useI18n();
   const today = useToday();
   const { issuer, invoicing, nextInvoice } = useCompany();

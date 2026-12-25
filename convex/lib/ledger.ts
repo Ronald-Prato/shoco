@@ -4,11 +4,12 @@
  */
 import { DirectAggregate } from "@convex-dev/aggregate";
 import { monthOf } from "../../shared/dates";
-import { balanceOf, statusOf, taxableCollected } from "../../shared/invoice/totals";
+import { balanceOf, type Collected, settleEntries, statusOf } from "../../shared/invoice/totals";
 import { toAwg } from "../../shared/money";
 import { components } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { fail } from "./errors";
 
 type MonthAmounts = Pick<
   Doc<"months">,
@@ -18,13 +19,14 @@ type MonthAmounts = Pick<
 export async function addToMonth(
   ctx: MutationCtx,
   companyId: Id<"companies">,
-  date: string,
+  { month, saleMonth }: { month: string; saleMonth: string },
   change: Partial<MonthAmounts>,
 ): Promise<void> {
-  const month = monthOf(date);
   const row = await ctx.db
     .query("months")
-    .withIndex("by_company_month", (q) => q.eq("companyId", companyId).eq("month", month))
+    .withIndex("by_company_month", (q) =>
+      q.eq("companyId", companyId).eq("month", month).eq("saleMonth", saleMonth),
+    )
     .unique();
   const amounts: MonthAmounts = {
     invoicedCents: (row?.invoicedCents ?? 0) + (change.invoicedCents ?? 0),
@@ -33,7 +35,7 @@ export async function addToMonth(
     collectedTaxableCents: (row?.collectedTaxableCents ?? 0) + (change.collectedTaxableCents ?? 0),
   };
   if (row) await ctx.db.patch("months", row._id, amounts);
-  else await ctx.db.insert("months", { companyId, month, ...amounts });
+  else await ctx.db.insert("months", { companyId, month, saleMonth, ...amounts });
 }
 
 /**
@@ -86,44 +88,92 @@ export async function forgetOwed(ctx: MutationCtx, namespace: Id<"companies">): 
   await owedByDueDate.clear(ctx, { namespace });
 }
 
-function collected(invoice: Doc<"invoices">) {
-  const { paidCents, creditedCents, creditedTaxableCents, awgRate } = invoice;
-  const { totalCents, taxableCents } = invoice.totals;
-  const taxable = taxableCollected({
-    totalCents,
-    taxableCents,
-    paidCents,
-    creditedCents,
-    creditedTaxableCents,
-  });
-  return { awgCents: toAwg(paidCents, awgRate), awgTaxableCents: toAwg(taxable, awgRate) };
-}
+/** All the entries of an invoice are worked out together, in one transaction. */
+const MAX_ENTRIES = 500;
 
-type SettlementChange = Partial<
-  Pick<Doc<"invoices">, "paidCents" | "creditedCents" | "creditedTaxableCents">
->;
+type NewEntry = Pick<
+  Doc<"payments">,
+  "requestId" | "kind" | "date" | "amountCents" | "method" | "reference"
+> &
+  Partial<Pick<Doc<"payments">, "creditedCents" | "creditedTaxableCents">>;
 
-/**
- * Changes what was paid or credited of an invoice, and returns how much the
- * collected florins move. The amounts come from running totals, so all the
- * entries of an invoice add up to exactly what it collected.
- */
-export async function settle(
+/** Adds a payment, a refund or a credit note to an issued invoice. */
+export async function addEntry(
   ctx: MutationCtx,
   invoice: Doc<"invoices">,
-  change: SettlementChange,
-): Promise<{ awgCents: number; awgTaxableCents: number }> {
-  const next = { ...invoice, ...change };
-  const status = statusOf({
-    totalCents: next.totals.totalCents,
-    paidCents: next.paidCents,
-    creditedCents: next.creditedCents,
+  entry: NewEntry,
+): Promise<void> {
+  await ctx.db.insert("payments", {
+    creditedCents: 0,
+    creditedTaxableCents: 0,
+    ...entry,
+    companyId: invoice.companyId,
+    invoiceId: invoice._id,
+    saleMonth: monthOf(invoice.issueDate),
+    awgCents: 0,
+    awgTaxableCents: 0,
   });
-  await ctx.db.patch("invoices", invoice._id, { ...change, status });
-  await trackOwed(ctx, next);
-  const [before, after] = [collected(invoice), collected(next)];
-  return {
-    awgCents: after.awgCents - before.awgCents,
-    awgTaxableCents: after.awgTaxableCents - before.awgTaxableCents,
+  await settle(ctx, invoice);
+}
+
+export async function removeEntry(
+  ctx: MutationCtx,
+  invoice: Doc<"invoices">,
+  entry: Doc<"payments">,
+): Promise<void> {
+  await ctx.db.delete("payments", entry._id);
+  await settle(ctx, invoice, entry);
+}
+
+/**
+ * Brings an invoice, its entries and the months up to date after an entry came or
+ * went. An entry with an old date also changes what the later ones collected.
+ */
+async function settle(
+  ctx: MutationCtx,
+  invoice: Doc<"invoices">,
+  removed?: Doc<"payments">,
+): Promise<void> {
+  const entries = await ctx.db
+    .query("payments")
+    .withIndex("by_invoice_date", (q) => q.eq("invoiceId", invoice._id))
+    .take(MAX_ENTRIES + 1);
+  if (entries.length > MAX_ENTRIES) fail("tooManyPayments");
+  const { totalCents, taxableCents } = invoice.totals;
+  const { moves, ...settlement } = settleEntries(
+    { totalCents, taxableCents, awgRate: invoice.awgRate },
+    entries,
+  );
+
+  const months = new Map<string, Collected>();
+  const addMove = (date: string, awgCents: number, awgTaxableCents: number) => {
+    const sum = months.get(monthOf(date)) ?? { awgCents: 0, awgTaxableCents: 0 };
+    months.set(monthOf(date), {
+      awgCents: sum.awgCents + awgCents,
+      awgTaxableCents: sum.awgTaxableCents + awgTaxableCents,
+    });
   };
+  if (removed) addMove(removed.date, -removed.awgCents, -removed.awgTaxableCents);
+  for (const [index, entry] of entries.entries()) {
+    const move = moves[index]!;
+    const awgCents = move.awgCents - entry.awgCents;
+    const awgTaxableCents = move.awgTaxableCents - entry.awgTaxableCents;
+    if (awgCents === 0 && awgTaxableCents === 0) continue;
+    await ctx.db.patch("payments", entry._id, move);
+    addMove(entry.date, awgCents, awgTaxableCents);
+  }
+  const saleMonth = monthOf(invoice.issueDate);
+  for (const [month, { awgCents, awgTaxableCents }] of months) {
+    if (awgCents === 0 && awgTaxableCents === 0) continue;
+    await addToMonth(
+      ctx,
+      invoice.companyId,
+      { month, saleMonth },
+      { collectedCents: awgCents, collectedTaxableCents: awgTaxableCents },
+    );
+  }
+
+  const status = statusOf({ totalCents, ...settlement });
+  await ctx.db.patch("invoices", invoice._id, { ...settlement, status });
+  await trackOwed(ctx, { ...invoice, ...settlement });
 }

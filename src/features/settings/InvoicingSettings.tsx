@@ -2,6 +2,7 @@ import { useMutation } from "convex/react";
 import { View } from "react-native";
 import { api } from "@convex/_generated/api";
 import { formatNumber } from "@shared/invoice/totals";
+import { LIMITS } from "@shared/limits";
 import { RATE_SCALE } from "@shared/money";
 import { useCompany } from "@/features/company/CompanyContext";
 import { useI18n } from "@/i18n";
@@ -58,7 +59,7 @@ export function InvoicingSettings() {
               label={s.prefix}
               value={value.prefix}
               onChangeText={set("prefix")}
-              maxLength={12}
+              maxLength={LIMITS.prefix}
             />
           </Column>
           <Column basis={150}>
@@ -77,7 +78,7 @@ export function InvoicingSettings() {
               label={s.creditPrefix}
               value={value.creditPrefix}
               onChangeText={set("creditPrefix")}
-              maxLength={12}
+              maxLength={LIMITS.prefix}
               error={noCreditPrefix ? t.common.required : samePrefix ? s.samePrefix : undefined}
             />
           </Column>
@@ -120,14 +121,14 @@ export function InvoicingSettings() {
           value={value.paymentInstructions}
           onChangeText={set("paymentInstructions")}
           multiline
-          maxLength={2000}
+          maxLength={LIMITS.text}
         />
         <TextField
           label={s.footer}
           hint={s.footerHint}
           value={value.footer}
           onChangeText={set("footer")}
-          maxLength={240}
+          maxLength={LIMITS.footer}
         />
       </Section>
       <SaveBar

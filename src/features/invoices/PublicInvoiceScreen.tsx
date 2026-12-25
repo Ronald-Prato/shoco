@@ -9,22 +9,20 @@ import { formatMoney } from "@shared/money";
 import { LanguageSwitch } from "@/features/shell/LanguageSwitch";
 import { useI18n } from "@/i18n";
 import { saveFile } from "@/lib/browser";
-import { useTask, useWide } from "@/lib/hooks";
+import { useTask } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
 import { EmptyState, Loading } from "@/ui/Feedback";
 import { PageTitle } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { TextLink } from "@/ui/TextLink";
-import { color, radius, space } from "@/ui/theme";
+import { color, space } from "@/ui/theme";
 import { ReadablePreview } from "./InvoicePreview";
-import { InvoiceText } from "./InvoiceText";
 import { loadPdf } from "./pdfFile";
 import { Settlement } from "./Settlement";
 
 /** What a customer opens from the link: the amount, the document and the PDF. */
 export function PublicInvoiceScreen() {
   const { t, locale } = useI18n();
-  const wide = useWide();
   const { token } = useLocalSearchParams<{ token: string }>();
   const shared = useQuery(api.sharedInvoices.get, { token });
   const [download, downloading] = useTask(async () => {
@@ -45,11 +43,13 @@ export function PublicInvoiceScreen() {
   const state =
     document.kind === "credit"
       ? t.status.issued
-      : status === "credited"
-        ? t.publicInvoice.credited
-        : balanceCents > 0
-          ? t.publicInvoice.toPay
-          : t.publicInvoice.paid;
+      : balanceCents < 0
+        ? t.publicInvoice.toRefund
+        : status === "credited"
+          ? t.publicInvoice.credited
+          : balanceCents > 0
+            ? t.publicInvoice.toPay
+            : t.publicInvoice.paid;
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.page}>
       <PageTitle>{number}</PageTitle>
@@ -63,7 +63,7 @@ export function PublicInvoiceScreen() {
               {`${number} · ${t.publicInvoice.from(issuer.tradeName ?? issuer.legalName)}`}
             </Text>
             <Text variant="title">
-              {money(balanceCents > 0 ? balanceCents : totalCents - creditedCents)}
+              {money(balanceCents === 0 ? totalCents - creditedCents : Math.abs(balanceCents))}
             </Text>
             <Text tone="muted">
               {balanceCents > 0 && dueDate
@@ -78,21 +78,15 @@ export function PublicInvoiceScreen() {
             loading={downloading}
           />
         </View>
-        {creditedCents > 0 || (balanceCents > 0 && paidCents > 0) ? (
+        {creditedCents > 0 || (balanceCents !== 0 && paidCents > 0) ? (
           <View style={styles.settlement}>
             <Settlement {...{ totalCents, creditedCents, paidCents, currency }} />
           </View>
         ) : null}
-        {wide ? null : (
-          <View style={styles.card}>
-            <InvoiceText document={document} />
-          </View>
-        )}
         <ReadablePreview
           document={document}
           logo={shared.logo}
           label={t.invoice.previewLabel(number)}
-          textShown={!wide}
         />
         <View style={styles.footer}>
           <TextLink small href="/">
@@ -118,6 +112,5 @@ const styles = StyleSheet.create({
     gap: space.lg,
   },
   settlement: { width: "100%", maxWidth: 400 },
-  card: { padding: space.lg, borderRadius: radius.md, backgroundColor: color.surface },
   footer: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
 });

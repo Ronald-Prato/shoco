@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import type { Currency, PaymentMethod } from "@shared/invoice/model";
+import { LIMITS } from "@shared/limits";
 import { centsToInput, formatMoney, parseMoney } from "@shared/money";
 import { useI18n } from "@/i18n";
 import { useTask, useToday } from "@/lib/hooks";
@@ -100,7 +101,7 @@ export function PaymentDialog({ invoiceId, currency, balanceCents, onClose }: Pr
         optional={t.common.optional}
         value={reference}
         onChangeText={setReference}
-        maxLength={200}
+        maxLength={LIMITS.reference}
       />
     </Dialog>
   );

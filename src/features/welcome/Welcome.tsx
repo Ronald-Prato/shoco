@@ -14,7 +14,7 @@ import {
   IssuerForm,
 } from "@/features/company/IssuerForm";
 import { SamplePreview } from "@/features/company/SamplePreview";
-import { useDesign } from "@/features/company/useDesign";
+import { designComplete, useDesign } from "@/features/company/useDesign";
 import { LanguageSwitch } from "@/features/shell/LanguageSwitch";
 import { useI18n } from "@/i18n";
 import { useTask, useWide } from "@/lib/hooks";
@@ -174,7 +174,12 @@ function DesignStep() {
         <View style={wide ? styles.column : styles.stack}>
           <DesignEditor value={design} onChange={setDesign} />
           <View style={styles.actions}>
-            <Button label={t.welcome.finish} onPress={finish} loading={busy} />
+            <Button
+              label={t.welcome.finish}
+              onPress={finish}
+              loading={busy}
+              disabled={!designComplete(design)}
+            />
             <Button kind="ghost" label={t.welcome.skip} href="/home" />
           </View>
         </View>

@@ -136,6 +136,18 @@ export const flows = {
     await page.getByRole("link", { name: "Clients" }).click();
     await button(page.getByRole("dialog", { name: "Leave without saving?" }), "Cancel").click();
     await editorial.waitFor();
+    // So does the Back button of the browser, as many times as it is pressed.
+    for (let press = 0; press < 2; press++) {
+      await page.evaluate(() => window.history.back());
+      await button(page.getByRole("dialog", { name: "Leave without saving?" }), "Cancel").click();
+    }
+    await editorial.waitFor();
+    // Half a colour cannot be saved.
+    const code = field(page, "Colour code");
+    await code.fill("#123");
+    await page.getByText(/six digits/).waitFor();
+    assert.ok(await button(page, "Save").isDisabled());
+    await code.fill("#1F5FBF");
     await button(page, "Save").click();
     await page.getByText("Saved", { exact: true }).waitFor();
     await page.getByRole("link", { name: "Clients" }).click();
@@ -160,7 +172,7 @@ export const flows = {
 
     // A number that cannot be read is never saved as another one.
     await field(page, "Price, line 1").fill("12..50");
-    await page.getByText("Not saved: check the highlighted numbers").waitFor();
+    await page.getByText("Not saved · Check the highlighted numbers").waitFor();
     // The problems come into view wherever the page is.
     await field(page, "Notes").scrollIntoViewIfNeeded();
     await button(page, "Issue invoice").click();
@@ -179,6 +191,45 @@ export const flows = {
     await page.getByText("AWG 136.94").first().waitFor();
   },
 
+  async "settles changes made in two windows"({ page }) {
+    await signIn(page);
+    await setUpBusiness(page);
+    await page.goto(`${APP_URL}/editor/new`);
+    await addClient(page);
+    await fillLine(page, 1, "Design", "1", "100");
+    await page.getByText("Draft saved").waitFor();
+
+    const other = await page.context().newPage();
+    await other.goto(page.url());
+    const price = field(page, "Price, line 1");
+    const otherPrice = field(other, "Price, line 1");
+    // Without changes of its own, a window follows the other one.
+    await otherPrice.fill("200");
+    await other.getByText("Draft saved").waitFor();
+    await page.waitForFunction(
+      (label) => document.querySelector(`[aria-label="${label}"]`)?.value === "200.00",
+      "Price, line 1",
+    );
+    // With changes that are not saved yet, it asks.
+    await price.fill("3..00");
+    await otherPrice.fill("400");
+    await other.getByText("Draft saved").waitFor();
+    await page.getByText("This draft was changed in another window").waitFor();
+    await page.bringToFront();
+    await price.fill("300");
+    await button(page, "Back").click();
+    await button(page.getByRole("dialog", { name: "Leave without saving?" }), "Cancel").click();
+    await button(page, "Keep this version").click();
+    await page.getByText("Draft saved").waitFor();
+    await other.waitForFunction(
+      (label) => document.querySelector(`[aria-label="${label}"]`)?.value === "300.00",
+      "Price, line 1",
+    );
+    await issue(page);
+    await other.getByRole("heading", { name: "INV-00001", level: 1 }).waitFor();
+    await other.close();
+  },
+
   async "downloads every record and deletes the account"({ page }) {
     await firstInvoice(page);
     await page.waitForTimeout(1500);
@@ -186,12 +237,17 @@ export const flows = {
     const zip = await downloadFrom(page, () => button(page, "Download my records").click());
     const files = unzipSync(zip.bytes);
     assert.deepEqual(Object.keys(files).sort(), [
-      "data.json",
+      "data/clients.json",
+      "data/invoices.json",
+      "data/items.json",
+      "data/payments.json",
       "invoices.csv",
       "payments.csv",
       "pdf/INV-00001.pdf",
     ]);
     assert.match(strFromU8(files["invoices.csv"]), /INV-00001,invoice,open/);
+    const [saved] = JSON.parse(strFromU8(files["data/invoices.json"]));
+    assert.equal(saved.totals.totalCents, 215_000);
 
     await button(page, "Delete account").click();
     const dialog = page.getByRole("dialog");
@@ -212,6 +268,10 @@ export const flows = {
     await button(page, "Menu").click();
     await page.getByRole("menuitem", { name: "Taxes" }).click();
     await page.getByRole("heading", { name: "Taxes" }).waitFor();
+    // The document can be read without enlarging the page.
+    await page.goto(`${APP_URL}/invoices`);
+    await page.getByRole("link", { name: /INV-00001/ }).click();
+    await page.getByText("Website design").first().waitFor();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     );

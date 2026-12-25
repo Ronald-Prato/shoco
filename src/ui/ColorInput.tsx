@@ -5,12 +5,14 @@ import { color, radius, space } from "./theme";
 /** The colour picker of the browser next to a box for typing a code. */
 export function ColorInput({
   label,
+  codeLabel,
   value,
   text,
   invalid,
   onChange,
 }: {
   label: string;
+  codeLabel: string;
   value: string;
   text: string;
   invalid: boolean;
@@ -28,7 +30,7 @@ export function ColorInput({
           width: 40,
           height: 40,
           padding: 3,
-          border: `1px solid ${color.lineStrong}`,
+          border: `1px solid ${color.outline}`,
           borderRadius: radius.md,
           background: color.surface,
           cursor: "pointer",
@@ -36,7 +38,7 @@ export function ColorInput({
       />
       <View style={{ width: 112 }}>
         <BareInput
-          aria-label={label}
+          aria-label={codeLabel}
           value={text}
           invalid={invalid}
           maxLength={7}

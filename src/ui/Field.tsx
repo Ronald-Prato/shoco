@@ -138,7 +138,7 @@ export const styles = StyleSheet.create({
     gap: space.sm,
     minHeight: CONTROL_HEIGHT,
     borderWidth: 1,
-    borderColor: color.lineStrong,
+    borderColor: color.outline,
     borderRadius: radius.md,
     backgroundColor: color.surface,
     paddingHorizontal: space.md,

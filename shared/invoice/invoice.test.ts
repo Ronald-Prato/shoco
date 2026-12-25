@@ -1,5 +1,6 @@
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
+import { RATE_SCALE } from "../money";
 import { accentText, contrast, onColor, WHITE } from "./color";
 import { blockers, checkDocument } from "./compliance";
 import { sampleDocument } from "./fixture";
@@ -7,14 +8,22 @@ import { layoutInvoice, type Operation } from "./layout";
 import { DEFAULT_BRANDING, type Line } from "./model";
 import { pdfFileName } from "./fileName";
 import { renderInvoicePdf } from "./pdf";
-import { measure, sanitize, wrap } from "./text";
-import { balanceOf, computeTotals, creditProblem, statusOf, taxableCollected } from "./totals";
+import { measure, sanitize, unprintable, wrap } from "./text";
+import { balanceOf, computeTotals, creditProblem, statusOf, settleEntries } from "./totals";
 
 const line = (unitPriceCents: number, taxCategory: Line["taxCategory"] = "taxable"): Line => ({
   description: "Item",
   quantityMilli: 1000,
   unitPriceCents,
   taxCategory,
+});
+
+describe("text the fonts cannot print", () => {
+  it("is found, except for accents and invisible marks", () => {
+    expect(unprintable("Danki 🦉 señor Łukasz\u200b", "sans")).toEqual(["🦉"]);
+    expect(unprintable("會社 會", "serif")).toEqual(["會", "社"]);
+    expect(sanitize("a\u200bb 🦉", "sans")).toBe("ab ?");
+  });
 });
 
 describe("totals", () => {
@@ -30,9 +39,10 @@ describe("totals", () => {
   });
 
   it("collects the taxable part in proportion to what is left after credit notes", () => {
-    const invoice = { totalCents: 10_000, taxableCents: 3333 };
-    const paid = (paidCents: number, creditedCents = 0, creditedTaxableCents = 0) =>
-      taxableCollected({ ...invoice, paidCents, creditedCents, creditedTaxableCents });
+    const invoice = { totalCents: 10_000, taxableCents: 3333, awgRate: RATE_SCALE };
+    const paid = (amountCents: number, creditedCents = 0, creditedTaxableCents = 0) =>
+      settleEntries(invoice, [{ amountCents, creditedCents, creditedTaxableCents }]).moves[0]
+        ?.awgTaxableCents;
     expect(paid(3333)).toBe(1111);
     expect(paid(10_000)).toBe(3333);
     // All the exempt lines were credited: everything that is left is taxable.

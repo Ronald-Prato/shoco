@@ -2,6 +2,7 @@ import { useMutation } from "convex/react";
 import { useState } from "react";
 import { api } from "@convex/_generated/api";
 import type { Doc } from "@convex/_generated/dataModel";
+import { LIMITS } from "@shared/limits";
 import { centsToInput, parseMoney } from "@shared/money";
 import { useCompany } from "@/features/company/CompanyContext";
 import { useI18n } from "@/i18n";
@@ -51,7 +52,7 @@ export function ItemDialog({ item, onClose }: { item?: Doc<"items">; onClose: ()
         error={attempted && !description.trim() ? t.common.required : undefined}
         multiline
         autoFocus={!item}
-        maxLength={600}
+        maxLength={LIMITS.description}
       />
       <TextField
         label={t.items.price}

@@ -43,3 +43,25 @@ export function taxSettingsFor(
   const { regime, basis } = history.find(({ until }) => month <= until) ?? current;
   return { regime, basis };
 }
+
+/**
+ * The sale months that count on a basis, as ranges after one month and up to another.
+ *
+ * A sale is reported once, on the basis its business had when it was invoiced: on
+ * the invoice basis in that month, on the cash basis whenever it is collected. So a
+ * change of basis neither drops a sale that is still unpaid nor counts it twice.
+ */
+export function saleMonthsOn(
+  basis: TaxBasis,
+  current: TaxSettings,
+  history: readonly PastTaxSettings[],
+): { after: string; until: string }[] {
+  let after = "";
+  return [...history, { ...current, until: "9999-12" }]
+    .map((period) => {
+      const range = { basis: period.basis, after, until: period.until };
+      after = period.until;
+      return range;
+    })
+    .filter((range) => range.basis === basis);
+}

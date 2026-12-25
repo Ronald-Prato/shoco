@@ -22,10 +22,20 @@ export function createZip() {
     if (size > FLUSH_BYTES) flush();
   });
   return {
-    add(name: string, bytes: Uint8Array, { compressed = false } = {}) {
-      const file = compressed ? new ZipPassThrough(name) : new ZipDeflate(name);
+    /** For files that are compressed already. */
+    add(name: string, bytes: Uint8Array) {
+      const file = new ZipPassThrough(name);
       zip.add(file);
       file.push(bytes, true);
+    },
+    async addText(name: string, text: Blob) {
+      const file = new ZipDeflate(name);
+      zip.add(file);
+      const reader = text.stream().getReader();
+      for (let part = await reader.read(); !part.done; part = await reader.read()) {
+        file.push(part.value);
+      }
+      file.push(new Uint8Array(), true);
     },
     finish(): Blob {
       zip.end();

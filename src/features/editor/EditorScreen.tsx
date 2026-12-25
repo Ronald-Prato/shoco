@@ -5,7 +5,7 @@ import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { blockers, checkDocument } from "@shared/invoice/compliance";
+import { blockers, checkDocument, type Finding } from "@shared/invoice/compliance";
 import { creditProblem, formatNumber } from "@shared/invoice/totals";
 import { formatMoney } from "@shared/money";
 import { type Company, useCompany } from "@/features/company/CompanyContext";
@@ -13,10 +13,12 @@ import { ReadablePreview } from "@/features/invoices/InvoicePreview";
 import { useI18n } from "@/i18n";
 import { useTask, useToday, useWide } from "@/lib/hooks";
 import { newKey } from "@/lib/key";
+import { useLeaveGuard } from "@/lib/leaveGuard";
 import { Button, IconButton } from "@/ui/Button";
 import { Segmented } from "@/ui/Choice";
 import { ConfirmDialog } from "@/ui/Dialog";
 import { Loading, Notice } from "@/ui/Feedback";
+import { LeaveDialog } from "@/ui/LeaveDialog";
 import { PageTitle } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { TextLink } from "@/ui/TextLink";
@@ -27,6 +29,7 @@ import {
   type EditorForm,
   formFromDraft,
   hasInvalidNumber,
+  isTotalTooLarge,
   newForm,
   toDocument,
   toDraft,
@@ -49,34 +52,49 @@ export function EditorScreen() {
   return <DraftLoader key={key} draftKey={key} clientId={client as Id<"clients"> | undefined} />;
 }
 
+type Start = { form: EditorForm; saved: SavedDraft | null };
+
 function DraftLoader({ draftKey, clientId }: { draftKey: string; clientId?: Id<"clients"> }) {
   const company = useCompany();
   const today = useToday();
   const saved = useQuery(api.invoices.draft, { key: draftKey });
-  // What the editor starts from. Later updates are its own saves coming back.
-  const [start, setStart] = useState<{ form: EditorForm; saved: SavedDraft | null } | null>(null);
-  if (!start) {
-    if (saved === undefined) return <Loading fill />;
-    if (saved && saved.status !== "draft") {
-      return <Redirect href={{ pathname: "/invoices/[id]", params: { id: saved._id } }} />;
-    }
+  /** What the editor starts from. It starts again to show changes made in another window. */
+  const [start, setStart] = useState<Start | null>(null);
+  if (saved === undefined) return <Loading fill />;
+  const open = () =>
     setStart({
       saved,
       form: saved ? formFromDraft(saved.input, company) : newForm(company, today, clientId),
     });
+  if (!start) {
+    if (saved && saved.status !== "draft") {
+      return <Redirect href={{ pathname: "/invoices/[id]", params: { id: saved._id } }} />;
+    }
+    open();
     return null;
   }
-  return <Editor draftKey={draftKey} company={company} {...start} />;
+  return (
+    <Editor
+      key={start.saved?.revision ?? 0}
+      draftKey={draftKey}
+      company={company}
+      start={start}
+      remote={saved}
+      onReopen={open}
+    />
+  );
 }
 
 type EditorProps = {
   draftKey: string;
   company: Company;
-  form: EditorForm;
-  saved: SavedDraft | null;
+  start: Start;
+  /** The draft on the server now, with the saves of this and other windows. */
+  remote: SavedDraft | null;
+  onReopen: () => void;
 };
 
-function Editor({ draftKey, company, form: initial, saved }: EditorProps) {
+function Editor({ draftKey, company, start, remote, onReopen }: EditorProps) {
   const { t, locale } = useI18n();
   const e = t.editor;
   const router = useRouter();
@@ -86,7 +104,7 @@ function Editor({ draftKey, company, form: initial, saved }: EditorProps) {
   const issue = useMutation(api.invoices.issue);
   const deleteDraft = useMutation(api.invoices.deleteDraft);
 
-  const [form, setForm] = useState(initial);
+  const [form, setForm] = useState(start.form);
   const [tab, setTab] = useState<"details" | "preview">("details");
   /** Failed tries to issue. The problems show after the first one. */
   const [attempts, setAttempts] = useState(0);
@@ -94,22 +112,60 @@ function Editor({ draftKey, company, form: initial, saved }: EditorProps) {
   const summary = useRef<ComponentRef<typeof View>>(null);
   const [dialog, setDialog] = useState<"issue" | "delete" | null>(null);
 
+  const { saved } = start;
   const creditOf = saved?.creditOf ?? null;
   const isCredit = creditOf !== null;
-  const client = useQuery(api.clients.get, form.clientId ? { id: form.clientId } : "skip");
+  const chosen = useQuery(
+    api.clients.get,
+    form.clientId && !isCredit ? { id: form.clientId } : "skip",
+  );
+  const client = saved?.client ?? chosen;
   const draft = toDraft(form, company);
-  const badNumber = hasInvalidNumber(form);
-  const autosave = useAutosave(draftKey, draft, !badNumber);
+  const badNumber = hasInvalidNumber(form)
+    ? e.invalidNumber
+    : isTotalTooLarge(form)
+      ? t.errors.totalTooLarge
+      : null;
+  const autosave = useAutosave({
+    draftKey,
+    draft,
+    valid: !badNumber,
+    revision: saved?.revision ?? null,
+    remote: remote?.revision ?? null,
+  });
+  const { hold, release, outdated } = autosave;
+  const unsaved = ["invalid", "failed", "conflict"].includes(autosave.state) && !autosave.held;
+  const guard = useLeaveGuard(unsaved);
+  const { leaveBy } = guard;
+  useEffect(() => {
+    if (outdated) onReopen();
+    // Only when a newer version appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [outdated]);
+  // Issued in another window: there is no draft to edit any more.
+  const issuedElsewhere = !autosave.held && remote && remote.status !== "draft" ? remote._id : null;
+  useEffect(() => {
+    if (!issuedElsewhere) return;
+    void hold();
+    notify(e.issuedElsewhere);
+    leaveBy(() => router.replace({ pathname: "/invoices/[id]", params: { id: issuedElsewhere } }));
+  }, [issuedElsewhere, hold, leaveBy, notify, e, router]);
 
   const document = useMemo(
     () => toDocument(toDraft(form, company), company, client, creditOf?.number),
     [form, company, client, creditOf],
   );
   const lastIssueDate = isCredit ? company.lastCreditDate : company.lastInvoiceDate;
-  const findings = checkDocument(document, { today, lastIssueDate: lastIssueDate ?? undefined });
+  const findings = checkDocument(document, {
+    today,
+    lastIssueDate: lastIssueDate ?? undefined,
+    creditedIssueDate: saved?.creditedIssueDate ?? undefined,
+  });
   const missing = blockers(findings);
+  const describe = ({ code, detail }: Finding) =>
+    detail ? `${t.findings[code]}: ${detail}` : t.findings[code];
   const warnings = findings.filter((finding) => finding.severity === "warning");
-  const creditable = saved?.creditable ?? null;
+  const creditable = (remote ?? saved)?.creditable ?? null;
   const badCredit = creditable && creditProblem(document.totals, creditable);
   const ready = missing.length === 0 && !badNumber && !badCredit;
 
@@ -131,21 +187,26 @@ function Editor({ draftKey, company, form: initial, saved }: EditorProps) {
     if (attempts > 0) summary.current?.focus();
   }, [attempts]);
   const [confirmIssue, issuing] = useTask(async () => {
-    autosave.pause(true);
     try {
-      const { id } = await issue({ key: draftKey, draft });
+      const base = await hold();
+      const { id } = await issue({ key: draftKey, draft, base });
       router.replace({ pathname: "/invoices/[id]", params: { id, issued: "1" } });
     } catch (error) {
-      autosave.pause(false);
+      release();
       setDialog(null);
       throw error;
     }
   });
   const [confirmDelete, deleting] = useTask(async () => {
-    autosave.pause(true);
-    await deleteDraft({ key: draftKey });
+    await hold();
+    try {
+      await deleteDraft({ key: draftKey });
+    } catch (error) {
+      release();
+      throw error;
+    }
     notify(e.deleted);
-    router.replace("/invoices");
+    leaveBy(() => router.replace("/invoices"));
   });
 
   const issueButton = <Button label={isCredit ? e.issueCredit : e.issue} onPress={review} />;
@@ -160,19 +221,44 @@ function Editor({ draftKey, company, form: initial, saved }: EditorProps) {
           kind="ghost"
           icon="chevron-left"
           label={t.common.back}
-          onPress={() => (router.canGoBack() ? router.back() : router.replace("/invoices"))}
+          onPress={() =>
+            guard.ask(() => (router.canGoBack() ? router.back() : router.replace("/invoices")))
+          }
         />
         <View style={styles.barTitle}>
           <Text variant="heading" level={1} lines={1}>
             {title}
           </Text>
-          <SaveStatus state={autosave.state} onRetry={() => void autosave.retry()} />
+          <SaveStatus
+            state={autosave.state}
+            problem={badNumber}
+            onRetry={() => void autosave.retry()}
+          />
         </View>
-        {saved || autosave.state === "saved" ? (
+        {autosave.exists ? (
           <IconButton icon="trash-2" label={e.delete} onPress={() => setDialog("delete")} />
         ) : null}
         {wide ? issueButton : null}
       </View>
+      {autosave.state === "conflict" ? (
+        <View style={styles.conflict}>
+          <Notice tone="warning">
+            <Text variant="strong">{e.conflictTitle}</Text>
+            <Text>{remote ? e.conflictText : e.conflictDeleted}</Text>
+            <View style={styles.choices}>
+              <Button small kind="secondary" label={e.keepMine} onPress={autosave.keepMine} />
+              {remote ? (
+                <Button
+                  small
+                  kind="ghost"
+                  label={e.useOther}
+                  onPress={() => void hold().then(onReopen)}
+                />
+              ) : null}
+            </View>
+          </Notice>
+        </View>
+      ) : null}
       {wide ? null : (
         <View style={styles.tabs}>
           <Segmented
@@ -197,10 +283,10 @@ function Editor({ draftKey, company, form: initial, saved }: EditorProps) {
               {attempted && !ready ? (
                 <Notice tone="danger" ref={summary}>
                   <Text variant="strong">{e.missingTitle}</Text>
-                  {[...new Set(missing.map(({ code }) => t.findings[code]))].map((text) => (
+                  {[...new Set(missing.map(describe))].map((text) => (
                     <Text key={text}>{`• ${text}`}</Text>
                   ))}
-                  {badNumber ? <Text>{`• ${e.invalidNumber}`}</Text> : null}
+                  {badNumber ? <Text>{`• ${badNumber}`}</Text> : null}
                   {badCredit ? <Text>{`• ${t.errors[badCredit]}`}</Text> : null}
                   {missing.some(({ code }) => code.startsWith("issuer")) ? (
                     <TextLink href="/settings">{e.completeCompany}</TextLink>
@@ -242,6 +328,7 @@ function Editor({ draftKey, company, form: initial, saved }: EditorProps) {
           {issueButton}
         </View>
       )}
+      <LeaveDialog guard={guard} />
       <ConfirmDialog
         visible={dialog === "issue"}
         title={e.confirmTitle(number)}
@@ -273,13 +360,23 @@ function Editor({ draftKey, company, form: initial, saved }: EditorProps) {
   );
 }
 
-function SaveStatus({ state, onRetry }: { state: SaveState; onRetry: () => void }) {
+function SaveStatus({
+  state,
+  problem,
+  onRetry,
+}: {
+  state: SaveState;
+  /** What has to be corrected before saving. */
+  problem: string | null;
+  onRetry: () => void;
+}) {
   const { t } = useI18n();
   if (state === "untouched") return null;
-  if (state === "invalid") {
+  if (state === "invalid" || state === "conflict") {
     return (
       <Text variant="small" tone="danger" live>
-        {t.editor.waiting}
+        {t.editor.notSaved}
+        {state === "invalid" && problem ? ` · ${problem}` : ""}
       </Text>
     );
   }
@@ -313,6 +410,8 @@ const styles = StyleSheet.create({
     borderBottomColor: color.line,
   },
   barTitle: { flex: 1, minWidth: 0 },
+  conflict: { padding: space.md, borderBottomWidth: 1, borderBottomColor: color.line },
+  choices: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   failed: { flexDirection: "row", alignItems: "center" },
   tabs: { alignItems: "center", padding: space.sm },
   panes: { flex: 1, flexDirection: "row" },

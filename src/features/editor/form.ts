@@ -115,11 +115,18 @@ export const isInvalid = {
 
 export function hasInvalidNumber(form: EditorForm): boolean {
   return (
-    form.lines.some((line) => isInvalid.quantity(line.quantity) || isInvalid.price(line.price)) ||
-    !withinLimit(form.lines.map(toLine)) ||
+    form.lines.some(
+      (line) =>
+        isInvalid.quantity(line.quantity) || isInvalid.price(line.price) || isInvalid.amount(line),
+    ) ||
     isInvalid.discount(form.discount) ||
     (form.currency === "USD" && isInvalid.rate(form.rate))
   );
+}
+
+/** Every line is fine, but together they are above the largest amount allowed. */
+export function isTotalTooLarge(form: EditorForm): boolean {
+  return !withinLimit(form.lines.map(toLine));
 }
 
 export function toLine(line: LineForm): Line {

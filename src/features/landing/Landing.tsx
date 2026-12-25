@@ -83,7 +83,7 @@ function Showcase({ wide }: { wide: boolean }) {
         <InvoicePreview document={document} logo={null} label={t.editor.preview} />
       </View>
       <View style={styles.dock}>
-        <AccentPicker compact value={accent} onChange={setAccent} />
+        <AccentPicker value={accent} onChange={setAccent} />
       </View>
     </View>
   );

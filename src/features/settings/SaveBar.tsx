@@ -2,14 +2,14 @@ import { StyleSheet, View } from "react-native";
 import { useI18n } from "@/i18n";
 import { useLeaveGuard } from "@/lib/leaveGuard";
 import { Button } from "@/ui/Button";
-import { ConfirmDialog } from "@/ui/Dialog";
+import { LeaveDialog } from "@/ui/LeaveDialog";
 import { Text } from "@/ui/Text";
 import { color, radius, space } from "@/ui/theme";
 import type { SettingsForm } from "./useSettingsForm";
 
 /**
  * Nothing in the settings is saved until this bar says so. It stays in view while
- * there are changes, and asks before a link would lose them.
+ * there are changes, and asks before leaving would lose them.
  */
 export function SaveBar({
   form,
@@ -39,16 +39,7 @@ export function SaveBar({
           disabled={blocked}
         />
       </View>
-      <ConfirmDialog
-        visible={guard.asking}
-        title={s.leaveTitle}
-        confirmLabel={s.leave}
-        danger
-        onClose={guard.stay}
-        onConfirm={guard.leave}
-      >
-        <Text>{s.leaveText}</Text>
-      </ConfirmDialog>
+      <LeaveDialog guard={guard} />
     </View>
   );
 }

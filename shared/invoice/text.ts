@@ -11,18 +11,32 @@ function metricsFor(family: FontFamily, weight: FontWeight): Record<string, numb
   return FONT_METRICS[family][weight];
 }
 
+/** Invisible marks that phones add around emoji and words. They print nothing. */
+const INVISIBLE = /[\u00ad\u200b-\u200f\u2060\ufe00-\ufe0f\ufeff]/g;
+
+/** The character as the fonts can draw it, losing at most its accent. Null if they cannot. */
+function printable(char: string, widths: Record<string, number>): string | null {
+  if (char === "\n" || char in widths) return char;
+  const base = char.normalize("NFD")[0] ?? "";
+  return base in widths ? base : null;
+}
+
+function characters(text: string): string[] {
+  return [...text.normalize("NFC").replace(/\t/g, " ").replace(/\r/g, "").replace(INVISIBLE, "")];
+}
+
 /** Replaces characters the embedded fonts cannot draw, keeping the base letter when possible. */
 export function sanitize(text: string, family: FontFamily): string {
   const widths = metricsFor(family, "regular");
-  let output = "";
-  for (const char of text.normalize("NFC").replace(/\t/g, " ").replace(/\r/g, "")) {
-    if (char === "\n" || char in widths) output += char;
-    else {
-      const base = char.normalize("NFD")[0] ?? "";
-      output += base in widths ? base : FALLBACK;
-    }
-  }
-  return output;
+  return characters(text)
+    .map((char) => printable(char, widths) ?? FALLBACK)
+    .join("");
+}
+
+/** The characters that would print as a question mark, once each. */
+export function unprintable(text: string, family: FontFamily): string[] {
+  const widths = metricsFor(family, "regular");
+  return [...new Set(characters(text).filter((char) => printable(char, widths) === null))];
 }
 
 export function measure(
