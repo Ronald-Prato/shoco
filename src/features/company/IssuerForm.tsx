@@ -10,9 +10,9 @@ import { space } from "@/ui/theme";
 import { useTextError } from "./useTextError";
 
 export type IssuerFields = Required<Issuer>;
-type Field = keyof IssuerFields;
+export type IssuerField = keyof IssuerFields;
 
-const MAX_LENGTH: Record<Field, number> = {
+const MAX_LENGTH: Record<IssuerField, number> = {
   legalName: LIMITS.name,
   tradeName: LIMITS.name,
   address: LIMITS.address,
@@ -23,7 +23,7 @@ const MAX_LENGTH: Record<Field, number> = {
   website: LIMITS.website,
 };
 
-const REQUIRED: readonly Field[] = ["legalName", "address", "persoonsnummer"];
+const REQUIRED: readonly IssuerField[] = ["legalName", "address", "persoonsnummer"];
 
 export const EMPTY_ISSUER: IssuerFields = {
   legalName: "",
@@ -36,13 +36,28 @@ export const EMPTY_ISSUER: IssuerFields = {
   website: "",
 };
 
-/** Nothing is missing or mistyped, and the PDF can print all of it. */
-export function issuerValid(issuer: IssuerFields): boolean {
-  const complete =
-    REQUIRED.every((field) => issuer[field].trim() !== "") &&
-    isPersoonsnummer(issuer.persoonsnummer) &&
-    (issuer.email.trim() === "" || isEmail(issuer.email));
-  return complete && unprintable(Object.values(issuer).join("\n")).length === 0;
+/** How the fields are arranged. The ones in the same row sit side by side if they fit. */
+const ROWS: readonly (readonly IssuerField[])[] = [
+  ["legalName", "tradeName"],
+  ["address"],
+  ["persoonsnummer", "kvkNumber"],
+  ["email", "phone"],
+  ["website"],
+];
+const ALL_FIELDS = ROWS.flat();
+
+/** Nothing is missing or mistyped in these fields, and the PDF can print all of them. */
+export function issuerValid(
+  issuer: IssuerFields,
+  fields: readonly IssuerField[] = ALL_FIELDS,
+): boolean {
+  return fields.every((field) => {
+    const text = issuer[field].trim();
+    if (text === "") return !REQUIRED.includes(field);
+    if (field === "persoonsnummer" && !isPersoonsnummer(text)) return false;
+    if (field === "email" && !isEmail(text)) return false;
+    return unprintable(text).length === 0;
+  });
 }
 
 /** The details printed at the top of every invoice. Used in onboarding and settings. */
@@ -50,19 +65,28 @@ export function IssuerForm({
   value,
   onChange,
   showErrors,
+  fields = ALL_FIELDS,
+  focusFirst = false,
+  onSubmit,
 }: {
   value: IssuerFields;
   onChange: (value: IssuerFields) => void;
   showErrors: boolean;
+  /** Only these, to ask for them in parts. */
+  fields?: readonly IssuerField[];
+  /** Puts the cursor in the first field when the form appears. */
+  focusFirst?: boolean;
+  /** Enter was pressed in a field of one line. */
+  onSubmit?: () => void;
 }) {
   const { t } = useI18n();
   const textError = useTextError();
-  const slips: Partial<Record<Field, (text: string) => string | undefined>> = {
+  const slips: Partial<Record<IssuerField, (text: string) => string | undefined>> = {
     persoonsnummer: (text) =>
       isPersoonsnummer(text) ? undefined : t.findings.issuerPersoonsnummer,
     email: (text) => (isEmail(text) ? undefined : t.common.invalidEmail),
   };
-  const field = (name: Field) => {
+  const field = (name: IssuerField) => {
     const required = REQUIRED.includes(name);
     const text = value[name].trim();
     const slip = showErrors && text !== "" ? slips[name]?.(text) : undefined;
@@ -76,52 +100,39 @@ export function IssuerForm({
       optional: required ? undefined : t.common.optional,
     } satisfies Partial<TextFieldProps>;
   };
+  const extras: Record<IssuerField, Partial<TextFieldProps>> = {
+    legalName: { hint: t.issuer.legalNameHint, autoComplete: "organization" },
+    tradeName: {},
+    address: {
+      placeholder: t.issuer.addressPlaceholder,
+      multiline: true,
+      autoComplete: "street-address",
+    },
+    persoonsnummer: { hint: t.issuer.persoonsnummerHint, inputMode: "numeric" },
+    kvkNumber: {},
+    email: { inputMode: "email", autoComplete: "email", autoCapitalize: "none" },
+    phone: { inputMode: "tel", autoComplete: "tel", placeholder: "+297" },
+    website: { inputMode: "url", autoCapitalize: "none" },
+  };
+  const rows = ROWS.map((row) => row.filter((name) => fields.includes(name)));
   return (
     <View style={{ gap: space.lg }}>
-      <Row>
-        <Column>
-          <TextField
-            {...field("legalName")}
-            hint={t.issuer.legalNameHint}
-            autoComplete="organization"
-          />
-        </Column>
-        <Column>
-          <TextField {...field("tradeName")} />
-        </Column>
-      </Row>
-      <TextField
-        {...field("address")}
-        placeholder={t.issuer.addressPlaceholder}
-        multiline
-        autoComplete="street-address"
-      />
-      <Row>
-        <Column>
-          <TextField
-            {...field("persoonsnummer")}
-            hint={t.issuer.persoonsnummerHint}
-            inputMode="numeric"
-          />
-        </Column>
-        <Column>
-          <TextField {...field("kvkNumber")} />
-        </Column>
-      </Row>
-      <Row>
-        <Column>
-          <TextField
-            {...field("email")}
-            inputMode="email"
-            autoComplete="email"
-            autoCapitalize="none"
-          />
-        </Column>
-        <Column>
-          <TextField {...field("phone")} inputMode="tel" autoComplete="tel" placeholder="+297" />
-        </Column>
-      </Row>
-      <TextField {...field("website")} inputMode="url" autoCapitalize="none" />
+      {rows
+        .filter((row) => row.length > 0)
+        .map((row) => (
+          <Row key={row[0]}>
+            {row.map((name) => (
+              <Column key={name}>
+                <TextField
+                  {...field(name)}
+                  {...extras[name]}
+                  autoFocus={focusFirst && name === fields[0]}
+                  onSubmitEditing={onSubmit}
+                />
+              </Column>
+            ))}
+          </Row>
+        ))}
     </View>
   );
 }

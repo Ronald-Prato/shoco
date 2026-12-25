@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import { isHexColor } from "@shared/invoice/color";
 import { type Branding, MAX_LOGO_BYTES } from "@shared/invoice/model";
@@ -7,9 +8,10 @@ import { useTask } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
 import { Checkbox, OptionCard, radio, RadioGroup, Segmented } from "@/ui/Choice";
 import { ColorInput } from "@/ui/ColorInput";
+import { Dialog } from "@/ui/Dialog";
 import { Icon } from "@/ui/Icon";
 import { Text } from "@/ui/Text";
-import { color, radius, space } from "@/ui/theme";
+import { color, CONTROL_HEIGHT, radius, space } from "@/ui/theme";
 import { useToast } from "@/ui/Toast";
 import { TemplateThumbnail } from "./TemplateThumbnail";
 import type { Design, DesignLogo } from "./useDesign";
@@ -25,28 +27,38 @@ export const ACCENTS = [
 ];
 const TEMPLATES: readonly Branding["template"][] = ["clean", "band", "classic"];
 
-/** Every visual choice about the documents. The parent shows them in a live preview. */
-export function DesignEditor({
-  value: design,
-  onChange,
-}: {
+type EditorProps = {
   value: Design;
   onChange: (value: Design) => void;
-}) {
-  const { t } = useI18n();
-  const s = t.settings;
-  const { branding: value, logo, accentText } = design;
-  const set = <Key extends keyof Branding>(key: Key, next: Branding[Key]) =>
-    onChange({ ...design, branding: { ...value, [key]: next } });
+};
+
+/** What makes a document recognisable, and all that a new business is asked for. */
+export function LogoAndColor({ value: design, onChange }: EditorProps) {
+  const { branding, logo, accentText } = design;
   const setAccent = (text: string) =>
     onChange({
       ...design,
       accentText: text,
-      branding: isHexColor(text) ? { ...value, accent: text } : value,
+      branding: isHexColor(text) ? { ...branding, accent: text } : branding,
     });
   return (
     <View style={styles.stack}>
       <LogoPicker logo={logo} onChange={(next) => onChange({ ...design, logo: next })} />
+      <AccentField value={branding.accent} text={accentText} onChange={setAccent} />
+    </View>
+  );
+}
+
+/** Every visual choice about the documents. The parent shows them in a live preview. */
+export function DesignEditor({ value: design, onChange }: EditorProps) {
+  const { t } = useI18n();
+  const s = t.settings;
+  const { branding: value } = design;
+  const set = <Key extends keyof Branding>(key: Key, next: Branding[Key]) =>
+    onChange({ ...design, branding: { ...value, [key]: next } });
+  return (
+    <View style={styles.stack}>
+      <LogoAndColor value={design} onChange={onChange} />
       <View style={styles.group}>
         <Text variant="label">{s.template}</Text>
         <RadioGroup label={s.template} style={styles.templates}>
@@ -65,37 +77,15 @@ export function DesignEditor({
           ))}
         </RadioGroup>
       </View>
-      <AccentPicker value={value.accent} text={accentText} onChange={setAccent} />
-      <View style={styles.wrap}>
-        <Segmented
-          label={s.font}
-          value={value.font}
-          onChange={(font) => set("font", font)}
-          options={[
-            { value: "sans", label: s.fonts.sans },
-            { value: "serif", label: s.fonts.serif },
-          ]}
-        />
-        <Segmented
-          label={s.logoSize}
-          value={value.logoSize}
-          onChange={(size) => set("logoSize", size)}
-          options={[
-            { value: "s", label: s.logoSizes.s },
-            { value: "m", label: s.logoSizes.m },
-            { value: "l", label: s.logoSizes.l },
-          ]}
-        />
-        <Segmented
-          label={s.paper}
-          value={value.paper}
-          onChange={(paper) => set("paper", paper)}
-          options={[
-            { value: "a4", label: s.papers.a4 },
-            { value: "letter", label: s.papers.letter },
-          ]}
-        />
-      </View>
+      <Segmented
+        label={s.paper}
+        value={value.paper}
+        onChange={(paper) => set("paper", paper)}
+        options={[
+          { value: "a4", label: s.papers.a4 },
+          { value: "letter", label: s.papers.letter },
+        ]}
+      />
       <Checkbox
         label={s.taxNote}
         hint={s.taxNoteHint}
@@ -127,7 +117,14 @@ function LogoPicker({
     <View style={styles.group}>
       <Text variant="label">{s.logo}</Text>
       <View style={styles.logoRow}>
-        <View style={styles.logoBox}>
+        {/* The button next to it does the same, so the keyboard needs only one of them. */}
+        <Pressable
+          style={styles.logoBox}
+          onPress={choose}
+          disabled={reading}
+          tabIndex={-1}
+          aria-hidden
+        >
           {logo ? (
             <Image
               source={{ uri: logo.url }}
@@ -138,7 +135,7 @@ function LogoPicker({
           ) : (
             <Icon name="upload" tint={color.faint} />
           )}
-        </View>
+        </Pressable>
         <View style={styles.logoActions}>
           <View style={styles.wrapTight}>
             <Button
@@ -161,87 +158,129 @@ function LogoPicker({
   );
 }
 
-/** Without `text`, only the swatches. */
-export function AccentPicker({
+/** The current colour. Pressing it opens the ones to choose from. */
+function AccentField({
   value,
   text,
   onChange,
 }: {
   value: string;
   /** What is typed in the box, which may not be a colour yet. */
-  text?: string;
+  text: string;
   onChange: (accent: string) => void;
 }) {
   const { t } = useI18n();
   const s = t.settings;
-  const invalid = text !== undefined && !isHexColor(text);
-  const listed = ACCENTS.some((accent) => accent.toLowerCase() === value.toLowerCase());
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  const invalid = !isHexColor(text);
+  const error = invalid ? (
+    <Text variant="small" tone="danger" live>
+      {s.invalidColor}
+    </Text>
+  ) : null;
   return (
     <View style={styles.group}>
-      {text === undefined ? null : <Text variant="label">{s.accent}</Text>}
-      <View style={styles.wrapTight}>
-        <RadioGroup label={s.accent} style={styles.swatches}>
-          {ACCENTS.map((accent, index) => {
-            const selected = accent.toLowerCase() === value.toLowerCase();
-            return (
-              <Pressable
-                key={accent}
-                {...radio(selected)}
-                {...(!listed && index === 0 ? { tabIndex: 0 } : {})}
-                aria-label={accent}
-                onPress={() => onChange(accent)}
-                style={[
-                  styles.swatch,
-                  { backgroundColor: accent },
-                  selected && styles.swatchSelected,
-                ]}
-              >
-                {selected ? <Icon name="check" size={16} tint={color.surface} /> : null}
-              </Pressable>
-            );
-          })}
-        </RadioGroup>
-        {text === undefined ? null : (
-          <ColorInput
-            label={s.customColor}
-            codeLabel={s.colorCode}
-            text={text}
-            invalid={invalid}
-            value={value}
-            onChange={onChange}
-          />
-        )}
-      </View>
-      {invalid ? (
-        <Text variant="small" tone="danger" live>
-          {s.invalidColor}
-        </Text>
-      ) : null}
+      <Text variant="label">{s.accent}</Text>
+      <Pressable
+        role="button"
+        aria-label={`${s.accent}: ${text}`}
+        aria-expanded={open}
+        onPress={() => setOpen(true)}
+        style={[styles.accent, invalid && styles.accentInvalid]}
+      >
+        <View style={[styles.accentDot, { backgroundColor: value }]} />
+        <Text>{text}</Text>
+        <Icon name="chevron-down" size={18} tint={color.muted} />
+      </Pressable>
+      {open ? null : error}
+      <Dialog
+        title={s.accent}
+        visible={open}
+        onClose={close}
+        actions={<Button label={t.common.done} onPress={close} />}
+      >
+        <AccentPicker value={value} onChange={onChange} />
+        <ColorInput
+          label={s.customColor}
+          codeLabel={s.colorCode}
+          text={text}
+          invalid={invalid}
+          value={value}
+          onChange={onChange}
+        />
+        {error}
+      </Dialog>
     </View>
+  );
+}
+
+/** The suggested colours. */
+export function AccentPicker({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (accent: string) => void;
+}) {
+  const { t } = useI18n();
+  const listed = ACCENTS.some((accent) => accent.toLowerCase() === value.toLowerCase());
+  return (
+    <RadioGroup label={t.settings.accent} style={styles.swatches}>
+      {ACCENTS.map((accent, index) => {
+        const selected = accent.toLowerCase() === value.toLowerCase();
+        return (
+          <Pressable
+            key={accent}
+            {...radio(selected)}
+            {...(!listed && index === 0 ? { tabIndex: 0 } : {})}
+            aria-label={accent}
+            onPress={() => onChange(accent)}
+            style={[styles.swatch, { backgroundColor: accent }, selected && styles.swatchSelected]}
+          >
+            {selected ? <Icon name="check" size={16} tint={color.surface} /> : null}
+          </Pressable>
+        );
+      })}
+    </RadioGroup>
   );
 }
 
 const styles = StyleSheet.create({
   stack: { gap: space.xl },
   group: { gap: space.sm },
-  wrap: { flexDirection: "row", flexWrap: "wrap", gap: space.lg },
   templates: { flexDirection: "row", gap: space.md, maxWidth: 380 },
   wrapTight: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm },
-  swatches: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
+  swatches: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 5 },
   logoRow: { flexDirection: "row", alignItems: "center", gap: space.lg },
   logoBox: {
-    width: 104,
-    height: 72,
-    padding: space.sm,
+    width: 96,
+    height: 96,
+    // Just enough for the corners of a square logo to stay inside the circle.
+    padding: 15,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderStyle: "dashed",
     borderColor: color.outline,
   },
   logo: { width: "100%", height: "100%" },
   logoActions: { flex: 1, gap: 6 },
+  accent: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: space.sm + 2,
+    minHeight: CONTROL_HEIGHT,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: color.outline,
+    backgroundColor: color.surface,
+  },
+  accentInvalid: { borderColor: color.danger },
+  accentDot: { width: 24, height: 24, borderRadius: radius.pill },
   swatch: {
     width: 40,
     height: 40,

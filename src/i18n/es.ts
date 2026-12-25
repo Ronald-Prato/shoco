@@ -23,6 +23,7 @@ export const es: Dictionary = {
     signOut: "Cerrar sesión",
     language: "Idioma de la app",
     continue: "Continuar",
+    done: "Listo",
     download: "Descargar",
     none: "Ninguno",
     required: "Este campo es obligatorio",
@@ -79,11 +80,27 @@ export const es: Dictionary = {
   },
   welcome: {
     step: (current, total) => `Paso ${current} de ${total}`,
-    title: "Cuéntanos sobre tu negocio",
-    text: "Estos datos aparecen en cada factura. Puedes cambiarlos después.",
+    steps: {
+      name: {
+        title: "¿Cómo se llama tu negocio?",
+        text: "El nombre aparece al inicio de cada factura. Puedes cambiarlo después.",
+      },
+      address: {
+        title: "¿Dónde está tu negocio?",
+        text: "La ley exige tu dirección en cada factura.",
+      },
+      numbers: {
+        title: "¿Cuáles son tus números de registro?",
+        text: "Solo necesitas el persoonsnummer. Añade el número KvK si lo tienes.",
+      },
+      contact: {
+        title: "¿Cómo pueden contactarte tus clientes?",
+        text: "Todo esto es opcional. Lo que completes se imprime en tus facturas.",
+      },
+    },
     designTitle: "Dale tu estilo",
     designText:
-      "Elige un diseño y un color. La vista previa es exactamente lo que recibirán tus clientes.",
+      "Sube tu logo y elige un color. La vista previa es exactamente lo que recibirán tus clientes.",
     finish: "Terminar",
     skip: "Hacerlo después",
     acceptBefore: "Acepto los ",
