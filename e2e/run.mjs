@@ -1,10 +1,11 @@
 /**
- * Runs every flow against the local stack, all at the same time.
+ * Runs every flow against the local stack, several at the same time.
  *
  *   bun run test:e2e            starts and stops the stack
  *   bun run test:e2e --running  uses the one `node e2e/stack.mjs` keeps open
  */
 import { mkdir } from "node:fs/promises";
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import { flows } from "./flows.mjs";
@@ -36,7 +37,12 @@ async function runFlow([name, flow]) {
   }
 }
 
-const results = await Promise.all(Object.entries(flows).map(runFlow));
+const pending = Object.entries(flows);
+const results = [];
+async function worker() {
+  for (let flow = pending.shift(); flow; flow = pending.shift()) results.push(await runFlow(flow));
+}
+await Promise.all(Array.from({ length: Math.max(2, availableParallelism() / 2) }, worker));
 await browser.close();
 stack?.stop();
 process.exit(results.every(Boolean) ? 0 : 1);
