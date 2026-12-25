@@ -28,5 +28,14 @@ export function useSettingsForm<Value>(
     return (next: Value[Key]) => setValue((before) => ({ ...before, [key]: next }));
   };
   const changed = JSON.stringify(value) !== JSON.stringify(baseline);
+  // Saved in another window. It is shown here too, unless that would undo typing.
+  const [seen, setSeen] = useState(saved);
+  if (!saving && JSON.stringify(saved) !== JSON.stringify(seen)) {
+    setSeen(saved);
+    if (!changed) {
+      setValue(saved);
+      setBaseline(saved);
+    }
+  }
   return { value, setValue, set, submit, saving, changed, discard: () => setValue(baseline) };
 }

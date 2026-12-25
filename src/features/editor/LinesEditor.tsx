@@ -19,14 +19,17 @@ type Props = {
   findings: readonly Finding[];
   /** Offers to exempt each line from the turnover taxes. */
   showExempt: boolean;
-  /** Room for one line per row. */
-  roomy: boolean;
+  /** Of the form, in pixels. */
+  width: number;
 };
 
 /** Of the widest digit in the "strong" text. */
 const DIGIT_WIDTH = 9;
+const COLUMNS = { quantity: 76, price: 116, remove: 40 };
+/** With less than this for the description, a line takes two rows. */
+const DESCRIPTION_WIDTH = 180;
 
-export function LinesEditor({ lines, onChange, findings, showExempt, roomy }: Props) {
+export function LinesEditor({ lines, onChange, findings, showExempt, width }: Props) {
   const { t, locale } = useI18n();
   const e = t.editor;
   const [picking, setPicking] = useState(false);
@@ -36,14 +39,17 @@ export function LinesEditor({ lines, onChange, findings, showExempt, roomy }: Pr
       return formatAmount(lineTotal(quantityMilli, unitPriceCents), locale).length;
     }),
   );
-  const amountWidth = Math.max(roomy ? 92 : 84, longest * DIGIT_WIDTH);
+  const amountWidth = Math.max(88, longest * DIGIT_WIDTH);
+  const taken = COLUMNS.quantity + COLUMNS.price + amountWidth + COLUMNS.remove + 4 * space.sm;
+  const roomy = width - taken >= DESCRIPTION_WIDTH;
   const update = (index: number, change: Partial<LineForm>) =>
     onChange(lines.map((line, position) => (position === index ? { ...line, ...change } : line)));
+  // A picked item takes the place of an empty last line.
+  const last = lines.at(-1);
+  const kept = last && !last.description && !last.price ? lines.slice(0, -1) : lines;
+  const full = lines.length >= LIMITS.lines;
   const insert = (line: LineForm) => {
-    // A picked item takes the place of an empty last line.
-    const last = lines.at(-1);
-    const kept = last && !last.description && !last.price ? lines.slice(0, -1) : lines;
-    onChange([...kept, line]);
+    if (kept.length < LIMITS.lines) onChange([...kept, line]);
   };
   return (
     <View style={styles.stack}>
@@ -84,7 +90,7 @@ export function LinesEditor({ lines, onChange, findings, showExempt, roomy }: Pr
           kind="secondary"
           icon="plus"
           label={e.addLine}
-          disabled={lines.length >= LIMITS.lines}
+          disabled={full}
           onPress={() => onChange([...lines, emptyLine()])}
         />
         <Button
@@ -92,9 +98,15 @@ export function LinesEditor({ lines, onChange, findings, showExempt, roomy }: Pr
           kind="ghost"
           icon="package"
           label={e.savedItems}
+          disabled={kept.length >= LIMITS.lines}
           onPress={() => setPicking(true)}
         />
       </View>
+      {full ? (
+        <Text variant="small" tone="muted" live>
+          {e.fullOfLines(LIMITS.lines)}
+        </Text>
+      ) : null}
       {picking ? (
         <ItemPicker
           onClose={() => setPicking(false)}
@@ -214,7 +226,7 @@ function LineRow({
         {remove}
       </View>
       <View style={styles.row}>
-        <View style={styles.narrowQuantity}>{quantity}</View>
+        <View style={styles.quantity}>{quantity}</View>
         <View style={[styles.centred, styles.times]}>
           <Text tone="faint">×</Text>
         </View>
@@ -233,10 +245,9 @@ const styles = StyleSheet.create({
   card: { paddingBottom: space.md, borderBottomWidth: 1, borderBottomColor: color.line },
   centred: { minHeight: 44, justifyContent: "center" },
   description: { flex: 1, minWidth: 0 },
-  quantity: { width: 76 },
-  price: { width: 116 },
-  remove: { width: 40 },
-  narrowQuantity: { width: 76 },
+  quantity: { width: COLUMNS.quantity },
+  price: { width: COLUMNS.price },
+  remove: { width: COLUMNS.remove },
   times: { width: 12, alignItems: "center" },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
 });

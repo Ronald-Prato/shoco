@@ -21,12 +21,18 @@ export function CollectedChart({
   const last = months.length - 1;
   const [active, setActive] = useState<number | null>(null);
   const shown = active ?? last;
-  const highest = Math.max(1, ...months.map((entry) => entry.collectedCents));
+  const amounts = months.map((entry) => entry.collectedCents);
+  const highest = Math.max(1, ...amounts);
+  // In a month with more refunds than payments, the bar goes below the line.
+  const lowest = Math.min(0, ...amounts);
+  const scale = HEIGHT / (highest - lowest);
+  const zero = -lowest * scale;
   return (
     <View style={styles.chart}>
       {months.map(({ month, collectedCents }, index) => {
         const value = formatMoney(collectedCents, "AWG", locale);
-        const height = Math.max(0, (collectedCents / highest) * HEIGHT);
+        const height = Math.abs(collectedCents) * scale;
+        const below = collectedCents < 0;
         return (
           <Pressable
             key={month}
@@ -44,7 +50,7 @@ export function CollectedChart({
                   pointerEvents="none"
                   style={[
                     styles.value,
-                    { bottom: height + 6 },
+                    { bottom: zero + (below ? 0 : height) + 6 },
                     index === 0 && styles.valueFirst,
                     index === last && styles.valueLast,
                   ]}
@@ -57,9 +63,15 @@ export function CollectedChart({
               <View
                 style={[
                   styles.bar,
-                  { height, opacity: active === null || index === active ? 1 : 0.45 },
+                  below ? styles.barBelow : styles.barAbove,
+                  {
+                    height,
+                    bottom: below ? zero - height : zero,
+                    opacity: active === null || index === active ? 1 : 0.45,
+                  },
                 ]}
               />
+              <View style={[styles.zero, { bottom: zero }]} />
             </View>
             <Text variant="small" tone={index === shown ? "ink" : "muted"} align="center">
               {formatMonth(month, locale, false)}
@@ -76,18 +88,12 @@ const styles = StyleSheet.create({
   slot: { flex: 1, gap: space.sm, minWidth: 0 },
   plot: {
     height: HEIGHT + 28,
-    justifyContent: "flex-end",
     alignItems: "center",
-    borderBottomWidth: 1,
-    borderBottomColor: color.lineStrong,
   },
-  bar: {
-    width: "46%",
-    maxWidth: 40,
-    borderTopLeftRadius: radius.sm - 2,
-    borderTopRightRadius: radius.sm - 2,
-    backgroundColor: color.sea,
-  },
+  bar: { position: "absolute", width: "46%", maxWidth: 40, backgroundColor: color.sea },
+  barAbove: { borderTopLeftRadius: radius.sm - 2, borderTopRightRadius: radius.sm - 2 },
+  barBelow: { borderBottomLeftRadius: radius.sm - 2, borderBottomRightRadius: radius.sm - 2 },
+  zero: { position: "absolute", left: 0, right: 0, height: 1, backgroundColor: color.lineStrong },
   value: { position: "absolute", width: 140, alignItems: "center" },
   valueFirst: { left: 0, alignItems: "flex-start" },
   valueLast: { right: 0, alignItems: "flex-end" },

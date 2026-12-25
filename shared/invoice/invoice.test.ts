@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { RATE_SCALE } from "../money";
 import { accentText, contrast, onColor, WHITE } from "./color";
 import { blockers, checkDocument } from "./compliance";
+import { documentFacts } from "./facts";
 import { sampleDocument } from "./fixture";
 import { layoutInvoice, type Operation } from "./layout";
 import { DEFAULT_BRANDING, type Line } from "./model";
@@ -23,6 +24,42 @@ describe("text the fonts cannot print", () => {
     expect(unprintable("Danki 🦉 señor Łukasz\u200b", "sans")).toEqual(["🦉"]);
     expect(unprintable("會社 會", "serif")).toEqual(["會", "社"]);
     expect(sanitize("a\u200bb 🦉", "sans")).toBe("ab ?");
+  });
+});
+
+describe("facts", () => {
+  it("say everything on the page, and how to pay only on invoices", () => {
+    const overrides = {
+      currency: "USD",
+      awgRate: 17_900,
+      discountBps: 1000,
+      prepaidDate: "2026-11-15",
+      creditOfNumber: "INV-00041",
+      creditReason: "Not delivered",
+    } as const;
+    const labels = (kind: "invoice" | "credit") => {
+      const { dates, sums, paragraphs } = documentFacts(sampleDocument({ ...overrides, kind }));
+      return [...dates, ...sums, ...paragraphs].map(({ label }) => label);
+    };
+    expect(labels("credit")).toEqual([
+      "Date",
+      "Delivery date",
+      "Due date",
+      "Prepayment date",
+      "Corrects invoice",
+      "Subtotal",
+      "Discount 10%",
+      "Reason",
+    ]);
+    expect(labels("invoice")).toContain("Payment details");
+    expect(documentFacts(sampleDocument(overrides)).remarks[0]).toMatch(/^Equivalent AWG/);
+  });
+
+  it("include numbers that no PDF can print", () => {
+    const codes = (document: object) =>
+      blockers(checkDocument(sampleDocument(document))).map(({ code }) => code);
+    expect(codes({ number: "D🌸-00001" })).toEqual(["unprintable"]);
+    expect(codes({ creditOfNumber: "D🌸-00001" })).toEqual(["unprintable"]);
   });
 });
 

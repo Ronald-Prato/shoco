@@ -1,7 +1,9 @@
 import { useMutation } from "convex/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@convex/_generated/api";
-import type { DraftInput } from "./form";
+import { useUnloadWarning } from "@/lib/leaveGuard";
+import type { DraftInput, EditorForm } from "./form";
+import type { UnsentStore } from "./unsent";
 
 /**
  * "invalid" waits for a number to be corrected. "conflict" waits for the person to
@@ -13,13 +15,17 @@ const DELAY = 700;
 
 type Options = {
   draftKey: string;
+  form: EditorForm;
+  /** The form as the server gets it. */
   draft: DraftInput;
   /** While a number cannot be read, nothing is saved: a guess would change an amount. */
   valid: boolean;
-  /** The revision that the editor opened, or null for a new draft. */
-  revision: number | null;
+  /** The draft that the editor started from, as JSON, and its revision. Null if it is new. */
+  start: { text: string; revision: number | null };
   /** The revision on the server now, or null if the draft is not there. */
   remote: number | null;
+  /** Keeps on the device what the server does not have yet. */
+  unsent: UnsentStore;
 };
 
 /**
@@ -27,18 +33,19 @@ type Options = {
  * the revision before it. A new invoice is only created once something is typed, so
  * opening the editor leaves nothing behind.
  */
-export function useAutosave({ draftKey, draft, valid, revision, remote }: Options) {
+export function useAutosave(options: Options) {
+  const { draftKey, form, draft, valid, start, remote, unsent } = options;
   const saveDraft = useMutation(api.invoices.saveDraft);
   const text = JSON.stringify(draft);
-  const [stored, setStored] = useState({ text, revision });
+  const [stored, setStored] = useState(start);
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [held, setHeld] = useState(false);
 
-  const changed = text !== stored.text;
+  const changed = text !== stored.text || !valid;
   // The answer to our own save arrives with the update it caused, never after it.
   const newer = !sending && remote !== null && remote > (stored.revision ?? 0);
-  const deleted = remote === null && stored.revision !== null && failed === text;
+  const deleted = !sending && remote === null && stored.revision !== null;
   const conflict = !held && changed && (newer || deleted);
 
   const latest = useRef({ draft, text, saveable: valid && !conflict });
@@ -58,6 +65,8 @@ export function useAutosave({ draftKey, draft, valid, revision, remote }: Option
         base.current = { text: now.text, revision: next };
         setStored(base.current);
         setFailed(null);
+        // Here too, because the editor may be closed by now.
+        if (latest.current.text === now.text) unsent.clear();
       } catch (error) {
         console.warn(error);
         setFailed(now.text);
@@ -75,7 +84,7 @@ export function useAutosave({ draftKey, draft, valid, revision, remote }: Option
       await running.current;
       running.current = null;
     }
-  }, [draftKey, saveDraft]);
+  }, [draftKey, saveDraft, unsent]);
 
   useEffect(() => {
     latest.current = { draft, text, saveable: valid && !conflict };
@@ -85,6 +94,13 @@ export function useAutosave({ draftKey, draft, valid, revision, remote }: Option
     const timer = setTimeout(() => void flush(), DELAY);
     return () => clearTimeout(timer);
   }, [text, valid, changed, flush]);
+
+  useEffect(() => {
+    if (held) return;
+    if (changed) unsent.write({ form, revision: stored.revision });
+    else unsent.clear();
+  }, [changed, held, form, stored.revision, unsent]);
+  useUnloadWarning(changed && !held);
 
   // Leaving the page or hiding the tab saves what is still waiting.
   useEffect(() => {
@@ -103,6 +119,11 @@ export function useAutosave({ draftKey, draft, valid, revision, remote }: Option
     await running.current;
     return base.current.revision;
   }, []);
+  /** The draft was issued, deleted or left behind: nothing of it has to be kept. */
+  const finish = useCallback(async () => {
+    await hold();
+    unsent.clear();
+  }, [hold, unsent]);
   const release = useCallback(() => {
     paused.current = false;
     setHeld(false);
@@ -127,6 +148,7 @@ export function useAutosave({ draftKey, draft, valid, revision, remote }: Option
     retry: flush,
     hold,
     release,
+    finish,
     keepMine,
   };
 }

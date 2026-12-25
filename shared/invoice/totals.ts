@@ -72,6 +72,15 @@ export type LedgerEntry = {
   creditedTaxableCents: number;
 };
 
+/** Whether, at the end of some day, more had been returned to the customer than was paid. */
+export function hasEarlyRefund(entries: readonly { date: string; amountCents: number }[]): boolean {
+  let paid = 0;
+  return entries.some(({ date, amountCents }, index) => {
+    paid += amountCents;
+    return paid < 0 && entries[index + 1]?.date !== date;
+  });
+}
+
 /** How much an entry moves the florins collected, and their taxable part. */
 export type Collected = { awgCents: number; awgTaxableCents: number };
 

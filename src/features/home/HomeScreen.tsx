@@ -11,6 +11,7 @@ import { useI18n } from "@/i18n";
 import { useToday, useWide } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
 import { Loading } from "@/ui/Feedback";
+import { Headline } from "@/ui/Headline";
 import { Icon } from "@/ui/Icon";
 import { List, ListRow } from "@/ui/List";
 import { Page } from "@/ui/Page";
@@ -62,9 +63,7 @@ function Summary({ overview }: { overview: Overview }) {
       <View style={[styles.outstanding, wide && styles.column]}>
         <View>
           <Text style={styles.onInk}>{t.home.outstanding}</Text>
-          <Text variant="display" tone="inverse" style={wide ? undefined : styles.heroNarrow}>
-            {money(overview.outstandingCents)}
-          </Text>
+          <Headline tone="inverse">{money(overview.outstandingCents)}</Headline>
           <Text style={styles.onInk}>
             {overview.openCount > 0 ? t.home.openInvoices(overview.openCount) : t.home.nothingOpen}
           </Text>
@@ -191,7 +190,6 @@ const styles = StyleSheet.create({
     backgroundColor: color.ink,
   },
   onInk: { color: "#B9C8C4" },
-  heroNarrow: { fontSize: 34, lineHeight: 42 },
   overdue: {
     flexDirection: "row",
     alignItems: "center",

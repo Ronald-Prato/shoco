@@ -4,8 +4,8 @@ export type DocumentLabels = {
   invoice: string;
   credit: string;
   draft: string;
-  number: string;
   issueDate: string;
+  creditDate: string;
   supplyDate: string;
   dueDate: string;
   prepaidDate: string;
@@ -36,8 +36,8 @@ export const DOCUMENT_LABELS: Record<DocumentLanguage, DocumentLabels> = {
     invoice: "Invoice",
     credit: "Credit note",
     draft: "Draft",
-    number: "Number",
     issueDate: "Invoice date",
+    creditDate: "Date",
     supplyDate: "Delivery date",
     dueDate: "Due date",
     prepaidDate: "Prepayment date",
@@ -66,8 +66,8 @@ export const DOCUMENT_LABELS: Record<DocumentLanguage, DocumentLabels> = {
     invoice: "Factuur",
     credit: "Creditnota",
     draft: "Concept",
-    number: "Nummer",
     issueDate: "Factuurdatum",
+    creditDate: "Datum",
     supplyDate: "Leverdatum",
     dueDate: "Vervaldatum",
     prepaidDate: "Datum vooruitbetaling",
@@ -96,8 +96,8 @@ export const DOCUMENT_LABELS: Record<DocumentLanguage, DocumentLabels> = {
     invoice: "Factura",
     credit: "Nota di credito",
     draft: "Concepto",
-    number: "Number",
     issueDate: "Fecha di factura",
+    creditDate: "Fecha",
     supplyDate: "Fecha di entrega",
     dueDate: "Fecha di vencemento",
     prepaidDate: "Fecha di pago adelanta",

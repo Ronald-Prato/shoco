@@ -33,11 +33,22 @@ const spare = {
   },
 };
 
+/** Closing or reloading the tab shows the question of the browser itself. */
+export function useUnloadWarning(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const onUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", onUnload);
+    return () => window.removeEventListener("beforeunload", onUnload);
+  }, [active]);
+}
+
 /**
- * While `active`, stops links and the Back button until the person decides. Closing
- * or reloading the tab shows the question of the browser itself.
+ * While `active`, stops links and the Back button until the person decides.
+ * `onLeave` runs when they leave anyway.
  */
-export function useLeaveGuard(active: boolean) {
+export function useLeaveGuard(active: boolean, onLeave?: () => void) {
+  useUnloadWarning(active);
   const router = useRouter();
   const [pending, setPending] = useState<{ go: () => void } | null>(null);
   const isActive = useRef(active);
@@ -64,15 +75,12 @@ export function useLeaveGuard(active: boolean) {
       window.history.pushState(window.history.state, "");
       setPending({ go: () => window.history.back() });
     };
-    const onUnload = (event: BeforeUnloadEvent) => event.preventDefault();
     // Before React and the router, so neither gets the event.
     document.addEventListener("click", onClick, { capture: true });
     window.addEventListener("popstate", onBack, { capture: true });
-    window.addEventListener("beforeunload", onUnload);
     return () => {
       document.removeEventListener("click", onClick, { capture: true });
       window.removeEventListener("popstate", onBack, { capture: true });
-      window.removeEventListener("beforeunload", onUnload);
     };
   }, [active, router]);
 
@@ -83,6 +91,7 @@ export function useLeaveGuard(active: boolean) {
     stay: () => setPending(null),
     leave: () => {
       setPending(null);
+      onLeave?.();
       if (pending) leaveBy(pending.go);
     },
     leaveBy,

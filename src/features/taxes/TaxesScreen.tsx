@@ -12,6 +12,7 @@ import { useTask, useToday, useWide } from "@/lib/hooks";
 import { pagesOf } from "@/lib/pages";
 import { Button, IconButton } from "@/ui/Button";
 import { EmptyState, Loading, Notice } from "@/ui/Feedback";
+import { Headline } from "@/ui/Headline";
 import { List, ListRow } from "@/ui/List";
 import { LoadMore, PAGE_SIZE } from "@/ui/LoadMore";
 import { Page } from "@/ui/Page";
@@ -189,7 +190,7 @@ function Due({ report }: { report: Report }) {
       <View style={[styles.due, wide && styles.flex]}>
         <View>
           <Text tone="muted">{t.taxes.total}</Text>
-          <Text variant="display">{money(report.tax.total)}</Text>
+          <Headline>{money(report.tax.total)}</Headline>
           <Text>{t.taxes.fileBy(formatDate(report.deadline, locale))}</Text>
         </View>
         <View style={styles.parts}>

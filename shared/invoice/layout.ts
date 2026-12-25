@@ -4,9 +4,9 @@
  * The screen preview (SVG) and the PDF draw the same operations, so what the
  * user sees while typing is what the customer receives.
  */
-import { formatDate } from "../dates";
-import { formatAmount, formatMoney, formatQuantity, lineTotal, toAwg } from "../money";
+import { formatAmount, formatQuantity, lineTotal } from "../money";
 import { accentText, INK, mix, MUTED, onColor, RULE, WHITE } from "./color";
+import { type DocumentFacts, documentFacts, type Fact, type Party } from "./facts";
 import { DOCUMENT_LABELS } from "./labels";
 import type { InvoiceDocument } from "./model";
 import { type FontFamily, type FontWeight, measure, sanitize, wrap } from "./text";
@@ -113,33 +113,22 @@ function fitLogo(logo: LogoSize, size: keyof typeof LOGO_HEIGHT): LogoSize {
   return { width: logo.width * scale, height: logo.height * scale };
 }
 
-function present(...values: (string | undefined)[]): string[] {
-  return values.filter((value): value is string => Boolean(value?.trim()));
-}
-
 type Context = {
   canvas: Canvas;
   document: InvoiceDocument;
   logo: LogoSize | undefined;
   accent: string;
   labels: (typeof DOCUMENT_LABELS)["en"];
+  facts: DocumentFacts;
 };
 
 function displayName({ issuer }: InvoiceDocument): string {
   return issuer.tradeName?.trim() || issuer.legalName;
 }
 
-function documentTitle({ document, labels }: Context): string {
-  return document.kind === "credit" ? labels.credit : labels.invoice;
-}
-
-function documentNumber({ document, labels }: Context): string {
-  return document.number ?? labels.draft;
-}
-
 /** Logo on the left, title on the right, plenty of air. */
 function drawCleanHeader(context: Context) {
-  const { canvas, document, logo, accent } = context;
+  const { canvas, document, logo, accent, facts } = context;
   const top = canvas.y;
   let leftBottom = top;
   if (logo) {
@@ -150,13 +139,13 @@ function drawCleanHeader(context: Context) {
     const lines = canvas.wrap(displayName(document), 270, { size: 17, weight: "bold" });
     leftBottom = canvas.lines(canvas.left, top, lines, { size: 17, weight: "bold" });
   }
-  canvas.text(canvas.right, top + 22, documentTitle(context), {
+  canvas.text(canvas.right, top + 22, facts.title, {
     size: 25,
     weight: "bold",
     color: accentText(accent),
     align: "right",
   });
-  canvas.text(canvas.right, top + 39, documentNumber(context), {
+  canvas.text(canvas.right, top + 39, facts.number, {
     size: 11,
     weight: "medium",
     color: MUTED,
@@ -167,7 +156,7 @@ function drawCleanHeader(context: Context) {
 
 /** A full-width band in the accent colour. */
 function drawBandHeader(context: Context) {
-  const { canvas, document, logo, accent } = context;
+  const { canvas, document, logo, accent, facts } = context;
   const height = 118;
   const color = onColor(accent);
   canvas.add({ type: "rect", x: 0, y: 0, width: canvas.width, height, color: accent });
@@ -189,13 +178,13 @@ function drawBandHeader(context: Context) {
     const lines = canvas.wrap(displayName(document), 270, style).slice(0, 3);
     canvas.lines(canvas.left, (height - lines.length * 18 * LEADING) / 2, lines, style);
   }
-  canvas.text(canvas.right, 60, documentTitle(context), {
+  canvas.text(canvas.right, 60, facts.title, {
     size: 25,
     weight: "bold",
     color,
     align: "right",
   });
-  canvas.text(canvas.right, 78, documentNumber(context), {
+  canvas.text(canvas.right, 78, facts.number, {
     size: 11,
     weight: "medium",
     color,
@@ -206,7 +195,7 @@ function drawBandHeader(context: Context) {
 
 /** Centred letterhead with double rules. */
 function drawClassicHeader(context: Context) {
-  const { canvas, document, logo, accent } = context;
+  const { canvas, document, logo, accent, facts } = context;
   const middle = canvas.width / 2;
   if (logo) {
     const size = fitLogo(logo, document.branding.logoSize);
@@ -224,7 +213,7 @@ function drawClassicHeader(context: Context) {
   canvas.y += 12;
   canvas.rule(canvas.y, accent, 1.5);
   canvas.rule(canvas.y + 3.5, accent, 0.5);
-  canvas.text(middle, canvas.y + 27, `${documentTitle(context)}  ${documentNumber(context)}`, {
+  canvas.text(middle, canvas.y + 27, `${facts.title}  ${facts.number}`, {
     size: 13,
     weight: "medium",
     color: accentText(accent),
@@ -233,52 +222,31 @@ function drawClassicHeader(context: Context) {
   canvas.y += 48;
 }
 
-function drawParties({ canvas, document, labels }: Context) {
-  const { issuer, client } = document;
+function drawParties({ canvas, facts }: Context) {
   const gap = 20;
   const metaWidth = 168;
   const column = (canvas.right - canvas.left - metaWidth - gap * 2) / 2;
   const top = canvas.y;
 
-  const block = (x: number, heading: string, name: string, details: string[]): number => {
+  const block = (x: number, { heading, name, details }: Party): number => {
     let y = canvas.lines(x, top, [heading], { size: SMALL, color: MUTED });
     y = canvas.lines(x, y + 3, canvas.wrap(name, column, { weight: "bold" }), { weight: "bold" });
     for (const detail of details) y = canvas.lines(x, y, canvas.wrap(detail, column));
     return y;
   };
+  const issuerBottom = block(canvas.left, facts.issuer);
+  const clientBottom = block(canvas.left + column + gap, facts.client);
 
-  const issuerBottom = block(canvas.left, labels.from, issuer.legalName, [
-    ...present(issuer.address),
-    `${labels.persoonsnummer} ${issuer.persoonsnummer}`,
-    ...(issuer.kvkNumber?.trim() ? [`KvK ${issuer.kvkNumber}`] : []),
-    ...present(issuer.phone, issuer.email, issuer.website),
-  ]);
-  const clientBottom = block(canvas.left + column + gap, labels.billTo, client.name, [
-    ...present(client.address),
-    ...(client.taxId?.trim() ? [`${labels.taxId} ${client.taxId}`] : []),
-    ...present(client.phone, client.email),
-  ]);
-
-  const date = (value: string | undefined) =>
-    value ? formatDate(value, document.language) : undefined;
-  const meta: [string, string | undefined][] = [
-    [labels.issueDate, date(document.issueDate)],
-    [labels.supplyDate, date(document.supplyDate)],
-    [labels.dueDate, date(document.dueDate)],
-    [labels.prepaidDate, date(document.prepaidDate)],
-    [labels.creditOf, document.creditOfNumber],
-  ];
   let metaY = top;
   const metaX = canvas.right - metaWidth;
-  for (const [label, value] of meta) {
-    if (!value) continue;
+  for (const { label, value } of facts.dates) {
     canvas.text(metaX, metaY + BODY, label, { color: MUTED });
     canvas.text(canvas.right, metaY + BODY, value, { weight: "medium", align: "right" });
     metaY += BODY * 1.75;
   }
-  if (document.reference?.trim()) {
-    canvas.text(metaX, metaY + BODY, labels.reference, { color: MUTED });
-    const lines = canvas.wrap(document.reference, metaWidth - 66, { weight: "medium" });
+  for (const { label, value } of facts.reference) {
+    canvas.text(metaX, metaY + BODY, label, { color: MUTED });
+    const lines = canvas.wrap(value, metaWidth - 66, { weight: "medium" });
     metaY = canvas.lines(canvas.right, metaY, lines, { weight: "medium", align: "right" });
   }
   canvas.y = Math.max(issuerBottom, clientBottom, metaY) + 26;
@@ -375,14 +343,12 @@ function drawTable(context: Context) {
   }
 }
 
-type Paragraph = { heading: string; text: string };
-
 /** Flows paragraphs from the current position, breaking pages between lines. */
-function drawParagraphs(canvas: Canvas, paragraphs: Paragraph[], width: number) {
-  for (const { heading, text } of paragraphs) {
-    const lines = canvas.wrap(text, width);
+function drawParagraphs(canvas: Canvas, paragraphs: readonly Fact[], width: number) {
+  for (const { label, value } of paragraphs) {
+    const lines = canvas.wrap(value, width);
     if (!canvas.has(SMALL * LEADING + BODY * LEADING * Math.min(lines.length, 2))) canvas.newPage();
-    canvas.y = canvas.lines(canvas.left, canvas.y, [heading], { size: SMALL, color: MUTED }) + 2;
+    canvas.y = canvas.lines(canvas.left, canvas.y, [label], { size: SMALL, color: MUTED }) + 2;
     for (const line of lines) {
       if (!canvas.has(BODY * LEADING)) canvas.newPage();
       canvas.y = canvas.lines(canvas.left, canvas.y, [line]);
@@ -391,30 +357,18 @@ function drawParagraphs(canvas: Canvas, paragraphs: Paragraph[], width: number) 
   }
 }
 
-function drawSummary({ canvas, document, accent, labels }: Context) {
-  const { totals, language: locale, currency } = document;
-  const rows: [string, string][] = [];
-  if (totals.discountCents > 0) {
-    const percent = formatQuantity(document.discountBps * 10, locale);
-    rows.push([labels.subtotal, formatAmount(totals.subtotalCents, locale)]);
-    rows.push([`${labels.discount} ${percent}%`, formatAmount(-totals.discountCents, locale)]);
-  }
-  const extra = present(
-    currency === "AWG"
-      ? undefined
-      : `${labels.equivalent} ${formatMoney(toAwg(totals.totalCents, document.awgRate), "AWG", locale)}`,
-    document.branding.showTaxNote ? labels.taxNote : undefined,
-  );
+function drawSummary({ canvas, document, accent, facts }: Context) {
+  const { sums, total, remarks, paragraphs } = facts;
   const rowHeight = 17;
   const totalHeight = 34;
-  const height = 10 + rows.length * rowHeight + totalHeight + extra.length * 13;
+  const height = 10 + sums.length * rowHeight + totalHeight + remarks.length * 13;
   canvas.y += 8;
   if (!canvas.has(height)) canvas.newPage();
 
   const top = canvas.y;
   const boxLeft = canvas.right - 236;
   let y = top + 10;
-  for (const [label, value] of rows) {
+  for (const { label, value } of sums) {
     canvas.text(boxLeft + 10, y + BODY, label, { color: MUTED });
     canvas.text(canvas.right - 8, y + BODY, value, { align: "right" });
     y += rowHeight;
@@ -428,41 +382,28 @@ function drawSummary({ canvas, document, accent, labels }: Context) {
     color: document.branding.template === "band" ? accent : mix(accent, WHITE, 0.9),
   });
   const totalColor = document.branding.template === "band" ? onColor(accent) : INK;
-  canvas.text(
-    boxLeft + 10,
-    y + 21.5,
-    document.kind === "credit" ? labels.totalCredit : labels.total,
-    {
-      size: 11,
-      weight: "medium",
-      color: totalColor,
-    },
-  );
-  canvas.text(canvas.right - 8, y + 22, formatMoney(totals.totalCents, currency, locale), {
+  canvas.text(boxLeft + 10, y + 21.5, total.label, {
+    size: 11,
+    weight: "medium",
+    color: totalColor,
+  });
+  canvas.text(canvas.right - 8, y + 22, total.value, {
     size: 14,
     weight: "bold",
     color: totalColor,
     align: "right",
   });
   y += totalHeight + 5;
-  for (const text of extra) {
+  for (const text of remarks) {
     canvas.text(canvas.right - 8, y + SMALL, text, { size: SMALL, color: MUTED, align: "right" });
     y += 13;
   }
 
-  const paragraphs = (
-    [
-      [labels.creditReason, document.creditReason],
-      [labels.payment, document.kind === "invoice" ? document.paymentInstructions : undefined],
-      [labels.notes, document.notes],
-    ] as const
-  ).flatMap(([heading, text]) => (text?.trim() ? [{ heading, text }] : []));
-
   // Beside the total when it fits, below it otherwise.
   const besideWidth = boxLeft - canvas.left - 24;
   const besideHeight = paragraphs.reduce(
-    (sum, { text }) =>
-      sum + SMALL * LEADING + canvas.wrap(text, besideWidth).length * BODY * LEADING + 16,
+    (sum, { value }) =>
+      sum + SMALL * LEADING + canvas.wrap(value, besideWidth).length * BODY * LEADING + 16,
     0,
   );
   const beside = top + 10 + besideHeight <= canvas.bottom;
@@ -470,13 +411,7 @@ function drawSummary({ canvas, document, accent, labels }: Context) {
   drawParagraphs(canvas, paragraphs, beside ? besideWidth : canvas.right - canvas.left);
 }
 
-function drawFooters({ canvas, document, labels }: Context) {
-  const { issuer } = document;
-  const identity = [
-    issuer.legalName,
-    `${labels.persoonsnummer} ${issuer.persoonsnummer}`,
-    ...(issuer.kvkNumber?.trim() ? [`KvK ${issuer.kvkNumber}`] : []),
-  ].join("  ·  ");
+function drawFooters({ canvas, document, labels, facts }: Context) {
   const width = canvas.right - canvas.left;
   const note = document.footer?.trim()
     ? canvas.wrap(document.footer, width, { size: SMALL }).slice(0, 2)
@@ -503,7 +438,7 @@ function drawFooters({ canvas, document, labels }: Context) {
     );
     const pageLabel = labels.page(index + 1, total);
     const room = width - measure(pageLabel, canvas.font, "regular", SMALL) - 16;
-    write(canvas.left, base, canvas.wrap(identity, room, { size: SMALL })[0] ?? "", "left");
+    write(canvas.left, base, canvas.wrap(facts.identity, room, { size: SMALL })[0] ?? "", "left");
     write(canvas.right, base, pageLabel, "right");
   });
 }
@@ -514,12 +449,14 @@ export function layoutInvoice(document: InvoiceDocument, logo?: LogoSize): Layou
   const { branding, language } = document;
   const { width, height } = PAPER[branding.paper];
   const canvas = new Canvas(width, height, branding.font);
+  const facts = documentFacts(document);
   const context: Context = {
     canvas,
     document,
     logo,
     accent: branding.accent,
     labels: DOCUMENT_LABELS[language],
+    facts,
   };
   HEADERS[branding.template](context);
   drawParties(context);
@@ -530,7 +467,7 @@ export function layoutInvoice(document: InvoiceDocument, logo?: LogoSize): Layou
     width,
     height,
     font: branding.font,
-    title: `${documentTitle(context)} ${documentNumber(context)}`,
+    title: `${facts.title} ${facts.number}`,
     pages: canvas.pages,
   };
 }

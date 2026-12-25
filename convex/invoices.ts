@@ -50,6 +50,8 @@ export const vDraftInput = v.object({
   notes: v.optional(v.string()),
   paymentInstructions: v.optional(v.string()),
   creditReason: v.optional(v.string()),
+  /** The invoice that a credit note corrects. Without it, the draft is an invoice. */
+  creditOf: v.optional(v.id("invoices")),
 });
 type DraftInput = Infer<typeof vDraftInput>;
 
@@ -224,18 +226,10 @@ export const draft = companyQuery({
   handler: async (ctx, { key }) => {
     const invoice = await findByKey(ctx, key);
     if (!invoice) return null;
-    const original = invoice.creditOf && (await ctx.db.get("invoices", invoice.creditOf.invoiceId));
     return {
       _id: invoice._id,
-      kind: invoice.kind,
       status: invoice.status,
       revision: invoice.revision,
-      creditOf: invoice.creditOf ?? null,
-      /** Who a credit note is made out to: whoever the invoice named, whatever changed since. */
-      client: invoice.client ?? null,
-      /** The most a credit note may still take off its invoice. */
-      creditable: original && creditableOf(original),
-      creditedIssueDate: original?.issueDate ?? null,
       input: {
         clientId: invoice.clientId,
         issueDate: invoice.issueDate,
@@ -251,10 +245,43 @@ export const draft = companyQuery({
         notes: invoice.notes,
         paymentInstructions: invoice.paymentInstructions,
         creditReason: invoice.creditReason,
+        creditOf: invoice.creditOf?.invoiceId,
       } satisfies DraftInput,
     };
   },
 });
+
+/** An issued invoice of the company, which a credit note may correct. */
+async function getCredited(ctx: CompanyQueryCtx, id: Id<"invoices">) {
+  const invoice = await getOwned(ctx, "invoices", id);
+  const { number, client } = invoice;
+  if (invoice.kind !== "invoice" || !number || !client) fail("notIssued");
+  return { ...invoice, number, client };
+}
+type Credited = Awaited<ReturnType<typeof getCredited>>;
+
+/** What an editor needs to know about the invoice that its credit note corrects. */
+export const credited = companyQuery({
+  args: { id: v.id("invoices") },
+  handler: async (ctx, { id }) => {
+    const invoice = await getCredited(ctx, id);
+    return {
+      number: invoice.number,
+      issueDate: invoice.issueDate,
+      client: invoice.client,
+      /** The most a credit note may still take off the invoice. */
+      creditable: creditableOf(invoice),
+    };
+  },
+});
+
+/**
+ * What a credit note takes from its invoice, whatever the draft says: made out to
+ * whoever the invoice named, in the same money, whatever changed since.
+ */
+function fromCredited({ _id, number, client, clientId, currency, awgRate }: Credited) {
+  return { creditOf: { invoiceId: _id, number }, client, clientId, currency, awgRate };
+}
 
 /** `base` is the revision the changes were made on, or null for a new draft. */
 async function writeDraft(
@@ -264,16 +291,18 @@ async function writeDraft(
   const existing = await findByKey(ctx, input.clientKey(key));
   if (existing && existing.status !== "draft") fail("notDraft");
   if ((existing?.revision ?? null) !== base) fail("draftChanged");
-  const credit = existing?.kind === "credit";
-  const clientId = credit ? existing.clientId : draft.clientId;
+  // A draft never turns from a credit note into an invoice, or the other way around.
+  if (existing && existing.creditOf?.invoiceId !== draft.creditOf) fail("invalidInput", "creditOf");
+  const original = draft.creditOf && (await getCredited(ctx, draft.creditOf));
   const client =
-    existing?.client ?? (clientId ? await getOwned(ctx, "clients", clientId) : undefined);
+    original?.client ??
+    (draft.clientId ? await getOwned(ctx, "clients", draft.clientId) : undefined);
   const lines = input.lines(draft.lines);
   const discountBps = input.discount(draft.discountBps);
   const revision = (base ?? 0) + 1;
   const fields = {
     revision,
-    clientId,
+    clientId: draft.clientId,
     issueDate: input.draftDate(draft.issueDate, "issueDate"),
     supplyDate: input.draftDate(draft.supplyDate, "supplyDate"),
     dueDate: draft.dueDate ? input.date(draft.dueDate, "dueDate") : undefined,
@@ -293,6 +322,7 @@ async function writeDraft(
     ),
     creditReason: input.optional(draft.creditReason, "creditReason", LIMITS.creditReason),
     searchText: [client?.name, draft.reference].filter(Boolean).join(" "),
+    ...(original ? fromCredited(original) : {}),
   };
   if (existing) {
     await ctx.db.patch("invoices", existing._id, fields);
@@ -301,7 +331,7 @@ async function writeDraft(
   const id = await ctx.db.insert("invoices", {
     companyId: ctx.company._id,
     key,
-    kind: "invoice",
+    kind: original ? "credit" : "invoice",
     status: "draft",
     paidCents: 0,
     creditedCents: 0,
@@ -335,8 +365,14 @@ export const deleteDraft = companyMutation({
   },
 });
 
-/** Takes the next number. The counter and the document change in one transaction. */
-async function takeNumber(ctx: CompanyMutationCtx, invoice: Doc<"invoices">): Promise<string> {
+function nextNumber({ invoicing, nextCredit, nextInvoice }: Doc<"companies">, credit: boolean) {
+  return credit
+    ? formatNumber(invoicing.creditPrefix, nextCredit)
+    : formatNumber(invoicing.prefix, nextInvoice);
+}
+
+/** Moves the counter on. It changes in the same transaction as the document. */
+async function takeNumber(ctx: CompanyMutationCtx, invoice: Doc<"invoices">): Promise<void> {
   const { company } = ctx;
   const credit = invoice.kind === "credit";
   const sequence = credit ? company.nextCredit : company.nextInvoice;
@@ -349,8 +385,6 @@ async function takeNumber(ctx: CompanyMutationCtx, invoice: Doc<"invoices">): Pr
       ? { nextCredit: sequence + 1, lastCreditDate: latest }
       : { nextInvoice: sequence + 1, lastInvoiceDate: latest },
   );
-  const { prefix, creditPrefix } = company.invoicing;
-  return formatNumber(credit ? creditPrefix : prefix, sequence);
 }
 
 /** Applies an issued credit note to the invoice it corrects. */
@@ -360,9 +394,6 @@ async function applyCredit(
   original: Doc<"invoices">,
   number: string,
 ) {
-  if (original.currency !== credit.currency || original.awgRate !== credit.awgRate) {
-    fail("invalidInput", "currency");
-  }
   const left = creditableOf(original);
   const problem = creditProblem(credit.totals, left);
   if (problem) fail(problem);
@@ -405,9 +436,9 @@ export const issue = companyMutation({
 
     const { id } = await writeDraft(ctx, args);
     const invoice = (await ctx.db.get("invoices", id)) ?? fail("notFound");
-    const original =
-      invoice.creditOf && (await getOwned(ctx, "invoices", invoice.creditOf.invoiceId));
-    const document = await documentOf(ctx, invoice, company);
+    const original = invoice.creditOf && (await getCredited(ctx, invoice.creditOf.invoiceId));
+    const number = nextNumber(company, Boolean(original));
+    const document = { ...(await documentOf(ctx, invoice, company)), number };
     const now = Date.now();
     const problems = blockers(
       checkDocument(document, {
@@ -417,7 +448,7 @@ export const issue = companyMutation({
     );
     if (problems.length > 0) fail("incomplete", problems.map(({ code }) => code).join(","));
 
-    const number = await takeNumber(ctx, invoice);
+    await takeNumber(ctx, invoice);
     const taken = await ctx.db
       .query("invoices")
       .withIndex("by_company_number", (q) => q.eq("companyId", company._id).eq("number", number))
@@ -516,8 +547,7 @@ export const startCredit = companyMutation({
   args: { id: v.id("invoices"), key: v.string() },
   returns: v.null(),
   handler: async (ctx, { id, key }) => {
-    const source = await getOwned(ctx, "invoices", id);
-    if (source.kind !== "invoice" || !source.number) fail("notIssued");
+    const source = await getCredited(ctx, id);
     if (source.creditedCents >= source.totals.totalCents) fail("creditTooLarge");
     if (await findByKey(ctx, input.clientKey(key))) return null;
     const today = todayInAruba(Date.now());
@@ -526,8 +556,7 @@ export const startCredit = companyMutation({
       kind: "credit",
       issueDate: today,
       supplyDate: source.supplyDate,
-      client: source.client,
-      creditOf: { invoiceId: id, number: source.number },
+      ...fromCredited(source),
     });
     return null;
   },

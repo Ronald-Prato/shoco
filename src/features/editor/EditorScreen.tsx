@@ -2,7 +2,7 @@ import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { blockers, checkDocument, type Finding } from "@shared/invoice/compliance";
@@ -34,9 +34,13 @@ import {
   toDocument,
   toDraft,
 } from "./form";
+import { unsentStore } from "./unsent";
 import { type SaveState, useAutosave } from "./useAutosave";
 
 type SavedDraft = NonNullable<FunctionReturnType<typeof api.invoices.draft>>;
+type Credited = FunctionReturnType<typeof api.invoices.credited>;
+
+const FORM_WIDTH = 640;
 
 /** "/editor/new" gets a key of its own at once, so reloading keeps the same draft. */
 export function EditorScreen() {
@@ -52,7 +56,13 @@ export function EditorScreen() {
   return <DraftLoader key={key} draftKey={key} clientId={client as Id<"clients"> | undefined} />;
 }
 
-type Start = { form: EditorForm; saved: SavedDraft | null };
+type Start = {
+  /** Changes every time the editor starts again. */
+  id: string;
+  form: EditorForm;
+  /** The saved draft that the form was based on. */
+  base: { text: string; revision: number | null };
+};
 
 function DraftLoader({ draftKey, clientId }: { draftKey: string; clientId?: Id<"clients"> }) {
   const company = useCompany();
@@ -60,14 +70,27 @@ function DraftLoader({ draftKey, clientId }: { draftKey: string; clientId?: Id<"
   const saved = useQuery(api.invoices.draft, { key: draftKey });
   /** What the editor starts from. It starts again to show changes made in another window. */
   const [start, setStart] = useState<Start | null>(null);
-  if (saved === undefined) return <Loading fill />;
-  const open = () =>
+  const unsent = useMemo(() => unsentStore(company._id, draftKey), [company._id, draftKey]);
+  const creditOf = start?.form.creditOf;
+  const credited = useQuery(api.invoices.credited, creditOf ? { id: creditOf } : "skip");
+  if (saved === undefined || (creditOf && !credited)) return <Loading fill />;
+  const open = () => {
+    const form = saved ? formFromDraft(saved.input, company) : newForm(company, today, clientId);
+    const base = {
+      text: JSON.stringify(toDraft(form, company)),
+      revision: saved?.revision ?? null,
+    };
+    // Typed in this tab before a reload, and maybe on an older revision.
+    const typed = unsent.read();
     setStart({
-      saved,
-      form: saved ? formFromDraft(saved.input, company) : newForm(company, today, clientId),
+      id: newKey(),
+      form: { ...form, ...typed?.form },
+      base: typed ? { ...base, revision: typed.revision } : base,
     });
+  };
   if (!start) {
     if (saved && saved.status !== "draft") {
+      unsent.clear();
       return <Redirect href={{ pathname: "/invoices/[id]", params: { id: saved._id } }} />;
     }
     open();
@@ -75,11 +98,13 @@ function DraftLoader({ draftKey, clientId }: { draftKey: string; clientId?: Id<"
   }
   return (
     <Editor
-      key={start.saved?.revision ?? 0}
+      key={start.id}
       draftKey={draftKey}
       company={company}
       start={start}
       remote={saved}
+      credited={credited ?? null}
+      unsent={unsent}
       onReopen={open}
     />
   );
@@ -91,13 +116,18 @@ type EditorProps = {
   start: Start;
   /** The draft on the server now, with the saves of this and other windows. */
   remote: SavedDraft | null;
+  /** For a credit note: the invoice it corrects. */
+  credited: Credited | null;
+  unsent: ReturnType<typeof unsentStore>;
   onReopen: () => void;
 };
 
-function Editor({ draftKey, company, start, remote, onReopen }: EditorProps) {
+function Editor(props: EditorProps) {
+  const { draftKey, company, start, remote, credited, unsent, onReopen } = props;
   const { t, locale } = useI18n();
   const e = t.editor;
   const router = useRouter();
+  const { width } = useWindowDimensions();
   const wide = useWide();
   const today = useToday();
   const { notify } = useToast();
@@ -112,14 +142,12 @@ function Editor({ draftKey, company, start, remote, onReopen }: EditorProps) {
   const summary = useRef<ComponentRef<typeof View>>(null);
   const [dialog, setDialog] = useState<"issue" | "delete" | null>(null);
 
-  const { saved } = start;
-  const creditOf = saved?.creditOf ?? null;
-  const isCredit = creditOf !== null;
+  const isCredit = credited !== null;
   const chosen = useQuery(
     api.clients.get,
     form.clientId && !isCredit ? { id: form.clientId } : "skip",
   );
-  const client = saved?.client ?? chosen;
+  const client = credited?.client ?? chosen;
   const draft = toDraft(form, company);
   const badNumber = hasInvalidNumber(form)
     ? e.invalidNumber
@@ -128,14 +156,16 @@ function Editor({ draftKey, company, start, remote, onReopen }: EditorProps) {
       : null;
   const autosave = useAutosave({
     draftKey,
+    form,
     draft,
     valid: !badNumber,
-    revision: saved?.revision ?? null,
+    start: start.base,
     remote: remote?.revision ?? null,
+    unsent,
   });
-  const { hold, release, outdated } = autosave;
+  const { hold, release, finish, outdated } = autosave;
   const unsaved = ["invalid", "failed", "conflict"].includes(autosave.state) && !autosave.held;
-  const guard = useLeaveGuard(unsaved);
+  const guard = useLeaveGuard(unsaved, () => void finish());
   const { leaveBy } = guard;
   useEffect(() => {
     if (outdated) onReopen();
@@ -146,33 +176,39 @@ function Editor({ draftKey, company, start, remote, onReopen }: EditorProps) {
   const issuedElsewhere = !autosave.held && remote && remote.status !== "draft" ? remote._id : null;
   useEffect(() => {
     if (!issuedElsewhere) return;
-    void hold();
+    void finish();
     notify(e.issuedElsewhere);
     leaveBy(() => router.replace({ pathname: "/invoices/[id]", params: { id: issuedElsewhere } }));
-  }, [issuedElsewhere, hold, leaveBy, notify, e, router]);
+  }, [issuedElsewhere, finish, leaveBy, notify, e, router]);
 
   const document = useMemo(
-    () => toDocument(toDraft(form, company), company, client, creditOf?.number),
-    [form, company, client, creditOf],
+    () => toDocument(toDraft(form, company), company, client, credited?.number),
+    [form, company, client, credited],
   );
   const lastIssueDate = isCredit ? company.lastCreditDate : company.lastInvoiceDate;
-  const findings = checkDocument(document, {
-    today,
-    lastIssueDate: lastIssueDate ?? undefined,
-    creditedIssueDate: saved?.creditedIssueDate ?? undefined,
-  });
+  const number = isCredit
+    ? formatNumber(company.invoicing.creditPrefix, company.nextCredit)
+    : formatNumber(company.invoicing.prefix, company.nextInvoice);
+  const findings = checkDocument(
+    { ...document, number },
+    {
+      today,
+      lastIssueDate: lastIssueDate ?? undefined,
+      creditedIssueDate: credited?.issueDate,
+    },
+  );
   const missing = blockers(findings);
   const describe = ({ code, detail }: Finding) =>
     detail ? `${t.findings[code]}: ${detail}` : t.findings[code];
   const warnings = findings.filter((finding) => finding.severity === "warning");
-  const creditable = (remote ?? saved)?.creditable ?? null;
-  const badCredit = creditable && creditProblem(document.totals, creditable);
+  const badCredit = credited && creditProblem(document.totals, credited.creditable);
   const ready = missing.length === 0 && !badNumber && !badCredit;
 
-  const number = isCredit
-    ? formatNumber(company.invoicing.creditPrefix, company.nextCredit)
-    : formatNumber(company.invoicing.prefix, company.nextInvoice);
-  const title = creditOf ? e.creditFor(creditOf.number) : saved ? e.editInvoice : e.newInvoice;
+  const title = credited
+    ? e.creditFor(credited.number)
+    : start.base.revision === null
+      ? e.newInvoice
+      : e.editInvoice;
 
   const review = () => {
     if (ready) {
@@ -190,6 +226,7 @@ function Editor({ draftKey, company, start, remote, onReopen }: EditorProps) {
     try {
       const base = await hold();
       const { id } = await issue({ key: draftKey, draft, base });
+      await finish();
       router.replace({ pathname: "/invoices/[id]", params: { id, issued: "1" } });
     } catch (error) {
       release();
@@ -205,11 +242,13 @@ function Editor({ draftKey, company, start, remote, onReopen }: EditorProps) {
       release();
       throw error;
     }
+    await finish();
     notify(e.deleted);
     leaveBy(() => router.replace("/invoices"));
   });
 
   const issueButton = <Button label={isCredit ? e.issueCredit : e.issue} onPress={review} />;
+  const formWidth = Math.min(FORM_WIDTH, wide ? width / 2 - space.xxl * 2 : width - space.lg * 2);
   const showForm = wide || tab === "details";
   const showPreview = wide || tab === "preview";
   return (
@@ -252,7 +291,7 @@ function Editor({ draftKey, company, start, remote, onReopen }: EditorProps) {
                   small
                   kind="ghost"
                   label={e.useOther}
-                  onPress={() => void hold().then(onReopen)}
+                  onPress={() => void finish().then(onReopen)}
                 />
               ) : null}
             </View>
@@ -300,8 +339,8 @@ function Editor({ draftKey, company, start, remote, onReopen }: EditorProps) {
                 client={client ?? null}
                 findings={attempted ? missing : []}
                 isCredit={isCredit}
-                creditableCents={creditable && creditable.totalCents}
-                roomy={wide}
+                creditableCents={credited && credited.creditable.totalCents}
+                width={formWidth}
               />
               {warnings.map(({ code }) => (
                 <Notice key={code} tone="warning">
@@ -343,7 +382,7 @@ function Editor({ draftKey, company, start, remote, onReopen }: EditorProps) {
             formatMoney(document.totals.totalCents, document.currency, locale),
           )}
         </Text>
-        <Text>{e.confirmText}</Text>
+        <Text>{credited ? e.confirmCreditText(credited.number) : e.confirmText}</Text>
       </ConfirmDialog>
       <ConfirmDialog
         visible={dialog === "delete"}
@@ -419,7 +458,7 @@ const styles = StyleSheet.create({
   previewPane: { backgroundColor: color.canvas },
   formWide: { padding: space.xxl, paddingBottom: 96 },
   formNarrow: { padding: space.lg, paddingBottom: space.xxxl },
-  form: { width: "100%", maxWidth: 640, alignSelf: "center", gap: space.xxl },
+  form: { width: "100%", maxWidth: FORM_WIDTH, alignSelf: "center", gap: space.xxl },
   previewWide: {
     padding: space.xxl,
     width: "100%",

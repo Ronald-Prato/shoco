@@ -262,6 +262,19 @@ describe("issuing", () => {
     );
   });
 
+  it("refuses a prefix that no PDF can print", async () => {
+    const { user } = await business(backend());
+    const { invoicing } = await user.query(api.companies.get, {});
+    for (const change of [{ prefix: "D🌸-" }, { creditPrefix: "🌸" }, { creditPrefix: " " }]) {
+      await expect(
+        user.mutation(api.companies.updateInvoicing, {
+          invoicing: { ...invoicing, ...change },
+          nextInvoice: 1,
+        }),
+      ).rejects.toThrow("invalidInput");
+    }
+  });
+
   it("does not let issued documents be edited or deleted", async () => {
     const { user, clientId } = await business(backend());
     const args = { key: key(), base: null, draft: draft(clientId) };
@@ -335,6 +348,23 @@ describe("payments", () => {
     expect(await user.query(api.invoices.get, { id })).toMatchObject({ paidCents: 40_000 });
     await expect(pay(user, id, 60_001)).rejects.toThrow("paymentTooLarge");
     await expect(pay(user, id, 1, { date: "2026-12-21" })).rejects.toThrow("date");
+  });
+
+  it("never returns more than was paid until that day", async () => {
+    const { user, clientId } = await business(backend());
+    const { id } = await issue(user, clientId);
+    const refund = (date: string) => pay(user, id, 40_000, { kind: "refund", date });
+    // An advance, before the invoice existed.
+    await pay(user, id, 20_000, { date: "2026-11-20" });
+    await pay(user, id, 80_000, { date: "2026-12-05" });
+    await credit(user, id, (index) => index === 1);
+    await expect(refund("2026-11-19")).rejects.toThrow("refundTooEarly");
+    await expect(refund("2026-12-04")).rejects.toThrow("refundTooEarly");
+    await refund("2026-12-05");
+    const payment = (await paymentsOf(user, id)).find((entry) => entry.amountCents === 80_000);
+    await expect(user.mutation(api.payments.remove, { id: payment!._id })).rejects.toThrow(
+      "refundedPayment",
+    );
   });
 
   it("undoes a payment completely", async () => {
@@ -562,7 +592,10 @@ describe("credit notes", () => {
     await user.mutation(api.invoices.startCredit, { id, key: creditKey });
     const saved = await user.query(api.invoices.draft, { key: creditKey });
     expect(saved).toMatchObject({
-      kind: "credit",
+      input: { creditOf: id },
+    });
+    expect(await user.query(api.invoices.credited, { id })).toMatchObject({
+      number: "INV-00001",
       creditable: { totalCents: 100_000, taxableCents: 60_000, exemptCents: 40_000 },
     });
 
@@ -599,6 +632,38 @@ describe("credit notes", () => {
     const note = await credit(user, id, () => true);
     const issued = await user.query(api.invoices.get, { id: note.id });
     expect(issued?.document.client).toMatchObject({ name: "Playa Kitchen NV", address: "Noord" });
+  });
+
+  it("never turns into an invoice, even if its draft was deleted meanwhile", async () => {
+    const { user, clientId } = await business(backend());
+    const usd = { currency: "USD", awgRate: 17_900 };
+    const { id } = await issue(user, clientId, usd);
+    const creditKey = key();
+    await user.mutation(api.invoices.startCredit, { id, key: creditKey });
+    const { input } = (await user.query(api.invoices.draft, { key: creditKey }))!;
+    const save = (base: number | null, change: object) =>
+      user.mutation(api.invoices.saveDraft, {
+        key: creditKey,
+        base,
+        draft: { ...input, creditReason: "Not delivered", ...change },
+      });
+    await expect(save(1, { creditOf: undefined })).rejects.toThrow("creditOf");
+    await user.mutation(api.invoices.deleteDraft, { key: creditKey });
+
+    // Kept from another window, with details that are not up to the draft.
+    await save(null, { clientId: undefined, currency: "AWG", awgRate: 10_000 });
+    const draft = { ...input, creditReason: "Not delivered" };
+    const note = await user.mutation(api.invoices.issue, { key: creditKey, base: 1, draft });
+    expect(note.number).toBe("CN-00001");
+    expect(await user.query(api.invoices.get, { id: note.id })).toMatchObject({
+      kind: "credit",
+      currency: "USD",
+      document: { creditOfNumber: "INV-00001", client: { name: "Playa Kitchen NV" } },
+    });
+    expect(await user.query(api.invoices.get, { id })).toMatchObject({ status: "credited" });
+    expect((await overview(user)).outstandingCents).toBe(0);
+    // Only an issued invoice of the same company can be corrected.
+    await expect(issue(user, clientId, { creditOf: note.id })).rejects.toThrow("notIssued");
   });
 
   it("refunds a paid invoice and never credits more than was charged", async () => {

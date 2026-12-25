@@ -109,8 +109,10 @@ export const updateInvoicing = companyMutation({
     await ctx.db.patch("companies", company._id, {
       nextInvoice,
       invoicing: {
-        prefix: input.text(invoicing.prefix, "prefix", LIMITS.prefix),
-        creditPrefix: input.required(invoicing.creditPrefix, "creditPrefix", LIMITS.prefix),
+        prefix: input.prefix(invoicing.prefix, "prefix"),
+        creditPrefix:
+          input.prefix(invoicing.creditPrefix, "creditPrefix") ||
+          fail("invalidInput", "creditPrefix"),
         termsDays: input.integer(invoicing.termsDays, "termsDays", 0, 365),
         currency: invoicing.currency,
         language: invoicing.language,

@@ -90,6 +90,7 @@ export function checkDocument(
     ...Object.values(document.issuer),
     ...Object.values(document.client),
     document.number,
+    document.creditOfNumber,
     document.reference,
     document.notes,
     document.paymentInstructions,

@@ -89,7 +89,7 @@ export const termsEn: LegalText = {
           "help you to answer your clients’ requests to see, correct or remove their data;",
           "delete the data when you delete your account.",
         ],
-        "You make sure that you may collect and use that data. Do not put sensitive data in Shoco, such as medical details, unless it is unavoidable on the invoice.",
+        "You make sure that you may collect and use that data. Do not put sensitive data in Shoco, such as data about health, religion or political views. If your service touches on it, describe it in neutral words, for example with a reference of your own.",
       ],
     },
     {
