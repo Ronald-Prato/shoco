@@ -1,9 +1,13 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { vClientSnapshot } from "../shared/invoice/model";
+import { internal } from "./_generated/api";
+import { internalMutation } from "./_generated/server";
 import { companyMutation, companyQuery, getOwned } from "./lib/functions";
 import { searchTextOf } from "./lib/documents";
 import * as input from "./lib/input";
+
+const DRAFT_BATCH = 100;
 
 export const list = companyQuery({
   args: { search: v.string(), archived: v.boolean(), paginationOpts: paginationOptsValidator },
@@ -57,14 +61,32 @@ export const update = companyMutation({
     const client = input.client(input.changed(current, change));
     await ctx.db.patch("clients", id, client);
     if (client.name === name) return null;
-    const drafts = ctx.db
+    await ctx.scheduler.runAfter(0, internal.clients.renameInDrafts, { id, cursor: null });
+    return null;
+  },
+});
+
+/** So that drafts are found by the new name. In batches: a client may have any number. */
+export const renameInDrafts = internalMutation({
+  args: { id: v.id("clients"), cursor: v.union(v.string(), v.null()) },
+  returns: v.null(),
+  handler: async (ctx, { id, cursor }) => {
+    // Read here, so a batch that runs late still writes the latest name.
+    const client = await ctx.db.get("clients", id);
+    if (!client) return null;
+    const drafts = await ctx.db
       .query("invoices")
-      .withIndex("by_client_status", (q) => q.eq("clientId", id).eq("status", "draft"));
-    for await (const draft of drafts) {
+      .withIndex("by_client_status", (q) => q.eq("clientId", id).eq("status", "draft"))
+      .paginate({ numItems: DRAFT_BATCH, cursor });
+    for (const draft of drafts.page) {
       // The draft of a credit note keeps the client that its invoice named.
       if (draft.client) continue;
       const searchText = searchTextOf(client.name, draft);
       await ctx.db.patch("invoices", draft._id, { searchText });
+    }
+    if (!drafts.isDone) {
+      const next = { id, cursor: drafts.continueCursor };
+      await ctx.scheduler.runAfter(0, internal.clients.renameInDrafts, next);
     }
     return null;
   },

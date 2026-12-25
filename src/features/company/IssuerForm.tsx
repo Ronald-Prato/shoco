@@ -1,6 +1,6 @@
-import { useState } from "react";
 import { View } from "react-native";
 import type { Issuer } from "@shared/invoice/model";
+import { isEmail, isPersoonsnummer } from "@shared/identity";
 import { unprintable } from "@shared/invoice/text";
 import { LIMITS } from "@shared/limits";
 import { useI18n } from "@/i18n";
@@ -36,9 +36,12 @@ export const EMPTY_ISSUER: IssuerFields = {
   website: "",
 };
 
-/** Nothing is missing, and the PDF can print all of it. */
+/** Nothing is missing or mistyped, and the PDF can print all of it. */
 export function issuerValid(issuer: IssuerFields): boolean {
-  const complete = REQUIRED.every((field) => issuer[field].trim() !== "");
+  const complete =
+    REQUIRED.every((field) => issuer[field].trim() !== "") &&
+    isPersoonsnummer(issuer.persoonsnummer) &&
+    (issuer.email.trim() === "" || isEmail(issuer.email));
   return complete && unprintable(Object.values(issuer).join("\n")).length === 0;
 }
 
@@ -54,17 +57,22 @@ export function IssuerForm({
 }) {
   const { t } = useI18n();
   const textError = useTextError();
-  const [touched, setTouched] = useState<ReadonlySet<Field>>(new Set());
+  const slips: Partial<Record<Field, (text: string) => string | undefined>> = {
+    persoonsnummer: (text) =>
+      isPersoonsnummer(text) ? undefined : t.findings.issuerPersoonsnummer,
+    email: (text) => (isEmail(text) ? undefined : t.common.invalidEmail),
+  };
   const field = (name: Field) => {
     const required = REQUIRED.includes(name);
-    const missing = required && value[name].trim() === "" && (showErrors || touched.has(name));
+    const text = value[name].trim();
+    const slip = showErrors && text !== "" ? slips[name]?.(text) : undefined;
+    const missing = showErrors && required && text === "";
     return {
       label: t.issuer[name],
       value: value[name],
       maxLength: MAX_LENGTH[name],
       onChangeText: (text: string) => onChange({ ...value, [name]: text }),
-      onBlur: () => setTouched((before) => new Set(before).add(name)),
-      error: missing ? t.common.required : textError(value[name]),
+      error: missing ? t.common.required : (slip ?? textError(value[name])),
       optional: required ? undefined : t.common.optional,
     } satisfies Partial<TextFieldProps>;
   };

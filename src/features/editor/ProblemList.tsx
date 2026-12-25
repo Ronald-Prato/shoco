@@ -32,7 +32,7 @@ export function ProblemList({
         {problems.slice(0, SHOWN).map((problem) => {
           const section = SETTINGS[problem.field];
           return (
-            <View key={problem.fullText} role="listitem">
+            <View key={`${problem.field} ${problem.line} ${problem.fullText}`} role="listitem">
               {section ? (
                 <TextLink href={{ pathname: "/settings", params: { section } }}>
                   {problem.fullText}

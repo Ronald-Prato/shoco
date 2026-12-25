@@ -2,10 +2,12 @@ import { useMutation } from "convex/react";
 import { useState } from "react";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
+import { isEmail } from "@shared/identity";
 import type { ClientSnapshot } from "@shared/invoice/model";
 import { LIMITS } from "@shared/limits";
 import { useTextError } from "@/features/company/useTextError";
 import { useI18n } from "@/i18n";
+import { focusFirstError } from "@/lib/browser";
 import { useTask } from "@/lib/hooks";
 import { useSyncedForm } from "@/lib/useSyncedForm";
 import { Button } from "@/ui/Button";
@@ -40,6 +42,7 @@ export function ClientDialog({ id, client, initialName = "", onClose, onSaved }:
   });
   const { value: form, set } = synced;
   const textError = useTextError();
+  const badEmail = form.email.trim() !== "" && !isEmail(form.email);
   const [attempted, setAttempted] = useState(false);
   const field = (name: keyof typeof form) => ({
     label: t.clients[name],
@@ -48,12 +51,17 @@ export function ClientDialog({ id, client, initialName = "", onClose, onSaved }:
     error:
       attempted && REQUIRED.includes(name) && !form[name].trim()
         ? t.common.required
-        : textError(form[name]),
+        : name === "email" && attempted && badEmail
+          ? t.common.invalidEmail
+          : textError(form[name]),
   });
   const [submit, busy] = useTask(async () => {
     setAttempted(true);
-    if (REQUIRED.some((name) => !form[name].trim())) return;
-    if (Object.values(form).some(textError)) return;
+    const missing = REQUIRED.some((name) => !form[name].trim());
+    if (missing || badEmail || Object.values(form).some(textError)) {
+      focusFirstError();
+      return;
+    }
     if (id) await synced.send((change) => update({ id, ...change }));
     else onSaved?.(await create({ client: form }), form);
     onClose();

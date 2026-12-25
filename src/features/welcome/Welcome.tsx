@@ -17,6 +17,7 @@ import { SamplePreview } from "@/features/company/SamplePreview";
 import { designComplete, useDesign } from "@/features/company/useDesign";
 import { LanguageSwitch } from "@/features/shell/LanguageSwitch";
 import { useI18n } from "@/i18n";
+import { focusFirstError } from "@/lib/browser";
 import { useTask, useWide } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
 import { Checkbox } from "@/ui/Choice";
@@ -114,6 +115,7 @@ function BusinessStep({ email }: { email: string }) {
   const [attempted, setAttempted] = useState(false);
   const [submit, busy] = useTask(async () => {
     setAttempted(true);
+    if (!issuerValid(issuer)) focusFirstError();
     if (!issuerValid(issuer) || !accepted) return;
     await acceptTerms({ version: TERMS_VERSION });
     // The new business makes the route show the next step.

@@ -26,6 +26,7 @@ export const es: Dictionary = {
     download: "Descargar",
     none: "Ninguno",
     required: "Este campo es obligatorio",
+    invalidEmail: "Revisa esta dirección. Debe parecerse a nombre@ejemplo.com",
     notFoundTitle: "Aquí no hay nada",
     notFoundText: "Esta página no existe o no tienes acceso a ella.",
     goHome: "Ir al inicio",
@@ -252,7 +253,7 @@ export const es: Dictionary = {
   findings: {
     issuerName: "Falta el nombre de tu negocio",
     issuerAddress: "Falta la dirección de tu negocio",
-    issuerPersoonsnummer: "Falta tu persoonsnummer",
+    issuerPersoonsnummer: "Tu persoonsnummer tiene siete u ocho dígitos",
     clientName: "Elige un cliente",
     clientAddress: "El cliente necesita una dirección",
     issueDate: "Añade la fecha de la factura",
@@ -281,7 +282,7 @@ export const es: Dictionary = {
     recordPayment: "Registrar cobro",
     recordRefund: "Registrar reembolso",
     prepaidText: (date) =>
-      `Esta factura dice que te pagaron el ${date}, pero no hay ningún cobro registrado. Hasta que lo registres sigue pendiente y no cuenta en tus impuestos.`,
+      `Esta factura dice que te pagaron el ${date}, pero no hay ningún cobro registrado. Hasta que lo registres, el saldo sigue pendiente.`,
     recordPrepayment: "Registrar el anticipo",
     duplicate: "Duplicar",
     credit: "Crear nota de crédito",
@@ -573,8 +574,7 @@ export const es: Dictionary = {
     invalidInput: "Algo no es válido. Revisa los campos e inténtalo de nuevo.",
     notDraft: "Este documento ya se emitió, así que no se puede editar.",
     draftChanged: "Este borrador se cambió o eliminó en otra ventana.",
-    changedElsewhere:
-      "Otra ventana cambió los mismos datos. Revisa lo que escribiste y guarda otra vez.",
+    changedElsewhere: "Otra ventana cambió los mismos datos. Elige qué se queda antes de guardar.",
     notIssued: "Primero emite el documento.",
     incomplete: "Faltan algunos datos obligatorios.",
     creditTooLarge: "No puedes acreditar más de lo facturado.",

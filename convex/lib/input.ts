@@ -1,6 +1,7 @@
 /** Checks and cleans what the client sends. The validators guard shapes; this guards values. */
 import { applyChange, type Change } from "../../shared/changes";
 import { isIsoDate } from "../../shared/dates";
+import { isEmail, isPersoonsnummer } from "../../shared/identity";
 import { isHexColor } from "../../shared/invoice/color";
 import { LIMITS } from "../../shared/limits";
 import type { Branding, ClientSnapshot, Issuer, Line } from "../../shared/invoice/model";
@@ -69,14 +70,23 @@ export function draftDate(value: string, field: string): string {
   return value === "" ? "" : date(value, field);
 }
 
+function persoonsnummer(value: string): string {
+  return isPersoonsnummer(value) ? value.trim() : fail("invalidInput", "persoonsnummer");
+}
+
+function email(value: string | undefined): string | undefined {
+  const address = printedOptional(value, "email", LIMITS.email);
+  return !address || isEmail(address) ? address : fail("invalidInput", "email");
+}
+
 export function issuer(value: Issuer): Issuer {
   return {
     legalName: required(value.legalName, "legalName", LIMITS.name),
     tradeName: printedOptional(value.tradeName, "tradeName", LIMITS.name),
     address: required(value.address, "address", LIMITS.address),
-    persoonsnummer: required(value.persoonsnummer, "persoonsnummer", LIMITS.registration),
+    persoonsnummer: persoonsnummer(value.persoonsnummer),
     kvkNumber: printedOptional(value.kvkNumber, "kvkNumber", LIMITS.registration),
-    email: printedOptional(value.email, "email", LIMITS.email),
+    email: email(value.email),
     phone: printedOptional(value.phone, "phone", LIMITS.phone),
     website: printedOptional(value.website, "website", LIMITS.website),
   };
@@ -86,7 +96,7 @@ export function client(value: ClientSnapshot): ClientSnapshot {
   return {
     name: required(value.name, "name", LIMITS.name),
     address: printed(value.address, "address", LIMITS.address),
-    email: printedOptional(value.email, "email", LIMITS.email),
+    email: email(value.email),
     phone: printedOptional(value.phone, "phone", LIMITS.phone),
     taxId: printedOptional(value.taxId, "taxId", LIMITS.registration),
   };

@@ -35,6 +35,8 @@ type SegmentedProps<Value extends string> = {
   onChange: (value: Value) => void;
   /** For when the options explain themselves. Screen readers still hear the label. */
   hideLabel?: boolean;
+  /** Two by two, for four options that do not fit in one row. */
+  paired?: boolean;
 };
 
 /** A few exclusive options, all visible. */
@@ -44,11 +46,12 @@ export function Segmented<Value extends string>({
   options,
   onChange,
   hideLabel,
+  paired,
 }: SegmentedProps<Value>) {
   return (
     <View style={styles.group}>
       {hideLabel ? null : <Text variant="label">{label}</Text>}
-      <RadioGroup label={label} style={styles.segments}>
+      <RadioGroup label={label} style={[styles.segments, paired && styles.pairs]}>
         {options.map((option) => {
           const selected = option.value === value;
           return (
@@ -56,7 +59,7 @@ export function Segmented<Value extends string>({
               key={option.value}
               {...radio(selected)}
               onPress={() => onChange(option.value)}
-              style={[styles.segment, selected && styles.segmentSelected]}
+              style={[styles.segment, paired && styles.half, selected && styles.segmentSelected]}
             >
               <Text variant="label" tone={selected ? "ink" : "muted"}>
                 {option.label}
@@ -199,6 +202,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     borderRadius: radius.md - 3,
   },
+  pairs: { alignSelf: "stretch" },
+  half: { flexGrow: 1, flexBasis: "45%", alignItems: "center" },
   segmentSelected: {
     backgroundColor: color.surface,
     boxShadow: "0 1px 2px rgba(19, 33, 30, 0.12)",

@@ -334,7 +334,8 @@ describe("issuing", () => {
   });
 
   it("finds a draft by the new name of its client", async () => {
-    const { user, clientId } = await business(backend());
+    const t = backend();
+    const { user, clientId } = await business(t);
     await issue(user, clientId);
     await user.mutation(api.invoices.saveDraft, {
       key: key(),
@@ -346,6 +347,7 @@ describe("issuing", () => {
       before: CLIENT,
       after: { ...CLIENT, name: "Renamed NV" },
     });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
     const find = async (search: string) => {
       const args = { search, paginationOpts: FIRST_PAGE };
       return (await user.query(api.invoices.list, args)).page.map(({ status }) => status);
@@ -377,6 +379,18 @@ describe("issuing", () => {
         after: { ...CLIENT, address: "Noord 🌴" },
       }),
     ).rejects.toThrow("address");
+  });
+
+  it("refuses a persoonsnummer and an email that cannot be right", async () => {
+    const { user } = await business(backend());
+    const { issuer: before } = await user.query(api.companies.get, {});
+    const update = (change: object) =>
+      user.mutation(api.companies.updateIssuer, { before, after: { ...before, ...change } });
+    for (const persoonsnummer of ["123", "123456789", "1234567a"]) {
+      await expect(update({ persoonsnummer })).rejects.toThrow("persoonsnummer");
+    }
+    await expect(update({ email: "accounts.example.com" })).rejects.toThrow("email");
+    await update({ persoonsnummer: " 1234567 ", email: "accounts@example.com" });
   });
 
   it("asks for a description that prints something and for a price", async () => {
@@ -889,8 +903,16 @@ describe("sharing", () => {
       document: { number: "INV-00001" },
       balanceCents: 100_000,
     });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const { pdfUrl } = (await t.query(api.sharedInvoices.get, { token }))!;
+    const { pathname, search } = new URL(pdfUrl!);
+    const pdf = await t.fetch(pathname + search);
+    expect((await PDFDocument.load(await pdf.arrayBuffer())).getTitle()).toBe("Invoice INV-00001");
+
     await user.mutation(api.invoices.unshare, { id });
     expect(await t.query(api.sharedInvoices.get, { token })).toBeNull();
+    expect((await t.fetch(pathname + search)).status).toBe(404);
+    expect((await t.fetch(pathname)).status).toBe(404);
   });
 });
 

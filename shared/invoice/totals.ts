@@ -119,6 +119,14 @@ export function settleEntries(
 /** What is left of an invoice to credit. */
 export type Creditable = Pick<Totals, "totalCents" | "taxableCents" | "exemptCents">;
 
+/**
+ * The florins that a credit note takes off, after others that took off `creditedCents`.
+ * The difference of two running totals, so all of them together undo the invoice exactly.
+ */
+export function creditedFlorins(creditedCents: number, cents: number, awgRate: number): number {
+  return toAwg(creditedCents + cents, awgRate) - toAwg(creditedCents, awgRate);
+}
+
 /** Splitting a discounted invoice over several credit notes may round a cent differently. */
 const ROUNDING_SLACK = 2;
 

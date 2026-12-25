@@ -91,3 +91,12 @@ export async function copyText(text: Promise<string>): Promise<boolean> {
     return false;
   }
 }
+
+/** Goes to the first field with an error, which may be out of sight, once it is on the page. */
+export function focusFirstError(): void {
+  setTimeout(() => {
+    const field = document.querySelector<HTMLElement>('[aria-invalid="true"]');
+    field?.focus();
+    field?.scrollIntoView({ block: "center" });
+  });
+}

@@ -1,21 +1,30 @@
 import { v } from "convex/values";
 import { balanceOf } from "../shared/invoice/totals";
+import type { Doc } from "./_generated/dataModel";
+import { env, internalQuery, type QueryCtx } from "./_generated/server";
 import { documentOf, logoView } from "./lib/documents";
 import { publicQuery } from "./lib/functions";
 
+/** Served by http.ts. */
+export const SHARED_PDF_PATH = "/shared-invoice.pdf";
+
+/** The token is 192 random bits and can be revoked. */
+async function findShared(ctx: QueryCtx, token: string): Promise<Doc<"invoices"> | null> {
+  if (token.length < 32) return null;
+  return await ctx.db
+    .query("invoices")
+    .withIndex("by_share_token", (q) => q.eq("shareToken", token))
+    .unique();
+}
+
 /**
- * What a customer sees behind a public link. The token is 192 random bits and
- * can be revoked. How and when
- * it was paid and the timeline stay private.
+ * What a customer sees behind a public link. How and when it was paid and the
+ * timeline stay private.
  */
 export const get = publicQuery({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
-    if (token.length < 32) return null;
-    const invoice = await ctx.db
-      .query("invoices")
-      .withIndex("by_share_token", (q) => q.eq("shareToken", token))
-      .unique();
+    const invoice = await findShared(ctx, token);
     const company = invoice && (await ctx.db.get("companies", invoice.companyId));
     if (!invoice?.number || !company) return null;
     const { totalCents } = invoice.totals;
@@ -23,7 +32,9 @@ export const get = publicQuery({
     return {
       document: await documentOf(ctx, invoice, company),
       logo: await logoView(ctx, invoice.logo),
-      pdfUrl: invoice.pdfId ? await ctx.storage.getUrl(invoice.pdfId) : null,
+      pdfUrl: invoice.pdfId
+        ? `${env.CONVEX_SITE_URL}${SHARED_PDF_PATH}?token=${encodeURIComponent(token)}`
+        : null,
       status: invoice.status,
       paidCents,
       creditedCents,
@@ -31,4 +42,10 @@ export const get = publicQuery({
         invoice.kind === "invoice" ? balanceOf({ totalCents, paidCents, creditedCents }) : 0,
     };
   },
+});
+
+export const pdf = internalQuery({
+  args: { token: v.string() },
+  returns: v.union(v.id("_storage"), v.null()),
+  handler: async (ctx, { token }) => (await findShared(ctx, token))?.pdfId ?? null,
 });

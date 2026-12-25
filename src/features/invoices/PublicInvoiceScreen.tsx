@@ -59,7 +59,7 @@ export function PublicInvoiceScreen() {
       </Head>
       <View role="main" style={styles.main}>
         <View style={styles.header}>
-          <View>
+          <View style={styles.heading}>
             <Text variant="heading" level={1}>
               {`${number} · ${t.publicInvoice.from(issuer.tradeName ?? issuer.legalName)}`}
             </Text>
@@ -112,6 +112,8 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: space.lg,
   },
+  /** Takes what the button leaves, and a line of its own when that is little. */
+  heading: { flexGrow: 1, flexShrink: 1, flexBasis: 300 },
   settlement: { width: "100%", maxWidth: 400 },
   footer: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
 });

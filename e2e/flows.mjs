@@ -80,9 +80,10 @@ export const flows = {
     const customer = await openPage(browser, PHONE);
     await customer.page.goto(link);
     await customer.page.getByText("AWG 2,150.00").first().waitFor();
-    const copy = await downloadFrom(customer.page, () =>
-      button(customer.page, "Download PDF").click(),
-    );
+    const [served, copy] = await Promise.all([
+      customer.page.waitForResponse((response) => response.url().includes("shared-invoice.pdf")),
+      downloadFrom(customer.page, () => button(customer.page, "Download PDF").click()),
+    ]);
     assert.equal(copy.bytes.subarray(0, 5).toString(), "%PDF-");
 
     await recordPayment(page, "1000");
@@ -94,6 +95,8 @@ export const flows = {
     await button(page, "More actions").click();
     await page.getByRole("menuitem", { name: "Turn off public link" }).click();
     await customer.page.getByText("This link is not active").waitFor();
+    // Neither is the address that the PDF came from.
+    assert.equal((await fetch(served.url())).status, 404);
     assert.deepEqual(customer.problems, []);
     await customer.context.close();
 
@@ -134,8 +137,17 @@ export const flows = {
   async "keeps a draft while typing and applies the design"({ page }) {
     await signIn(page);
     await field(page, "Legal name").waitFor();
+    await field(page, "Persoonsnummer").fill("123");
+    await field(page, "Email").fill("accounts.example.com");
     await button(page, "Continue").click();
     await page.getByText("Accept the terms to continue").waitFor();
+    await page.getByText("Your persoonsnummer has seven or eight digits").waitFor();
+    await page.getByText("It should look like name@example.com").waitFor();
+    // The first one gets the focus, even if it was out of sight.
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute("aria-label") === "Legal name",
+    );
+    await field(page, "Email").fill("studio@example.com");
     await setUpBusiness(page, "Studio Ñandú");
 
     await visit(page, "/settings?section=design");
@@ -190,6 +202,14 @@ export const flows = {
     await page.getByRole("radio", { name: "Papiamento" }).click();
     await page.getByText("Draft saved").waitFor();
 
+    // Each one within the limit, but not together. The list says so.
+    await button(page, "Add another line").click();
+    await fillLine(page, 2, "Two", "1", "60000000");
+    await field(page, "Price, line 1").fill("30000000");
+    await button(page, "Issue invoice").click();
+    await page.getByRole("alert").getByText("above the largest amount").waitFor();
+    await button(page, "Remove line 2").click();
+
     // A number that cannot be read is never saved as another one.
     await field(page, "Price, line 1").fill("12..50");
     await page.getByText("Not saved · Check the highlighted numbers").waitFor();
@@ -197,7 +217,7 @@ export const flows = {
     await field(page, "Notes").scrollIntoViewIfNeeded();
     await button(page, "Issue invoice").click();
     const problems = page.getByRole("alert");
-    await problems.getByText("Line 1: This is not a valid number").waitFor();
+    await problems.getByText("Line 1, Price: This is not a valid number").waitFor();
     const { y } = await problems.boundingBox();
     assert.ok(y >= 0 && y < 700, `The problems are out of sight, at ${y}`);
     // Neither that nor something typed an instant before is lost with the page.
@@ -395,6 +415,24 @@ export const flows = {
     await button(page, "Keep what I typed").click();
     await button(page, "Save").click();
     await other.getByText("Oranjestad").first().waitFor();
+
+    // And with an item. Enter does not skip the question.
+    await visit(page, "/items");
+    await button(page, "New item").first().click();
+    await field(page, "Description").fill("Hosting");
+    await field(page, "Price").fill("100");
+    await page.keyboard.press("Enter");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await visit(other, "/items");
+    for (const window of [page, other]) await window.getByText("Hosting").click();
+    await field(page, "Price").fill("200");
+    await field(other, "Price").fill("300");
+    await button(other, "Save").click();
+    await page.getByText('now saved as "300.00"').waitFor();
+    await field(page, "Price").press("Enter");
+    await page.getByText("Choose what to keep before you save").waitFor();
+    await other.getByText("AWG 300.00").waitFor();
+    await button(page, "Use what is saved").click();
     await other.close();
   },
 

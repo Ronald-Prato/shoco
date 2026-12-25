@@ -15,6 +15,7 @@ import {
   balanceOf,
   computeTotals,
   type Creditable,
+  creditedFlorins,
   creditProblem,
   formatNumber,
 } from "../shared/invoice/totals";
@@ -305,6 +306,7 @@ export const credited = companyQuery({
       number: invoice.number,
       issueDate: invoice.issueDate,
       client: invoice.client,
+      creditedCents: invoice.creditedCents,
       /** The most a credit note may still take off the invoice. */
       creditable: creditableOf(invoice),
     };
@@ -464,11 +466,9 @@ async function applyCredit(
     detail: number,
   });
   const { creditedCents, creditedTaxableCents, awgRate } = original;
-  const moved = (before: number, change: number) =>
-    toAwg(before, awgRate) - toAwg(before + change, awgRate);
   return {
-    awgCents: moved(creditedCents, credit.totals.totalCents),
-    awgTaxableCents: moved(creditedTaxableCents, taxable),
+    awgCents: -creditedFlorins(creditedCents, credit.totals.totalCents, awgRate),
+    awgTaxableCents: -creditedFlorins(creditedTaxableCents, taxable, awgRate),
   };
 }
 
