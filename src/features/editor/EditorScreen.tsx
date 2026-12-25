@@ -5,7 +5,7 @@ import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { blockers, checkDocument, type Finding } from "@shared/invoice/compliance";
+import { blockers, checkDocument } from "@shared/invoice/compliance";
 import type { ClientSnapshot } from "@shared/invoice/model";
 import { creditProblem, formatNumber } from "@shared/invoice/totals";
 import { formatMoney } from "@shared/money";
@@ -22,19 +22,20 @@ import { Loading, Notice } from "@/ui/Feedback";
 import { LeaveDialog } from "@/ui/LeaveDialog";
 import { PageTitle } from "@/ui/Page";
 import { Text } from "@/ui/Text";
-import { TextLink } from "@/ui/TextLink";
 import { color, space } from "@/ui/theme";
 import { useToast } from "@/ui/Toast";
 import { EditorFields } from "./EditorFields";
 import {
   type EditorForm,
   formFromDraft,
-  hasInvalidNumber,
+  invalidNumbers,
   isTotalTooLarge,
   newForm,
   toDocument,
   toDraft,
 } from "./form";
+import { ProblemList } from "./ProblemList";
+import { listProblems } from "./problems";
 import { unsentStore } from "./unsent";
 import { type SaveState, useAutosave } from "./useAutosave";
 
@@ -76,9 +77,9 @@ function DraftLoader({ draftKey, clientId }: { draftKey: string; clientId?: Id<"
   const credited = useQuery(api.invoices.credited, creditOf ? { id: creditOf } : "skip");
   if (saved === undefined || (creditOf && !credited)) return <Loading fill />;
   const open = () => {
-    const form = saved ? formFromDraft(saved.input, company) : newForm(company, today, clientId);
+    const form = saved ? formFromDraft(saved.input) : newForm(company, today, clientId);
     const base = {
-      text: JSON.stringify(toDraft(form, company)),
+      text: JSON.stringify(toDraft(form)),
       version: saved?.version ?? null,
     };
     // Typed in this tab before a reload, and maybe on an older version.
@@ -152,11 +153,11 @@ function Editor(props: EditorProps) {
   const [picked, setPicked] = useState<{ id: string; client: ClientSnapshot } | null>(null);
   const known = picked?.id === form.clientId ? picked?.client : null;
   const client = credited?.client ?? chosen ?? known;
-  const draft = toDraft(form, company);
-  const badNumber = hasInvalidNumber(form)
-    ? e.invalidNumber
-    : isTotalTooLarge(form)
-      ? t.errors.totalTooLarge
+  const draft = toDraft(form);
+  const badNumber = isTotalTooLarge(form)
+    ? t.errors.totalTooLarge
+    : invalidNumbers(form).length > 0
+      ? e.invalidNumber
       : null;
   const autosave = useAutosave({
     draftKey,
@@ -186,7 +187,7 @@ function Editor(props: EditorProps) {
   }, [issuedElsewhere, finish, leaveBy, notify, e, router]);
 
   const document = useMemo(
-    () => toDocument(toDraft(form, company), company, client, credited?.number),
+    () => toDocument(toDraft(form), company, client, credited?.number),
     [form, company, client, credited],
   );
   const lastIssueDate = isCredit ? company.lastCreditDate : company.lastInvoiceDate;
@@ -201,12 +202,10 @@ function Editor(props: EditorProps) {
       creditedIssueDate: credited?.issueDate,
     },
   );
-  const missing = blockers(findings);
-  const describe = ({ code, detail }: Finding) =>
-    detail ? `${t.findings[code]}: ${detail}` : t.findings[code];
   const warnings = findings.filter((finding) => finding.severity === "warning");
   const badCredit = credited && creditProblem(document.totals, credited.creditable);
-  const ready = missing.length === 0 && !badNumber && !badCredit;
+  const problems = listProblems(form, blockers(findings), badCredit, t);
+  const ready = problems.length === 0 && !badNumber;
 
   const title = credited
     ? e.creditFor(credited.number)
@@ -329,19 +328,7 @@ function Editor(props: EditorProps) {
           contentContainerStyle={wide ? styles.formWide : styles.formNarrow}
         >
           <View role="main" style={styles.form}>
-            {attempted && !ready ? (
-              <Notice tone="danger" ref={summary}>
-                <Text variant="strong">{e.missingTitle}</Text>
-                {[...new Set(missing.map(describe))].map((text) => (
-                  <Text key={text}>{`• ${text}`}</Text>
-                ))}
-                {badNumber ? <Text>{`• ${badNumber}`}</Text> : null}
-                {badCredit ? <Text>{`• ${t.errors[badCredit]}`}</Text> : null}
-                {missing.some(({ code }) => code.startsWith("issuer")) ? (
-                  <TextLink href="/settings">{e.completeCompany}</TextLink>
-                ) : null}
-              </Notice>
-            ) : null}
+            {attempted && !ready ? <ProblemList problems={problems} ref={summary} /> : null}
             <EditorFields
               form={form}
               onChange={setForm}
@@ -351,7 +338,7 @@ function Editor(props: EditorProps) {
                 setPicked({ id, client });
                 setForm((before) => ({ ...before, clientId: id }));
               }}
-              findings={attempted ? missing : []}
+              problems={problems.filter(({ wrong }) => wrong || attempted)}
               isCredit={isCredit}
               creditableCents={credited && credited.creditable.totalCents}
               width={formWidth}

@@ -132,16 +132,29 @@ describe("compliance", () => {
     ]);
   });
 
+  it("says where each problem is", () => {
+    const document = sampleDocument({
+      lines: [line(100), { ...line(100), description: "Danki 🦉" }],
+      notes: "🌴",
+    });
+    expect(blockers(checkDocument(document))).toEqual([
+      expect.objectContaining({ code: "unprintable", field: "description", line: 1, detail: "🦉" }),
+      expect.objectContaining({ code: "unprintable", field: "notes", detail: "🌴" }),
+    ]);
+  });
+
   it("warns about invoices sent after the 15th of the next month", () => {
     const onTime = sampleDocument({ supplyDate: "2026-10-31", issueDate: "2026-11-15" });
     const late = sampleDocument({ supplyDate: "2026-10-31", issueDate: "2026-11-16" });
     expect(checkDocument(onTime)).toEqual([]);
-    expect(checkDocument(late)).toEqual([{ code: "lateInvoice", severity: "warning" }]);
+    expect(checkDocument(late)).toEqual([
+      { code: "lateInvoice", severity: "warning", field: "issueDate" },
+    ]);
   });
 
   it("warns when the date goes back behind the last issued document", () => {
     expect(checkDocument(sampleDocument(), { lastIssueDate: "2026-12-05" })).toEqual([
-      { code: "datedBeforeLast", severity: "warning" },
+      { code: "datedBeforeLast", severity: "warning", field: "issueDate" },
     ]);
   });
 });

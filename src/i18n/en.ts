@@ -196,8 +196,8 @@ export const en = {
     removeLine: (index: number) => `Remove line ${index}`,
     line: (index: number) => `line ${index}`,
     savedItems: "Saved items",
-    savedItemsText: (currency: string) =>
-      `Prices in another currency are converted to ${currency} at the rate of the invoice.`,
+    savedItemsText: (currency: string, rate: string) =>
+      `Prices in another currency are converted to ${currency} at ${rate} florins per dollar.`,
     noSavedItems: "Items you save appear here to reuse with one tap.",
     exempt: "Exempt from BBO/BAVP/BAZV",
     someExempt: "Some lines are exempt from BBO/BAVP/BAZV",
@@ -218,11 +218,12 @@ export const en = {
       `This invoice already has prices. Convert them to ${currency}, or keep the numbers as they are?`,
     convertPrices: "Convert prices",
     keepPrices: "Keep the numbers",
-    rateHint: "Used for your tax report",
+    rateHint: "Only for these prices. Your tax report always uses the official 1.79.",
     reference: "Reference",
     referenceHint: "For example, a purchase order",
     prepaidDate: "Prepayment date",
-    prepaidHint: "Only if it was paid before the invoice date",
+    prepaidHint:
+      "If you were paid before the invoice date. Printed only: record the payment after issuing.",
     paymentInstructions: "Payment details",
     notes: "Notes",
     subtotal: "Subtotal",
@@ -236,12 +237,15 @@ export const en = {
       `It lowers what ${invoice} charges. It gets its number and cannot be edited or undone afterwards.`,
     confirmFor: (client: string, amount: string) => `${amount} for ${client}`,
     missingTitle: "Complete this before issuing",
+    moreProblems: (count: number) => `And ${count} more`,
+    atLine: (index: number) => `Line ${index}`,
+    unreadable: "This is not a valid number",
     invalidNumber: "Check the highlighted numbers",
+    invalidRate: "Type a rate between 1 and 5",
     delete: "Delete draft",
     deleteTitle: "Delete this draft?",
     deleteText: "It has no number yet, so nothing is lost from your records.",
     deleted: "Draft deleted",
-    completeCompany: "Complete your business details",
   },
   findings: {
     issuerName: "Your business name is missing",
@@ -274,6 +278,9 @@ export const en = {
     download: "Download PDF",
     recordPayment: "Record payment",
     recordRefund: "Record refund",
+    prepaidText: (date: string) =>
+      `This invoice says you were paid on ${date}, but no payment is recorded. Until you do, it stays open and out of your tax report.`,
+    recordPrepayment: "Record the prepayment",
     duplicate: "Duplicate",
     credit: "Create credit note",
     stopSharing: "Turn off public link",
@@ -463,6 +470,8 @@ export const en = {
     defaultsText: "You can change them on each invoice.",
     terms: "Days to pay",
     footer: "Footer",
+    rateHint:
+      "To convert prices between currencies. Your tax report always uses the official 1.79.",
     footerHint: "A short line at the bottom of every page",
     paymentPlaceholder: "Bank, account number and name",
     regime: "Regime",
@@ -503,6 +512,14 @@ export const en = {
     draftNotice:
       "Base document. A lawyer admitted in Aruba should review it before the public launch.",
     save: "Save a copy",
+  },
+  conflict: {
+    title: "Another window changed this too",
+    text: "Choose what to keep in these fields before you save:",
+    savedValue: (field: string, value: string) => `${field}, now saved as "${value}"`,
+    empty: "empty",
+    keepMine: "Keep what I typed",
+    takeSaved: "Use what is saved",
   },
   leave: {
     title: "Leave without saving?",

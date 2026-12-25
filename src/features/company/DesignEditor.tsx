@@ -180,7 +180,7 @@ export function AccentPicker({
     <View style={styles.group}>
       {text === undefined ? null : <Text variant="label">{s.accent}</Text>}
       <View style={styles.wrapTight}>
-        <RadioGroup label={s.accent} style={styles.wrapTight}>
+        <RadioGroup label={s.accent} style={styles.swatches}>
           {ACCENTS.map((accent, index) => {
             const selected = accent.toLowerCase() === value.toLowerCase();
             return (
@@ -227,6 +227,7 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: space.lg },
   templates: { flexDirection: "row", gap: space.md, maxWidth: 380 },
   wrapTight: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm },
+  swatches: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
   logoRow: { flexDirection: "row", alignItems: "center", gap: space.lg },
   logoBox: {
     width: 104,

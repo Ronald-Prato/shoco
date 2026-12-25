@@ -3,22 +3,16 @@ import type { FunctionArgs } from "convex/server";
 import type { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { addDays } from "@shared/dates";
-import type {
-  ClientSnapshot,
-  Currency,
-  DocumentLanguage,
-  InvoiceDocument,
-  Line,
+import {
+  awgRateOf,
+  type ClientSnapshot,
+  type Currency,
+  type DocumentLanguage,
+  type InvoiceDocument,
+  type Line,
 } from "@shared/invoice/model";
 import { computeTotals, withinLimit } from "@shared/invoice/totals";
-import {
-  centsToInput,
-  convert,
-  parseMoney,
-  parsePercent,
-  parseQuantity,
-  RATE_SCALE,
-} from "@shared/money";
+import { centsToInput, convert, parseMoney, parsePercent, parseQuantity } from "@shared/money";
 import type { Company } from "@/features/company/CompanyContext";
 import { newKey } from "@/lib/key";
 
@@ -40,7 +34,6 @@ export type EditorForm = {
   dueDate: string;
   prepaidDate: string;
   currency: Currency;
-  rate: string;
   language: DocumentLanguage;
   lines: LineForm[];
   discount: string;
@@ -56,8 +49,6 @@ export function emptyLine(): LineForm {
   return { id: newKey(), description: "", quantity: "1", price: "", exempt: false };
 }
 
-const rateToInput = (rate: number) => String(rate / RATE_SCALE);
-
 export function newForm(company: Company, today: string, clientId?: Id<"clients">): EditorForm {
   const { invoicing } = company;
   return {
@@ -67,7 +58,6 @@ export function newForm(company: Company, today: string, clientId?: Id<"clients"
     dueDate: addDays(today, invoicing.termsDays),
     prepaidDate: "",
     currency: invoicing.currency,
-    rate: rateToInput(invoicing.usdRate),
     language: invoicing.language,
     lines: [emptyLine()],
     discount: "",
@@ -79,7 +69,7 @@ export function newForm(company: Company, today: string, clientId?: Id<"clients"
   };
 }
 
-export function formFromDraft(draft: DraftInput, company: Company): EditorForm {
+export function formFromDraft(draft: DraftInput): EditorForm {
   return {
     clientId: draft.clientId,
     issueDate: draft.issueDate,
@@ -87,7 +77,6 @@ export function formFromDraft(draft: DraftInput, company: Company): EditorForm {
     dueDate: draft.dueDate ?? "",
     prepaidDate: draft.prepaidDate ?? "",
     currency: draft.currency,
-    rate: rateToInput(draft.currency === "USD" ? draft.awgRate : company.invoicing.usdRate),
     language: draft.language,
     lines: draft.lines.map((line) => ({
       id: newKey(),
@@ -105,29 +94,8 @@ export function formFromDraft(draft: DraftInput, company: Company): EditorForm {
   };
 }
 
-export function parseRate(rate: string): number | null {
-  const value = Number(rate.trim().replace(",", "."));
-  const scaled = Math.round(value * RATE_SCALE);
-  return scaled >= RATE_SCALE && scaled <= 5 * RATE_SCALE ? scaled : null;
-}
-
-const invalidText = (text: string, parse: (text: string) => number | null) =>
-  text.trim() !== "" && parse(text) === null;
-
-/** Fields whose text is not a number. An empty one is not wrong yet, only incomplete. */
-export const isInvalid = {
-  quantity: (text: string) => invalidText(text, parseQuantity),
-  price: (text: string) => invalidText(text, parseMoney),
-  discount: (text: string) => invalidText(text, parsePercent),
-  rate: (text: string) => parseRate(text) === null,
-  /** A line whose amount is above the largest one allowed. */
-  amount: (line: LineForm) => !withinLimit([toLine(line)]),
-};
-
-/** The same form in another currency, with its prices converted at its rate. */
-export function convertPrices(form: EditorForm, to: Currency): EditorForm {
-  const awgRate = parseRate(form.rate);
-  if (awgRate === null) return form;
+/** The same form in another currency, with its prices converted. */
+export function convertPrices(form: EditorForm, to: Currency, awgRate: number): EditorForm {
   const lines = form.lines.map((line) => {
     const cents = parseMoney(line.price);
     if (cents === null) return line;
@@ -136,15 +104,29 @@ export function convertPrices(form: EditorForm, to: Currency): EditorForm {
   return { ...form, currency: to, lines };
 }
 
-export function hasInvalidNumber(form: EditorForm): boolean {
-  return (
-    form.lines.some(
-      (line) =>
-        isInvalid.quantity(line.quantity) || isInvalid.price(line.price) || isInvalid.amount(line),
-    ) ||
-    isInvalid.discount(form.discount) ||
-    (form.currency === "USD" && isInvalid.rate(form.rate))
-  );
+type InvalidNumber = {
+  field: "quantity" | "unitPrice" | "discount";
+  /** From zero, for a field of a line. */
+  line?: number;
+  /** It can be read, but the amount of its line is above the largest one allowed. */
+  tooLarge?: boolean;
+};
+
+/** An empty text is not wrong yet, only incomplete. */
+const unreadable = (text: string, parse: (text: string) => number | null) =>
+  text.trim() !== "" && parse(text) === null;
+
+export function invalidNumbers(form: EditorForm): InvalidNumber[] {
+  const invalid: InvalidNumber[] = [];
+  form.lines.forEach((line, index) => {
+    if (unreadable(line.quantity, parseQuantity)) invalid.push({ field: "quantity", line: index });
+    if (unreadable(line.price, parseMoney)) invalid.push({ field: "unitPrice", line: index });
+    else if (!withinLimit([toLine(line)])) {
+      invalid.push({ field: "unitPrice", line: index, tooLarge: true });
+    }
+  });
+  if (unreadable(form.discount, parsePercent)) invalid.push({ field: "discount" });
+  return invalid;
 }
 
 /** Every line is fine, but together they are above the largest amount allowed. */
@@ -162,7 +144,7 @@ export function toLine(line: LineForm): Line {
   };
 }
 
-export function toDraft(form: EditorForm, company: Company): DraftInput {
+export function toDraft(form: EditorForm): DraftInput {
   return {
     clientId: form.clientId,
     issueDate: form.issueDate,
@@ -170,8 +152,6 @@ export function toDraft(form: EditorForm, company: Company): DraftInput {
     dueDate: form.dueDate || undefined,
     prepaidDate: form.prepaidDate || undefined,
     currency: form.currency,
-    awgRate:
-      form.currency === "USD" ? (parseRate(form.rate) ?? company.invoicing.usdRate) : RATE_SCALE,
     language: form.language,
     lines: form.lines.map(toLine),
     discountBps: parsePercent(form.discount) ?? 0,
@@ -192,6 +172,7 @@ export function toDocument(
 ): InvoiceDocument {
   return {
     ...draft,
+    awgRate: awgRateOf(draft.currency),
     kind: draft.creditOf ? "credit" : "invoice",
     issuer: company.issuer,
     client: client ?? { name: "", address: "" },

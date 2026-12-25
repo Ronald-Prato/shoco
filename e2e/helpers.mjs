@@ -67,6 +67,12 @@ export async function addClient(page, name = "Playa Kitchen NV", contact = {}) {
   await page.getByRole("dialog").waitFor({ state: "detached" });
 }
 
+/** From the page of the client. */
+export async function editClient(page) {
+  await button(page, "More actions").click();
+  await page.getByRole("menuitem", { name: "Edit" }).click();
+}
+
 export async function fillLine(page, number, description, quantity, price) {
   await field(page, `Description, line ${number}`).fill(description);
   await field(page, `Qty, line ${number}`).fill(quantity);

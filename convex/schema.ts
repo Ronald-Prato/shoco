@@ -139,6 +139,8 @@ export default defineSchema({
     creditReason: v.optional(v.string()),
 
     number: v.optional(v.string()),
+    /** The number in lower case, to find it however it is typed and to never repeat it. */
+    numberKey: v.optional(v.string()),
     issuedAt: v.optional(v.number()),
     /** The month of the sale. For a credit note, the month of the invoice it corrects. */
     saleMonth: v.optional(v.string()),
@@ -161,14 +163,16 @@ export default defineSchema({
   })
     .index("by_company", ["companyId"])
     .index("by_company_key", ["companyId", "key"])
-    .index("by_company_number", ["companyId", "number"])
+    .index("by_company_number", ["companyId", "numberKey"])
     .index("by_company_status_due", ["companyId", "status", "dueDate"])
     .index("by_company_issue_date", ["companyId", "issueDate"])
     .index("by_client", ["clientId"])
+    .index("by_client_status", ["clientId", "status"])
     .index("by_credited_invoice", ["creditOf.invoiceId"])
     .index("by_logo", ["logo.storageId"])
     .index("by_share_token", ["shareToken"])
     .index("by_pdf", ["pdfId", "issuedAt"])
+    /** Of lib/documents.ts, searchTextOf. */
     .searchIndex("search_text", {
       searchField: "searchText",
       filterFields: ["companyId", "status"],

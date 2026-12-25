@@ -69,7 +69,14 @@ export function TaxSettings() {
           </Text>
         </Notice>
       ) : null}
-      <SaveBar form={form} />
+      <SaveBar
+        form={form}
+        names={{
+          regime: { label: s.regime, options: s.regimes },
+          basis: { label: s.basis, options: s.bases },
+          from: { label: s.taxFrom },
+        }}
+      />
     </View>
   );
 }

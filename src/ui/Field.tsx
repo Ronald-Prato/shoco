@@ -5,6 +5,8 @@ import { Text } from "./Text";
 import { color, CONTROL_HEIGHT, font, radius, space } from "./theme";
 
 type FrameProps = {
+  /** Of the control. */
+  id?: string;
   label: string;
   hint?: string;
   error?: string;
@@ -13,8 +15,9 @@ type FrameProps = {
 };
 
 /** Label, control and message, wired together for screen readers. */
-export function FieldFrame({ label, hint, error, optional, children }: FrameProps) {
-  const id = useId();
+export function FieldFrame({ id: given, label, hint, error, optional, children }: FrameProps) {
+  const generated = useId();
+  const id = given ?? generated;
   const messageId = `${id}-message`;
   const message = error ?? hint;
   return (
@@ -53,9 +56,9 @@ export type TextFieldProps = Omit<TextInputProps, "style" | "onChange"> & {
   prefix?: string;
 };
 
-export function TextField({ label, hint, error, optional, ...input }: TextFieldProps) {
+export function TextField({ id, label, hint, error, optional, ...input }: TextFieldProps) {
   return (
-    <FieldFrame label={label} hint={hint} error={error} optional={optional}>
+    <FieldFrame id={id} label={label} hint={hint} error={error} optional={optional}>
       {({ inputId, describedBy }) => (
         <BareInput
           {...input}

@@ -2,7 +2,7 @@ import { useMutation } from "convex/react";
 import { View } from "react-native";
 import { api } from "@convex/_generated/api";
 import { useCompany } from "@/features/company/CompanyContext";
-import { EMPTY_ISSUER, issuerComplete, IssuerForm } from "@/features/company/IssuerForm";
+import { EMPTY_ISSUER, IssuerForm, issuerValid } from "@/features/company/IssuerForm";
 import { useI18n } from "@/i18n";
 import { Text } from "@/ui/Text";
 import { space } from "@/ui/theme";
@@ -18,7 +18,7 @@ export function BusinessSettings() {
     <View style={{ maxWidth: 640, gap: space.xl }}>
       <Text tone="muted">{t.settings.businessText}</Text>
       <IssuerForm value={form.value} onChange={form.setValue} showErrors={form.changed} />
-      <SaveBar form={form} blocked={!issuerComplete(form.value)} />
+      <SaveBar form={form} names={t.issuer} blocked={!issuerValid(form.value)} />
     </View>
   );
 }

@@ -22,11 +22,13 @@ type Props = {
   currency: Currency;
   /** Positive: the customer owes it. Negative: the business has to return it. */
   balanceCents: number;
+  /** When it was received, if the invoice says so. */
+  receivedOn?: string;
   onClose: () => void;
 };
 
 /** Mounted while it is open, so every opening starts clean and gets its own request id. */
-export function PaymentDialog({ invoiceId, currency, balanceCents, onClose }: Props) {
+export function PaymentDialog({ invoiceId, currency, balanceCents, receivedOn, onClose }: Props) {
   const { t, locale } = useI18n();
   const p = t.payment;
   const { notify } = useToast();
@@ -36,7 +38,7 @@ export function PaymentDialog({ invoiceId, currency, balanceCents, onClose }: Pr
   const [requestId] = useState(newKey);
   const [limit] = useState(Math.abs(balanceCents));
   const [amount, setAmount] = useState(centsToInput(limit));
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(receivedOn ?? today);
   const [method, setMethod] = useState<PaymentMethod>("bank");
   const [reference, setReference] = useState("");
   const amountCents = parseMoney(amount);

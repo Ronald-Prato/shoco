@@ -4,8 +4,9 @@ import { View } from "react-native";
 import { api } from "@convex/_generated/api";
 import type { Doc, Id } from "@convex/_generated/dataModel";
 import type { ClientSnapshot, Currency } from "@shared/invoice/model";
-import { formatMoney } from "@shared/money";
+import { formatMoney, rateToInput } from "@shared/money";
 import { ClientDialog } from "@/features/clients/ClientDialog";
+import { useCompany } from "@/features/company/CompanyContext";
 import { useI18n } from "@/i18n";
 import { useDebounced } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
@@ -92,6 +93,7 @@ export function ItemPicker({
   onClose: () => void;
 }) {
   const { t, locale } = useI18n();
+  const { usdRate } = useCompany().invoicing;
   const [search, setSearch] = useState("");
   const { results, status, loadMore } = usePaginatedQuery(
     api.items.list,
@@ -125,7 +127,7 @@ export function ItemPicker({
       )}
       {results.some((item) => item.currency !== currency) ? (
         <Text variant="small" tone="muted">
-          {t.editor.savedItemsText(currency)}
+          {t.editor.savedItemsText(currency, rateToInput(usdRate))}
         </Text>
       ) : null}
       <LoadMore status={status} loadMore={loadMore} />

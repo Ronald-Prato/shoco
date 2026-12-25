@@ -1,54 +1,69 @@
+import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { useI18n } from "@/i18n";
 import { useLeaveGuard } from "@/lib/leaveGuard";
 import { Button } from "@/ui/Button";
+import { ConflictNotice, type FieldNames } from "@/ui/ConflictNotice";
 import { LeaveDialog } from "@/ui/LeaveDialog";
+import { PageDock } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { color, radius, space } from "@/ui/theme";
 import type { SettingsForm } from "./useSettingsForm";
 
 /**
- * Nothing in the settings is saved until this bar says so. It stays in view while
+ * Nothing in the settings is saved until this bar says so. It stays below the page while
  * there are changes, and asks before leaving would lose them.
  */
-export function SaveBar({
+export function SaveBar<Value extends object>({
   form,
+  names,
   blocked = false,
 }: {
-  form: Pick<SettingsForm<object>, "changed" | "saving" | "submit" | "discard">;
+  form: SettingsForm<Value>;
+  /** For the fields that another window changed too. */
+  names: FieldNames<Value>;
   /** Something in the form has to be corrected first. */
   blocked?: boolean;
 }) {
   const { t } = useI18n();
   const s = t.settings;
-  const guard = useLeaveGuard(form.changed);
-  if (!form.changed) return null;
+  const { changed } = form;
+  const asking = form.conflicts.length > 0;
+  const guard = useLeaveGuard(changed);
+  // The page gets shorter, maybe by the field that is being edited.
+  useEffect(() => {
+    if (changed) document.activeElement?.scrollIntoView({ block: "nearest" });
+  }, [changed, asking]);
+  if (!changed) return null;
   return (
-    <View style={styles.bar}>
-      <Text variant="strong" tone="inverse" style={styles.text} live>
-        {s.unsaved}
-      </Text>
-      <View style={styles.actions}>
-        <Button small kind="secondary" label={s.discard} onPress={form.discard} />
-        <Button
-          small
-          kind="brand"
-          label={t.common.save}
-          onPress={form.submit}
-          loading={form.saving}
-          disabled={blocked}
-        />
-      </View>
+    <PageDock>
+      {asking ? (
+        <ConflictNotice form={form} names={names} />
+      ) : (
+        <View style={styles.bar}>
+          <Text variant="strong" tone="inverse" style={styles.text} live>
+            {s.unsaved}
+          </Text>
+          <View style={styles.actions}>
+            <Button small kind="secondary" label={s.discard} onPress={form.discard} />
+            <Button
+              small
+              kind="brand"
+              label={t.common.save}
+              onPress={form.submit}
+              loading={form.saving}
+              disabled={blocked}
+            />
+          </View>
+        </View>
+      )}
       <LeaveDialog guard={guard} />
-    </View>
+    </PageDock>
   );
 }
 
 const styles = StyleSheet.create({
   bar: {
-    position: "sticky" as never,
-    bottom: space.lg,
-    zIndex: 1,
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
@@ -58,7 +73,6 @@ const styles = StyleSheet.create({
     paddingLeft: space.lg,
     borderRadius: radius.md + 2,
     backgroundColor: color.ink,
-    boxShadow: "0 12px 32px rgba(19, 33, 30, 0.24)",
   },
   text: { flexShrink: 1 },
   actions: { flexDirection: "row", gap: space.sm, marginLeft: "auto" },

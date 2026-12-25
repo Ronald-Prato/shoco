@@ -9,7 +9,7 @@ import { CompanyProvider } from "@/features/company/CompanyContext";
 import { DesignEditor } from "@/features/company/DesignEditor";
 import {
   EMPTY_ISSUER,
-  issuerComplete,
+  issuerValid,
   type IssuerFields,
   IssuerForm,
 } from "@/features/company/IssuerForm";
@@ -114,7 +114,7 @@ function BusinessStep({ email }: { email: string }) {
   const [attempted, setAttempted] = useState(false);
   const [submit, busy] = useTask(async () => {
     setAttempted(true);
-    if (!issuerComplete(issuer) || !accepted) return;
+    if (!issuerValid(issuer) || !accepted) return;
     await acceptTerms({ version: TERMS_VERSION });
     // The new business makes the route show the next step.
     await create({ issuer });

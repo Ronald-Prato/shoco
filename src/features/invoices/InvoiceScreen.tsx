@@ -15,7 +15,7 @@ import { useTask, useToday, useWide } from "@/lib/hooks";
 import { newKey } from "@/lib/key";
 import { Button, IconButton } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/Dialog";
-import { Loading } from "@/ui/Feedback";
+import { Loading, Notice } from "@/ui/Feedback";
 import { Headline } from "@/ui/Headline";
 import { Icon } from "@/ui/Icon";
 import { LoadMore } from "@/ui/LoadMore";
@@ -47,13 +47,16 @@ export function InvoiceScreen() {
 }
 
 function IssuedInvoice({ invoice }: { invoice: Detail }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const wide = useWide();
   const { issued } = useLocalSearchParams<{ issued?: string }>();
-  const [open, setOpen] = useState<"share" | "payment" | null>(null);
+  const [open, setOpen] = useState<"share" | "payment" | "prepayment" | null>(null);
   const number = invoice.number ?? "";
   // One main action at a time: send it first, then wait for the money.
   const shareFirst = Boolean(issued) || invoice.balanceCents === 0;
+  // The document says that it was prepaid, but no money was counted.
+  const unrecorded =
+    invoice.paidCents === 0 && invoice.balanceCents > 0 ? invoice.document.prepaidDate : undefined;
   const [download, downloading] = useTask(async () => {
     saveFile(await loadPdf(invoice), pdfFileName(invoice.document));
   });
@@ -95,6 +98,19 @@ function IssuedInvoice({ invoice }: { invoice: Detail }) {
           </View>
         </View>
       ) : null}
+      {unrecorded ? (
+        <Notice tone="warning">
+          <Text>{t.invoice.prepaidText(formatDate(unrecorded, locale))}</Text>
+          <View style={styles.noticeAction}>
+            <Button
+              small
+              kind="secondary"
+              label={t.invoice.recordPrepayment}
+              onPress={() => setOpen("prepayment")}
+            />
+          </View>
+        </Notice>
+      ) : null}
       <View style={wide ? styles.columns : styles.stack}>
         <View style={wide ? styles.side : undefined}>
           <Money invoice={invoice} quiet={shareFirst} onRecord={() => setOpen("payment")} />
@@ -118,11 +134,12 @@ function IssuedInvoice({ invoice }: { invoice: Detail }) {
           onClose={() => setOpen(null)}
         />
       ) : null}
-      {open === "payment" ? (
+      {open === "payment" || open === "prepayment" ? (
         <PaymentDialog
           invoiceId={invoice._id}
           currency={invoice.currency}
           balanceCents={invoice.balanceCents}
+          receivedOn={open === "prepayment" ? unrecorded : undefined}
           onClose={() => setOpen(null)}
         />
       ) : null}
@@ -360,6 +377,7 @@ function History({ invoice }: { invoice: Detail }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   back: { alignSelf: "flex-start", marginLeft: -space.md, marginBottom: -space.md },
+  noticeAction: { alignSelf: "flex-start", paddingTop: space.xs },
   issued: {
     flexDirection: "row",
     alignItems: "center",

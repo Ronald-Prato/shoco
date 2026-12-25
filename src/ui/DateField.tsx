@@ -4,6 +4,7 @@ import { color } from "./theme";
 import { control } from "./webControl";
 
 export function DateField({
+  id,
   label,
   hint,
   error,
@@ -14,7 +15,7 @@ export function DateField({
   onChange,
 }: DateFieldProps) {
   return (
-    <FieldFrame label={label} hint={hint} error={error} optional={optional}>
+    <FieldFrame id={id} label={label} hint={hint} error={error} optional={optional}>
       {({ inputId, describedBy }) => (
         <input
           id={inputId}

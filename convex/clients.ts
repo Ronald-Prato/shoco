@@ -2,6 +2,7 @@ import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { vClientSnapshot } from "../shared/invoice/model";
 import { companyMutation, companyQuery, getOwned } from "./lib/functions";
+import { searchTextOf } from "./lib/documents";
 import * as input from "./lib/input";
 
 export const list = companyQuery({
@@ -53,7 +54,18 @@ export const update = companyMutation({
   handler: async (ctx, { id, ...change }) => {
     const { name, address, email, phone, taxId } = await getOwned(ctx, "clients", id);
     const current = { name, address, email, phone, taxId };
-    await ctx.db.patch("clients", id, input.client(input.changed(current, change)));
+    const client = input.client(input.changed(current, change));
+    await ctx.db.patch("clients", id, client);
+    if (client.name === name) return null;
+    const drafts = ctx.db
+      .query("invoices")
+      .withIndex("by_client_status", (q) => q.eq("clientId", id).eq("status", "draft"));
+    for await (const draft of drafts) {
+      // The draft of a credit note keeps the client that its invoice named.
+      if (draft.client) continue;
+      const searchText = searchTextOf(client.name, draft);
+      await ctx.db.patch("invoices", draft._id, { searchText });
+    }
     return null;
   },
 });

@@ -5,6 +5,7 @@ import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
 import { convexTest } from "convex-test";
 import { PDFDocument } from "pdf-lib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { documentFacts } from "../shared/invoice/facts";
 import { TERMS_VERSION } from "../shared/legal";
 import { api, components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -69,7 +70,6 @@ function draft(clientId: Id<"clients">, overrides: Record<string, unknown> = {})
     supplyDate: "2026-12-01",
     dueDate: "2026-12-10",
     currency: "AWG" as const,
-    awgRate: 10_000,
     language: "en" as const,
     lines: [
       {
@@ -322,6 +322,61 @@ describe("issuing", () => {
     expect(await find("INV-99999")).toEqual([]);
     expect(await find("INV-00002", { status: "paid" })).toEqual([]);
     expect(await find("Playa")).toHaveLength(3);
+
+    // Also with the prefixes that were used before.
+    const before = await numbering(user);
+    const after = { ...before, prefix: "Zon-" };
+    await user.mutation(api.companies.updateInvoicing, { before, after });
+    await issue(user, clientId);
+    expect(await find("zon-00004")).toEqual(["Zon-00004"]);
+    expect(await find("inv-00002")).toEqual(["INV-00002"]);
+    expect(await find("INV-99999")).toEqual([]);
+  });
+
+  it("finds a draft by the new name of its client", async () => {
+    const { user, clientId } = await business(backend());
+    await issue(user, clientId);
+    await user.mutation(api.invoices.saveDraft, {
+      key: key(),
+      base: null,
+      draft: draft(clientId, { reference: "PO-77" }),
+    });
+    await user.mutation(api.clients.update, {
+      id: clientId,
+      before: CLIENT,
+      after: { ...CLIENT, name: "Renamed NV" },
+    });
+    const find = async (search: string) => {
+      const args = { search, paginationOpts: FIRST_PAGE };
+      return (await user.query(api.invoices.list, args)).page.map(({ status }) => status);
+    };
+    expect(await find("Renamed")).toEqual(["draft"]);
+    expect(await find("PO-77")).toEqual(["draft"]);
+    // What was issued keeps the name that it prints.
+    expect(await find("Playa")).toEqual(["open"]);
+  });
+
+  it("never keeps details that no document could print", async () => {
+    const { user, clientId } = await business(backend());
+    const before = await numbering(user);
+    const after = { ...before, footer: "Danki 🦉" };
+    await expect(user.mutation(api.companies.updateInvoicing, { before, after })).rejects.toThrow(
+      "footer",
+    );
+    const { issuer } = await user.query(api.companies.get, {});
+    await expect(
+      user.mutation(api.companies.updateIssuer, {
+        before: issuer,
+        after: { ...issuer, tradeName: "Shoco 🦉" },
+      }),
+    ).rejects.toThrow("tradeName");
+    await expect(
+      user.mutation(api.clients.update, {
+        id: clientId,
+        before: CLIENT,
+        after: { ...CLIENT, address: "Noord 🌴" },
+      }),
+    ).rejects.toThrow("address");
   });
 
   it("asks for a description that prints something and for a price", async () => {
@@ -352,6 +407,7 @@ describe("issuing", () => {
       { creditPrefix: "INV-\u200b" },
       { creditPrefix: "INV\u2010" },
       { creditPrefix: "INV  A" },
+      { creditPrefix: "inv-" },
       { creditPrefix: " " },
     ]) {
       await expect(
@@ -464,9 +520,12 @@ describe("payments", () => {
     expect(await overview(user)).toMatchObject({ outstandingCents: 100_000, openCount: 1 });
   });
 
-  it("reports dollars in florins", async () => {
+  it("reports dollars at the official rate, whatever the prices were converted at", async () => {
     const { user, clientId } = await business(backend());
-    const { id } = await issue(user, clientId, { currency: "USD", awgRate: 17_900 });
+    const before = await numbering(user);
+    const after = { ...before, usdRate: 18_000 };
+    await user.mutation(api.companies.updateInvoicing, { before, after });
+    const { id } = await issue(user, clientId, { currency: "USD" });
     expect((await overview(user)).outstandingCents).toBe(179_000);
     await pay(user, id, 100_000);
     expect((await december(user)).turnoverCents).toBe(179_000);
@@ -716,12 +775,23 @@ describe("credit notes", () => {
       unitPriceCents: 1002,
       taxCategory: "taxable",
     };
-    const usd = { currency: "USD", awgRate: 17_900, lines: [part, part] };
+    const usd = { currency: "USD", lines: [part, part] };
     const { id } = await issue(user, clientId, usd);
     expect(await reported(user)).toEqual({ turnover: 3587, taxable: 3587 });
-    await credit(user, id, (index) => index === 0);
-    await credit(user, id, (index) => index === 1);
+    const notes = [
+      await credit(user, id, (index) => index === 0),
+      await credit(user, id, (index) => index === 1),
+    ];
     expect(await reported(user)).toEqual({ turnover: 0, taxable: 0 });
+    // Each one prints the florins that it took off, not a conversion of its own.
+    const printed = notes.map(async (note) => {
+      const issued = await user.query(api.invoices.get, { id: note.id });
+      return documentFacts(issued!.document).remarks[0];
+    });
+    expect(await Promise.all(printed)).toEqual([
+      expect.stringContaining("17.94"),
+      expect.stringContaining("17.93"),
+    ]);
   });
 
   it("is made out to the client on the invoice, and never dated before it", async () => {
@@ -742,7 +812,7 @@ describe("credit notes", () => {
 
   it("never turns into an invoice, even if its draft was deleted meanwhile", async () => {
     const { user, clientId } = await business(backend());
-    const usd = { currency: "USD", awgRate: 17_900 };
+    const usd = { currency: "USD" };
     const { id } = await issue(user, clientId, usd);
     const creditKey = key();
     await user.mutation(api.invoices.startCredit, { id, key: creditKey });
@@ -757,7 +827,7 @@ describe("credit notes", () => {
     await user.mutation(api.invoices.deleteDraft, { key: creditKey, base: version });
 
     // Kept from another window, with details that are not up to the draft.
-    const base = await save(null, { clientId: undefined, currency: "AWG", awgRate: 10_000 });
+    const base = await save(null, { clientId: undefined, currency: "AWG" });
     const draft = { ...input, creditReason: "Not delivered" };
     const note = await user.mutation(api.invoices.issue, { key: creditKey, base, draft });
     expect(note.number).toBe("CN-00001");

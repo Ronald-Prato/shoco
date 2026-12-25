@@ -22,6 +22,8 @@ const LOOKS: Record<Kind, Look> = {
 };
 
 type ButtonProps = {
+  /** To move the focus here from somewhere else. */
+  id?: string;
   label: string;
   kind?: Kind;
   icon?: IconName;
@@ -38,6 +40,7 @@ type ButtonProps = {
 export type WebState = { pressed: boolean; hovered?: boolean };
 
 export function Button({
+  id,
   label,
   kind = "primary",
   icon,
@@ -52,6 +55,7 @@ export function Button({
   const off = disabled || loading;
   const button = (
     <Pressable
+      id={id}
       role={href ? "link" : "button"}
       aria-busy={loading}
       disabled={off}

@@ -197,8 +197,8 @@ export const es: Dictionary = {
     removeLine: (index) => `Quitar la línea ${index}`,
     line: (index) => `línea ${index}`,
     savedItems: "Productos guardados",
-    savedItemsText: (currency) =>
-      `Los precios en otra moneda se convierten a ${currency} al cambio de la factura.`,
+    savedItemsText: (currency, rate) =>
+      `Los precios en otra moneda se convierten a ${currency} a ${rate} florines por dólar.`,
     noSavedItems: "Los productos que guardes aparecerán aquí para usarlos con un toque.",
     exempt: "Exento de BBO/BAVP/BAZV",
     someExempt: "Algunas líneas están exentas de BBO/BAVP/BAZV",
@@ -219,11 +219,13 @@ export const es: Dictionary = {
       `Esta factura ya tiene precios. ¿Los convertimos a ${currency} o dejamos los números como están?`,
     convertPrices: "Convertir precios",
     keepPrices: "Dejar los números",
-    rateHint: "Se usa en tu informe de impuestos",
+    rateHint:
+      "Solo para estos precios. Tu informe de impuestos usa siempre el cambio oficial, 1,79.",
     reference: "Referencia",
     referenceHint: "Por ejemplo, una orden de compra",
     prepaidDate: "Fecha del anticipo",
-    prepaidHint: "Solo si se pagó antes de la fecha de la factura",
+    prepaidHint:
+      "Si te pagaron antes de la fecha de la factura. Solo se imprime: registra el cobro después de emitir.",
     paymentInstructions: "Datos de pago",
     notes: "Notas",
     subtotal: "Subtotal",
@@ -237,12 +239,15 @@ export const es: Dictionary = {
       `Reduce lo que cobra ${invoice}. Recibe su número y después no se puede editar ni deshacer.`,
     confirmFor: (client, amount) => `${amount} para ${client}`,
     missingTitle: "Completa esto antes de emitir",
+    moreProblems: (count) => `Y ${count} más`,
+    atLine: (index) => `Línea ${index}`,
+    unreadable: "No es un número válido",
     invalidNumber: "Revisa los números marcados",
+    invalidRate: "Escribe un cambio entre 1 y 5",
     delete: "Eliminar borrador",
     deleteTitle: "¿Eliminar este borrador?",
     deleteText: "Aún no tiene número, así que no se pierde nada de tus registros.",
     deleted: "Borrador eliminado",
-    completeCompany: "Completa los datos de tu negocio",
   },
   findings: {
     issuerName: "Falta el nombre de tu negocio",
@@ -275,6 +280,9 @@ export const es: Dictionary = {
     download: "Descargar PDF",
     recordPayment: "Registrar cobro",
     recordRefund: "Registrar reembolso",
+    prepaidText: (date) =>
+      `Esta factura dice que te pagaron el ${date}, pero no hay ningún cobro registrado. Hasta que lo registres sigue pendiente y no cuenta en tus impuestos.`,
+    recordPrepayment: "Registrar el anticipo",
     duplicate: "Duplicar",
     credit: "Crear nota de crédito",
     stopSharing: "Desactivar enlace público",
@@ -463,6 +471,8 @@ export const es: Dictionary = {
     defaultsText: "Puedes cambiarlos en cada factura.",
     terms: "Días para pagar",
     footer: "Pie de página",
+    rateHint:
+      "Para convertir precios entre monedas. Tu informe de impuestos usa siempre el cambio oficial, 1,79.",
     footerHint: "Una línea corta al final de cada página",
     paymentPlaceholder: "Banco, número de cuenta y titular",
     regime: "Régimen",
@@ -504,6 +514,14 @@ export const es: Dictionary = {
     draftNotice:
       "Documento base. Debe revisarlo un abogado habilitado en Aruba antes del lanzamiento público.",
     save: "Guardar una copia",
+  },
+  conflict: {
+    title: "Otra ventana también cambió esto",
+    text: "Elige qué se queda en estos campos antes de guardar:",
+    savedValue: (field, value) => `${field}: ahora está guardado «${value}»`,
+    empty: "vacío",
+    keepMine: "Dejar lo que escribí",
+    takeSaved: "Usar lo guardado",
   },
   leave: {
     title: "¿Salir sin guardar?",

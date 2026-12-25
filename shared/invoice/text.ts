@@ -38,10 +38,12 @@ export function sanitize(text: string, family: FontFamily): string {
     .join("");
 }
 
-/** The characters that would print as a question mark, once each. */
-export function unprintable(text: string, family: FontFamily): string[] {
-  const widths = metricsFor(family, "regular");
-  return [...new Set(characters(text).filter((char) => printable(char, widths) === null))];
+/** The characters that would print as a question mark, in one font or in any of them. */
+export function unprintable(text: string, family?: FontFamily): string[] {
+  const families: FontFamily[] = family ? [family] : ["sans", "serif"];
+  const missing = (char: string) =>
+    families.some((name) => printable(char, metricsFor(name, "regular")) === null);
+  return [...new Set(characters(text).filter(missing))];
 }
 
 export function measure(
