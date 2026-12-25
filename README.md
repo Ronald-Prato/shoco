@@ -62,8 +62,8 @@ backend and the production build at http://localhost:4173, with a test sign-in.
 - **Nothing is saved over what somebody else changed.** A draft is saved on the exact version
   it was typed on, and a draft that was deleted and kept again is another one. If another window
   saved meanwhile, the editor asks which version to keep. Settings, clients and items send what
-  they started from and what they became (`shared/changes.ts`): only the edited fields change,
-  and the same field edited twice is refused.
+  they started from and what they became (`shared/changes.ts`): only the edited fields change.
+  For a field that both windows edited, the form asks which value stays (`useSyncedForm`).
 - **Totals are kept, not recomputed.** `lib/ledger.ts` updates a few rows per month, and the
   Convex aggregate component keeps what is owed sorted by due date. The dashboard is exact
   and costs the same with ten invoices or ten thousand.
@@ -74,6 +74,10 @@ backend and the production build at http://localhost:4173, with a test sign-in.
   invoiced, so changing between the cash and the invoice basis neither loses nor repeats it.
   See `saleMonthsOn` in `shared/tax.ts`.
 - **Money is whole cents.** Quantities are thousandths and rates ten-thousandths.
+- **There are two rates for the dollar.** Documents and tax reports always use the 1.79 of the
+  tax office (`awgRateOf`). The one in the settings only converts prices.
+- **Problems lead to their field.** `checkDocument` says where each one is, and the editor
+  turns it into the message under the field and the entry of the list (`editor/problems.ts`).
 - **Every company function goes through `companyQuery` or `companyMutation`.** They load
   the business of the signed-in user. ESLint forbids the raw builders.
 - **Web first.** The browser-only code is in `src/lib/browser.ts`, `Select`, `DateField` and

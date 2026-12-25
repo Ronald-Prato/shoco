@@ -2,6 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { DesignEditor } from "@/features/company/DesignEditor";
 import { SamplePreview } from "@/features/company/SamplePreview";
 import { type Design, designComplete, useDesign } from "@/features/company/useDesign";
+import { useI18n } from "@/i18n";
 import { useWide } from "@/lib/hooks";
 import { color, radius, space } from "@/ui/theme";
 import { SaveBar } from "./SaveBar";
@@ -14,6 +15,8 @@ const nested = ({ logo, accentText, ...branding }: ReturnType<typeof flat>): Des
 };
 
 export function DesignSettings() {
+  const { t } = useI18n();
+  const s = t.settings;
   const wide = useWide();
   const { saved, save } = useDesign();
   const form = useSettingsForm(flat(saved), ({ before, after }) =>
@@ -24,7 +27,20 @@ export function DesignSettings() {
     <View style={wide ? styles.columns : styles.stack}>
       <View style={[styles.stack, wide && styles.flex]}>
         <DesignEditor value={design} onChange={(next) => form.setValue(flat(next))} />
-        <SaveBar form={form} blocked={!designComplete(design)} />
+        <SaveBar
+          form={form}
+          names={{
+            template: { label: s.template, options: s.templates },
+            accent: { label: s.accent },
+            accentText: s.accent,
+            font: { label: s.font, options: s.fonts },
+            logoSize: { label: s.logoSize, options: s.logoSizes },
+            paper: { label: s.paper, options: s.papers },
+            showTaxNote: { label: s.taxNote },
+            logo: { label: s.logo },
+          }}
+          blocked={!designComplete(design)}
+        />
       </View>
       <View style={[styles.preview, wide && styles.flex]}>
         <SamplePreview design={design} />

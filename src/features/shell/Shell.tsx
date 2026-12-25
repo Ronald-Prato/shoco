@@ -24,15 +24,12 @@ const SETTINGS: Destination = { name: "settings", href: "/settings", icon: "sett
 
 export function Shell({ children }: { children: ReactNode }) {
   const wide = useWide();
-  return wide ? (
-    <View style={styles.row}>
-      <Sidebar />
+  // The page keeps its place in the tree, and what is typed in it, when a tablet turns.
+  return (
+    <View style={wide ? styles.row : styles.column}>
+      {wide ? <Sidebar /> : null}
       <View style={styles.content}>{children}</View>
-    </View>
-  ) : (
-    <View style={styles.column}>
-      <View style={styles.content}>{children}</View>
-      <TabBar />
+      {wide ? null : <TabBar />}
     </View>
   );
 }

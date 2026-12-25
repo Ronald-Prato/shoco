@@ -1,11 +1,13 @@
 import { useState } from "react";
 import type { Currency } from "@shared/invoice/model";
+import { parseRate, rateToInput } from "@shared/money";
+import { useCompany } from "@/features/company/CompanyContext";
 import { useI18n } from "@/i18n";
 import { Button } from "@/ui/Button";
 import { Dialog } from "@/ui/Dialog";
 import { TextField } from "@/ui/Field";
 import { Text } from "@/ui/Text";
-import { convertPrices, type EditorForm, isInvalid } from "./form";
+import { convertPrices, type EditorForm } from "./form";
 
 /**
  * Asks what happens to the prices when an invoice that has some changes its currency.
@@ -13,19 +15,18 @@ import { convertPrices, type EditorForm, isInvalid } from "./form";
  */
 export function CurrencyDialog({
   to,
-  rate: initialRate,
   onChange,
   onClose,
 }: {
   to: Currency;
-  rate: string;
   onChange: (update: (form: EditorForm) => EditorForm) => void;
   onClose: () => void;
 }) {
   const { t } = useI18n();
   const e = t.editor;
-  const [rate, setRate] = useState(initialRate);
-  const invalid = isInvalid.rate(rate);
+  const { invoicing } = useCompany();
+  const [text, setText] = useState(rateToInput(invoicing.usdRate));
+  const rate = parseRate(text);
   const settle = (update: (form: EditorForm) => EditorForm) => {
     onChange(update);
     onClose();
@@ -44,8 +45,8 @@ export function CurrencyDialog({
           />
           <Button
             label={e.convertPrices}
-            disabled={invalid}
-            onPress={() => settle((form) => convertPrices({ ...form, rate }, to))}
+            disabled={rate === null}
+            onPress={() => rate && settle((form) => convertPrices(form, to, rate))}
           />
         </>
       }
@@ -53,10 +54,11 @@ export function CurrencyDialog({
       <Text>{e.currencyText(to)}</Text>
       <TextField
         label={e.rate}
-        value={rate}
-        onChangeText={setRate}
+        hint={e.rateHint}
+        value={text}
+        onChangeText={setText}
         inputMode="decimal"
-        error={invalid ? e.invalidNumber : undefined}
+        error={rate === null ? e.invalidRate : undefined}
       />
     </Dialog>
   );

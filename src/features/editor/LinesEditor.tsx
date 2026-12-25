@@ -1,28 +1,27 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import type { Finding } from "@shared/invoice/compliance";
 import type { Currency } from "@shared/invoice/model";
 import { LIMITS } from "@shared/limits";
 import { centsToInput, convert, formatAmount, lineTotal } from "@shared/money";
+import { useCompany } from "@/features/company/CompanyContext";
 import { useI18n } from "@/i18n";
 import { Button, IconButton } from "@/ui/Button";
 import { Checkbox } from "@/ui/Choice";
 import { BareInput } from "@/ui/Field";
 import { Text } from "@/ui/Text";
 import { color, space } from "@/ui/theme";
-import { emptyLine, isInvalid, type LineForm, toLine } from "./form";
+import { emptyLine, type LineForm, toLine } from "./form";
 import { ItemPicker } from "./Pickers";
+import { controlId, type Problem, type ProblemField } from "./problems";
 
 type Props = {
   lines: LineForm[];
   onChange: (lines: LineForm[]) => void;
-  /** Problems to show next to the fields, after a first attempt to issue. */
-  findings: readonly Finding[];
+  /** To show next to the fields. */
+  problems: readonly Problem[];
   /** Offers to exempt each line from the turnover taxes. */
   showExempt: boolean;
   currency: Currency;
-  /** Florins per dollar, for saved items in the other currency. */
-  usdRate: number;
   /** Of the form, in pixels. */
   width: number;
 };
@@ -34,9 +33,10 @@ const COLUMNS = { quantity: 76, price: 116, remove: 40 };
 const DESCRIPTION_WIDTH = 180;
 
 export function LinesEditor(props: Props) {
-  const { lines, onChange, findings, showExempt, currency, usdRate, width } = props;
+  const { lines, onChange, problems, showExempt, currency, width } = props;
   const { t, locale } = useI18n();
   const e = t.editor;
+  const { usdRate } = useCompany().invoicing;
   const [picking, setPicking] = useState(false);
   // Every row gives the amounts the room that the longest one needs.
   const longest = Math.max(
@@ -84,7 +84,7 @@ export function LinesEditor(props: Props) {
           amountWidth={amountWidth}
           showExempt={showExempt}
           canRemove={lines.length > 1}
-          problems={findings.filter((finding) => finding.line === index)}
+          problems={problems.filter((problem) => problem.line === index)}
           onChange={(change) => update(index, change)}
           onRemove={() => onChange(lines.filter((_, position) => position !== index))}
         />
@@ -147,22 +147,27 @@ function LineRow({
   amountWidth: number;
   showExempt: boolean;
   canRemove: boolean;
-  problems: readonly Finding[];
+  problems: readonly Problem[];
   onChange: (change: Partial<LineForm>) => void;
   onRemove: () => void;
 }) {
   const { t, locale } = useI18n();
   const e = t.editor;
+  const messageId = useId();
   const name = (field: string) => `${field}, ${e.line(position)}`;
   const { quantityMilli, unitPriceCents } = toLine(line);
-  const has = (code: Finding["code"]) => problems.some((problem) => problem.code === code);
+  const at = (field: ProblemField) => ({
+    id: controlId(field, position - 1),
+    invalid: problems.some((problem) => problem.field === field),
+    "aria-describedby": problems.length > 0 ? messageId : undefined,
+  });
   const description = (
     <BareInput
       aria-label={name(e.description)}
       placeholder={e.description}
       value={line.description}
       onChangeText={(text) => onChange({ description: text })}
-      invalid={has("lineDescription") || has("unprintable")}
+      {...at("description")}
       multiline
       growing
       numberOfLines={1}
@@ -174,7 +179,7 @@ function LineRow({
       aria-label={name(e.quantity)}
       value={line.quantity}
       onChangeText={(text) => onChange({ quantity: text })}
-      invalid={isInvalid.quantity(line.quantity) || has("lineQuantity")}
+      {...at("quantity")}
       inputMode="decimal"
       align="right"
       selectTextOnFocus
@@ -186,7 +191,7 @@ function LineRow({
       placeholder="0.00"
       value={line.price}
       onChangeText={(text) => onChange({ price: text })}
-      invalid={isInvalid.price(line.price) || isInvalid.amount(line) || has("linePrice")}
+      {...at("unitPrice")}
       inputMode="decimal"
       align="right"
       selectTextOnFocus
@@ -211,6 +216,12 @@ function LineRow({
       </Text>
     </Checkbox>
   ) : null;
+  const message =
+    problems.length > 0 ? (
+      <Text variant="small" tone="danger" id={messageId} live>
+        {problems.map(({ text }) => text).join(" · ")}
+      </Text>
+    ) : null;
   if (roomy) {
     return (
       <View style={styles.line}>
@@ -221,6 +232,7 @@ function LineRow({
           <View style={[{ width: amountWidth }, styles.centred]}>{amount}</View>
           <View style={styles.remove}>{remove}</View>
         </View>
+        {message}
         {exempt}
       </View>
     );
@@ -253,6 +265,7 @@ function LineRow({
           <View style={[{ width: amountWidth }, styles.centred]}>{amount}</View>
         </View>
       </View>
+      {message}
       {exempt}
     </View>
   );

@@ -4,7 +4,7 @@ import { isIsoDate } from "../../shared/dates";
 import { isHexColor } from "../../shared/invoice/color";
 import { LIMITS } from "../../shared/limits";
 import type { Branding, ClientSnapshot, Issuer, Line } from "../../shared/invoice/model";
-import { isBlank } from "../../shared/invoice/text";
+import { isBlank, unprintable } from "../../shared/invoice/text";
 import { isPrefix, withinLimit } from "../../shared/invoice/totals";
 import { BPS_SCALE, MAX_CENTS, QUANTITY_SCALE } from "../../shared/money";
 import { fail } from "./errors";
@@ -22,16 +22,30 @@ export function text(value: string, field: string, max: number): string {
   return trimmed;
 }
 
-export function required(value: string, field: string, max: number): string {
-  return text(value, field, max) || fail("invalidInput", field);
-}
-
 export function optional(
   value: string | undefined,
   field: string,
   max: number,
 ): string | undefined {
   return value === undefined ? undefined : text(value, field, max) || undefined;
+}
+
+/** Goes on every document from now on, so what the PDF cannot print is refused here. */
+function printed(value: string, field: string, max: number): string {
+  if (unprintable(value).length > 0) fail("invalidInput", field);
+  return text(value, field, max);
+}
+
+export function required(value: string, field: string, max: number): string {
+  return printed(value, field, max) || fail("invalidInput", field);
+}
+
+export function printedOptional(
+  value: string | undefined,
+  field: string,
+  max: number,
+): string | undefined {
+  return value === undefined ? undefined : printed(value, field, max) || undefined;
 }
 
 export function prefix(value: string, field: string): string {
@@ -58,23 +72,23 @@ export function draftDate(value: string, field: string): string {
 export function issuer(value: Issuer): Issuer {
   return {
     legalName: required(value.legalName, "legalName", LIMITS.name),
-    tradeName: optional(value.tradeName, "tradeName", LIMITS.name),
+    tradeName: printedOptional(value.tradeName, "tradeName", LIMITS.name),
     address: required(value.address, "address", LIMITS.address),
     persoonsnummer: required(value.persoonsnummer, "persoonsnummer", LIMITS.registration),
-    kvkNumber: optional(value.kvkNumber, "kvkNumber", LIMITS.registration),
-    email: optional(value.email, "email", LIMITS.email),
-    phone: optional(value.phone, "phone", LIMITS.phone),
-    website: optional(value.website, "website", LIMITS.website),
+    kvkNumber: printedOptional(value.kvkNumber, "kvkNumber", LIMITS.registration),
+    email: printedOptional(value.email, "email", LIMITS.email),
+    phone: printedOptional(value.phone, "phone", LIMITS.phone),
+    website: printedOptional(value.website, "website", LIMITS.website),
   };
 }
 
 export function client(value: ClientSnapshot): ClientSnapshot {
   return {
     name: required(value.name, "name", LIMITS.name),
-    address: text(value.address, "address", LIMITS.address),
-    email: optional(value.email, "email", LIMITS.email),
-    phone: optional(value.phone, "phone", LIMITS.phone),
-    taxId: optional(value.taxId, "taxId", LIMITS.registration),
+    address: printed(value.address, "address", LIMITS.address),
+    email: printedOptional(value.email, "email", LIMITS.email),
+    phone: printedOptional(value.phone, "phone", LIMITS.phone),
+    taxId: printedOptional(value.taxId, "taxId", LIMITS.registration),
   };
 }
 

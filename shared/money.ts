@@ -120,6 +120,18 @@ export function parsePercent(input: string): number | null {
   return bps <= BPS_SCALE ? bps : null;
 }
 
+/** Parses florins per dollar, between 1 and 5, into ten-thousandths. */
+export function parseRate(input: string): number | null {
+  const parts = splitNumber(input, false);
+  if (!parts || parts.fraction.length > 4) return null;
+  const rate = Number(parts.whole) * RATE_SCALE + Number(parts.fraction.padEnd(4, "0"));
+  return rate >= RATE_SCALE && rate <= 5 * RATE_SCALE ? rate : null;
+}
+
+export function rateToInput(rate: number): string {
+  return String(rate / RATE_SCALE);
+}
+
 /** Editable text for an amount: no currency and no thousands separator. */
 export function centsToInput(cents: number): string {
   return (cents / 100).toFixed(2);

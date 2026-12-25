@@ -7,6 +7,7 @@ import {
   button,
   DESKTOP,
   downloadFrom,
+  editClient,
   field,
   fillLine,
   firstInvoice,
@@ -196,7 +197,7 @@ export const flows = {
     await field(page, "Notes").scrollIntoViewIfNeeded();
     await button(page, "Issue invoice").click();
     const problems = page.getByRole("alert");
-    await problems.getByText("Check the highlighted numbers").waitFor();
+    await problems.getByText("Line 1: This is not a valid number").waitFor();
     const { y } = await problems.boundingBox();
     assert.ok(y >= 0 && y < 700, `The problems are out of sight, at ${y}`);
     // Neither that nor something typed an instant before is lost with the page.
@@ -226,6 +227,10 @@ export const flows = {
     await page.getByRole("dialog").getByRole("radio", { name: "USD" }).click();
     await button(page, "Save").click();
     await page.getByText("USD 100.00").waitFor();
+    await visit(page, "/settings?section=invoicing");
+    await field(page, "Florins per dollar").fill("1.80");
+    await button(page, "Save").click();
+    await page.getByText("Saved", { exact: true }).waitFor();
 
     await visit(page, "/editor/new");
     await addClient(page);
@@ -235,6 +240,8 @@ export const flows = {
     await button(page, /More options/).click();
     await page.getByRole("radio", { name: "USD" }).click();
     const dialog = page.getByRole("dialog");
+    // The rate of the settings is only a start.
+    assert.equal(await field(dialog, "Florins per dollar").inputValue(), "1.8");
     await field(dialog, "Florins per dollar").fill("1.7925");
     await button(dialog, "Convert prices").click();
     await dialog.waitFor({ state: "detached" });
@@ -243,23 +250,36 @@ export const flows = {
     const prices = () =>
       Promise.all([1, 2, 3].map((line) => field(page, `Price, line ${line}`).inputValue()));
     assert.deepEqual(await prices(), ["100.00", "", "100.00"]);
+    await field(page, "Reference").fill("PO-77");
     await page.getByText("Draft saved").waitFor();
     await page.reload();
     // A price that nobody typed is not zero, not even after reloading.
     await field(page, "Description, line 2").waitFor();
     assert.deepEqual(await prices(), ["100.00", "", "100.00"]);
     await button(page, "Issue invoice").click();
-    await page.getByRole("alert").getByText("Add a price, or 0 if it is free").waitFor();
+    // The entry of the list leads to the field.
+    await page
+      .getByRole("alert")
+      .getByRole("button", { name: /^Line 2: Add a price/ })
+      .click();
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute("aria-label") === "Price, line 2",
+    );
     // On a phone, looking at the preview closes nothing.
     await page.setViewportSize(PHONE);
     await button(page, /More options/).click();
     await page.getByRole("radio", { name: "Preview" }).click();
     await page.getByRole("radio", { name: "Details" }).click();
-    assert.equal(await field(page, "Florins per dollar").inputValue(), "1.7925");
+    assert.equal(await field(page, "Reference").inputValue(), "PO-77");
     await page.setViewportSize(DESKTOP);
     await field(page, "Price, line 2").fill("0");
     await issue(page);
     await page.getByText("USD 200.00").first().waitFor();
+    // On paper and in the reports, a dollar is always 1.79.
+    await page
+      .getByText(/AWG 358\.00/)
+      .first()
+      .waitFor();
 
     await button(page, "Share").click();
     await page.context().setOffline(true);
@@ -309,7 +329,7 @@ export const flows = {
     await other.close();
   },
 
-  async "keeps the settings and drafts of two windows in step"({ page }) {
+  async "keeps the settings and clients of two windows in step"({ page }) {
     await signIn(page);
     await setUpBusiness(page);
     const section = "/settings?section=invoicing";
@@ -333,6 +353,55 @@ export const flows = {
     assert.equal(await field(page, "Footer").inputValue(), "");
     assert.equal(await field(page, "Days to pay").inputValue(), "15");
 
+    // With the same field, the one who saves last chooses.
+    await visit(other, section);
+    await field(other, "Footer").fill("Masha danki");
+    await field(page, "Footer").fill("Danki");
+    await field(page, "Days to pay").fill("20");
+    await button(page, "Save").click();
+    await page.getByText("Saved", { exact: true }).waitFor();
+    await other.getByText('Footer, now saved as "Danki"').waitFor();
+    assert.equal(await button(other, "Save").count(), 0);
+    await button(other, "Use what is saved").click();
+    assert.equal(await field(other, "Footer").inputValue(), "Danki");
+    await button(other, "Save").waitFor({ state: "detached" });
+    await field(page, "Footer").fill("Danki 1");
+    await field(other, "Footer").fill("Danki 2");
+    await button(page, "Save").click();
+    await button(other, "Keep what I typed").click();
+    await button(other, "Save").click();
+    await page.waitForFunction(
+      () => document.querySelector('[aria-label="Footer"]')?.value === "Danki 2",
+    );
+    assert.equal(await field(page, "Days to pay").inputValue(), "20");
+
+    // The same with a client.
+    await visit(page, "/clients");
+    await button(page, "New client").first().click();
+    await field(page, "Name").fill("Playa Kitchen NV");
+    await field(page, "Address").fill("Noord 🌴");
+    await page.getByText("cannot print these characters: 🌴").waitFor();
+    await field(page, "Address").fill("Noord");
+    await button(page, "Save").click();
+    await page.getByRole("heading", { name: "Playa Kitchen NV", level: 1 }).waitFor();
+    await editClient(page);
+    await visit(other, new URL(page.url()).pathname);
+    await editClient(other);
+    await field(page, "Address").fill("Oranjestad");
+    await field(other, "Address").fill("San Nicolas");
+    await button(other, "Save").click();
+    await page.getByText('Address, now saved as "San Nicolas"').waitFor();
+    assert.ok(await button(page, "Save").isDisabled());
+    await button(page, "Keep what I typed").click();
+    await button(page, "Save").click();
+    await other.getByText("Oranjestad").first().waitFor();
+    await other.close();
+  },
+
+  async "says in every window that a draft is gone, or the session"({ page }) {
+    await signIn(page);
+    await setUpBusiness(page);
+    const other = await page.context().newPage();
     // A draft that is deleted elsewhere says so at once, without having typed anything.
     await visit(page, "/editor/new");
     await fillLine(page, 1, "Design", "1", "100");
@@ -355,6 +424,41 @@ export const flows = {
     await button(other, "Continue with Google").waitFor();
     assert.equal(await other.evaluate(kept), 0);
     await other.close();
+  },
+
+  async "leads to every problem, and to a prepayment that was not recorded"({ page }) {
+    await signIn(page);
+    await setUpBusiness(page);
+    await visit(page, "/editor/new");
+    await addClient(page);
+    await fillLine(page, 1, "Design", "1", "100");
+    for (let line = 2; line <= 9; line++) await button(page, "Add another line").click();
+    await button(page, /More options/).click();
+    await field(page, "Notes").fill("Danki 🦉");
+    await button(page, /Fewer options/).click();
+    // What cannot be printed is never folded away.
+    await field(page, "Notes").waitFor();
+    await button(page, "Issue invoice").click();
+    const problems = page.getByRole("alert");
+    await problems.getByRole("button", { name: "Line 2: Describe what" }).waitFor();
+    await problems.getByText(/^And \d+ more$/).waitFor();
+    for (let line = 9; line >= 2; line--) await button(page, `Remove line ${line}`).click();
+    await problems.getByRole("button", { name: /^Notes: .*🦉/ }).click();
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute("aria-label") === "Notes",
+    );
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("Danki");
+    await field(page, "Prepayment date").fill("2026-12-01");
+    await issue(page);
+
+    await button(page, "Record the prepayment").click();
+    const dialog = page.getByRole("dialog");
+    assert.equal(await field(dialog, "Date received").inputValue(), "2026-12-01");
+    await field(dialog, "Amount").fill("40");
+    await button(dialog, "Record payment").click();
+    await page.getByText("AWG 60.00").first().waitFor();
+    assert.equal(await button(page, "Record the prepayment").count(), 0);
   },
 
   async "keeps a credit note that another window deleted"({ page }) {

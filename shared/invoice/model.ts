@@ -1,5 +1,6 @@
 /** The invoice vocabulary shared by the backend, the app and the PDF. */
 import { type Infer, v } from "convex/values";
+import { RATE_SCALE } from "../money";
 
 export const vCurrency = v.union(v.literal("AWG"), v.literal("USD"));
 /** Article 48(3) of the general tax ordinance: records in Dutch, Papiamento or English. */
@@ -100,6 +101,8 @@ export type InvoiceDocument = {
   lines: Line[];
   discountBps: number;
   totals: Totals;
+  /** The total in florins as it was reported. Credit notes in parts may round differently. */
+  awgCents?: number;
   reference?: string;
   notes?: string;
   paymentInstructions?: string;
@@ -123,3 +126,12 @@ export const MAX_LOGO_BYTES = 1_000_000;
 
 /** The florin has been pegged to the US dollar at 1.79 since 1986. */
 export const USD_PEG = 17_900;
+
+/**
+ * The rate of a document for its florins, on paper and in the tax report. The tax office
+ * always counts a dollar as 1.79 (impuesto.aw/hoeveel-bbo-en-bavp-moet-u-betalen),
+ * whatever rate the business uses to set its prices.
+ */
+export function awgRateOf(currency: Currency): number {
+  return currency === "USD" ? USD_PEG : RATE_SCALE;
+}

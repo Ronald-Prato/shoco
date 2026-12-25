@@ -3,6 +3,14 @@ import type { ClientSnapshot, InvoiceDocument } from "../../shared/invoice/model
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 
+/** What a document is found by. Drafts have no number yet. */
+export function searchTextOf(
+  clientName: string | undefined,
+  { number, reference }: { number?: string; reference?: string },
+): string {
+  return [number, clientName, reference].filter(Boolean).join(" ");
+}
+
 /** Issued documents use their frozen copy. Drafts follow the current company and client. */
 export async function documentOf(
   ctx: QueryCtx,
@@ -25,6 +33,7 @@ export async function documentOf(
     lines: invoice.lines,
     discountBps: invoice.discountBps,
     totals: invoice.totals,
+    awgCents: invoice.awgCents === undefined ? undefined : Math.abs(invoice.awgCents),
     reference: invoice.reference,
     notes: invoice.notes,
     paymentInstructions: invoice.paymentInstructions,

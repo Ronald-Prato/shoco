@@ -73,7 +73,7 @@ export function documentFacts(document: InvoiceDocument) {
     remarks: written([
       currency === "AWG"
         ? undefined
-        : `${labels.equivalent} ${formatMoney(toAwg(totals.totalCents, document.awgRate), "AWG", language)}`,
+        : `${labels.equivalent} ${formatMoney(document.awgCents ?? toAwg(totals.totalCents, document.awgRate), "AWG", language)}`,
       document.branding.showTaxNote ? labels.taxNote : undefined,
     ]),
     paragraphs: facts([

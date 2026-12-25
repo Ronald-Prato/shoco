@@ -6,19 +6,17 @@ import { useToast } from "@/ui/Toast";
 
 export type SettingsForm<Value extends object> = ReturnType<typeof useSettingsForm<Value>>;
 
-/** A form over saved settings: knows whether it changed and confirms when it is saved. */
+/** A form over saved settings that confirms when it is saved. */
 export function useSettingsForm<Value extends object>(
   saved: Value,
   save: (change: Change<Value>) => Promise<unknown>,
 ) {
   const { t } = useI18n();
   const { notify } = useToast();
-  const { baseline, setBaseline, ...form } = useSyncedForm(saved);
+  const form = useSyncedForm(saved);
   const [submit, saving] = useTask(async () => {
-    await save({ before: baseline, after: form.value });
-    // The backend may have cleaned it: the saved value replaces whatever is still this.
-    setBaseline(form.value);
+    await form.send(save);
     notify(t.common.saved);
   });
-  return { ...form, submit, saving, discard: () => form.setValue(baseline) };
+  return { ...form, submit, saving };
 }

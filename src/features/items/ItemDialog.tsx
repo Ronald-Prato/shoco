@@ -6,11 +6,13 @@ import type { Currency } from "@shared/invoice/model";
 import { LIMITS } from "@shared/limits";
 import { centsToInput, parseMoney } from "@shared/money";
 import { useCompany } from "@/features/company/CompanyContext";
+import { useTextError } from "@/features/company/useTextError";
 import { useI18n } from "@/i18n";
 import { useTask } from "@/lib/hooks";
 import { useSyncedForm } from "@/lib/useSyncedForm";
 import { Button } from "@/ui/Button";
 import { Checkbox, Segmented } from "@/ui/Choice";
+import { ConflictNotice } from "@/ui/ConflictNotice";
 import { Dialog } from "@/ui/Dialog";
 import { TextField } from "@/ui/Field";
 
@@ -28,23 +30,28 @@ export function ItemDialog({ item, onClose }: { item?: Doc<"items">; onClose: ()
   const { tax, invoicing } = useCompany();
   const create = useMutation(api.items.create);
   const update = useMutation(api.items.update);
-  const { value, set, baseline } = useSyncedForm({
+  const form = useSyncedForm({
     description: item?.description ?? "",
     price: item ? centsToInput(item.unitPriceCents) : "",
     currency: item?.currency ?? invoicing.currency,
     exempt: item?.taxCategory === "exempt",
   });
+  const { value, set } = form;
   const { description, price, currency, exempt } = value;
+  const unprintable = useTextError()(description);
   const [attempted, setAttempted] = useState(false);
   const unitPriceCents = parseMoney(price);
   const [submit, busy] = useTask(async () => {
     setAttempted(true);
-    if (!description.trim() || unitPriceCents === null) return;
-    const after = toItem(value);
-    if (item) await update({ id: item._id, before: toItem(baseline), after });
-    else await create({ item: after });
+    if (!description.trim() || unprintable || unitPriceCents === null) return;
+    if (item) {
+      await form.send(({ before, after }) =>
+        update({ id: item._id, before: toItem(before), after: toItem(after) }),
+      );
+    } else await create({ item: toItem(value) });
     onClose();
   });
+  const conflict = form.conflicts.length > 0;
   return (
     <Dialog
       visible
@@ -53,15 +60,26 @@ export function ItemDialog({ item, onClose }: { item?: Doc<"items">; onClose: ()
       actions={
         <>
           <Button kind="secondary" label={t.common.cancel} onPress={onClose} />
-          <Button label={t.common.save} onPress={submit} loading={busy} />
+          <Button label={t.common.save} onPress={submit} loading={busy} disabled={conflict} />
         </>
       }
     >
+      {conflict ? (
+        <ConflictNotice
+          form={form}
+          names={{
+            description: t.items.description,
+            price: t.items.price,
+            currency: t.editor.currency,
+            exempt: { label: t.editor.exempt },
+          }}
+        />
+      ) : null}
       <TextField
         label={t.items.description}
         value={description}
         onChangeText={set("description")}
-        error={attempted && !description.trim() ? t.common.required : undefined}
+        error={attempted && !description.trim() ? t.common.required : unprintable}
         multiline
         autoFocus={!item}
         maxLength={LIMITS.description}

@@ -4,6 +4,7 @@ import { addDays, monthOf, todayInAruba } from "../shared/dates";
 import { blockers, checkDocument } from "../shared/invoice/compliance";
 import { LIMITS } from "../shared/limits";
 import {
+  awgRateOf,
   type InvoiceStatus,
   vCurrency,
   vDocumentLanguage,
@@ -17,12 +18,12 @@ import {
   creditProblem,
   formatNumber,
 } from "../shared/invoice/totals";
-import { RATE_SCALE, toAwg } from "../shared/money";
+import { toAwg } from "../shared/money";
 import { saleMonthsOn } from "../shared/tax";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import { documentOf, logoView } from "./lib/documents";
+import { documentOf, logoView, searchTextOf } from "./lib/documents";
 import { fail } from "./lib/errors";
 import {
   companyMutation,
@@ -42,7 +43,6 @@ export const vDraftInput = v.object({
   dueDate: v.optional(v.string()),
   prepaidDate: v.optional(v.string()),
   currency: vCurrency,
-  awgRate: v.number(),
   language: vDocumentLanguage,
   lines: v.array(vLine),
   discountBps: v.number(),
@@ -71,26 +71,26 @@ async function findByKey(ctx: CompanyQueryCtx, key: string): Promise<Doc<"invoic
     .unique();
 }
 
-/** Where to look for a document number, whole or only its start. Null for any other text. */
+/**
+ * Where to look for a document number, whole or only its start. Null for any other text.
+ * What counts as a number is taken from the documents there are, not from the settings:
+ * a prefix may have changed since.
+ */
 async function numberStart(ctx: CompanyQueryCtx, term: string): Promise<string | null> {
-  if (!/\d/.test(term)) return null;
-  const found = await numberedFrom(ctx, term).first();
-  if (found) return term;
-  // It has the shape of a number of this business, which may not exist or be in capitals.
-  const { prefix, creditPrefix } = ctx.company.invoicing;
-  for (const own of [prefix, creditPrefix]) {
-    const digits = term.slice(own.length);
-    const starts = term.slice(0, own.length).toLowerCase() === own.toLowerCase();
-    if (own && starts && /^\d+$/.test(digits)) return own + digits;
-  }
-  return null;
+  const start = term.toLowerCase();
+  if (!/\d/.test(start)) return null;
+  if (await numberedFrom(ctx, start).first()) return start;
+  // One that does not exist, with a prefix that was used.
+  const prefix = start.replace(/\d+$/, "");
+  const alike = prefix && prefix !== start && (await numberedFrom(ctx, prefix).first());
+  return alike && /^\d+$/.test(alike.numberKey?.slice(prefix.length) ?? "") ? start : null;
 }
 
 function numberedFrom(ctx: CompanyQueryCtx, start: string) {
   return ctx.db
     .query("invoices")
     .withIndex("by_company_number", (q) =>
-      q.eq("companyId", ctx.company._id).gte("number", start).lt("number", `${start}\uffff`),
+      q.eq("companyId", ctx.company._id).gte("numberKey", start).lt("numberKey", `${start}\uffff`),
     );
 }
 
@@ -274,7 +274,6 @@ export const draft = companyQuery({
         dueDate: invoice.dueDate,
         prepaidDate: invoice.prepaidDate,
         currency: invoice.currency,
-        awgRate: invoice.awgRate,
         language: invoice.language,
         lines: invoice.lines,
         discountBps: invoice.discountBps,
@@ -345,7 +344,7 @@ async function writeDraft(
     dueDate: draft.dueDate ? input.date(draft.dueDate, "dueDate") : undefined,
     prepaidDate: draft.prepaidDate ? input.date(draft.prepaidDate, "prepaidDate") : undefined,
     currency: draft.currency,
-    awgRate: draft.currency === "AWG" ? RATE_SCALE : input.usdRate(draft.awgRate),
+    awgRate: awgRateOf(draft.currency),
     language: draft.language,
     lines,
     discountBps,
@@ -358,7 +357,7 @@ async function writeDraft(
       LIMITS.text,
     ),
     creditReason: input.optional(draft.creditReason, "creditReason", LIMITS.creditReason),
-    searchText: [client?.name, draft.reference].filter(Boolean).join(" "),
+    searchText: searchTextOf(client?.name, { reference: draft.reference }),
     ...(original ? fromCredited(original) : {}),
   };
   if (existing) {
@@ -501,9 +500,12 @@ export const issue = companyMutation({
     if (problems.length > 0) fail("incomplete", problems.map(({ code }) => code).join(","));
 
     await takeNumber(ctx, invoice);
+    const numberKey = number.toLowerCase();
     const taken = await ctx.db
       .query("invoices")
-      .withIndex("by_company_number", (q) => q.eq("companyId", company._id).eq("number", number))
+      .withIndex("by_company_number", (q) =>
+        q.eq("companyId", company._id).eq("numberKey", numberKey),
+      )
       .first();
     if (taken) fail("numberTaken");
 
@@ -513,6 +515,7 @@ export const issue = companyMutation({
     await ctx.db.patch("invoices", id, {
       status,
       number,
+      numberKey,
       saleMonth,
       issuedAt: now,
       issuer: document.issuer,
@@ -520,7 +523,7 @@ export const issue = companyMutation({
       branding: document.branding,
       footer: document.footer,
       logo: company.logo,
-      searchText: [number, document.client.name, document.reference].filter(Boolean).join(" "),
+      searchText: searchTextOf(document.client.name, document),
     });
 
     const florins = original
@@ -556,6 +559,9 @@ async function copyLines(
   fields: Pick<Doc<"invoices">, "key" | "kind" | "issueDate" | "supplyDate"> &
     Partial<Doc<"invoices">>,
 ): Promise<Id<"invoices">> {
+  // A copy of an invoice follows its client from now on, whatever the original says.
+  const client =
+    fields.client ?? (source.clientId ? await ctx.db.get("clients", source.clientId) : null);
   return await ctx.db.insert("invoices", {
     companyId: source.companyId,
     status: "draft",
@@ -571,7 +577,7 @@ async function copyLines(
     paidCents: 0,
     creditedCents: 0,
     creditedTaxableCents: 0,
-    searchText: source.client?.name ?? "",
+    searchText: searchTextOf(client?.name, {}),
     ...fields,
   });
 }

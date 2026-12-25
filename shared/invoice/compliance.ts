@@ -31,9 +31,30 @@ export type FindingCode =
   | "lateInvoice"
   | "datedBeforeLast";
 
+/** Where something has to be corrected. "issuer", "footer" and "number" are in the settings. */
+export type FindingField =
+  | "issuer"
+  | "client"
+  | "issueDate"
+  | "supplyDate"
+  | "dueDate"
+  | "prepaidDate"
+  | "lines"
+  | "description"
+  | "quantity"
+  | "unitPrice"
+  | "creditReason"
+  | "reference"
+  | "notes"
+  | "paymentInstructions"
+  | "footer"
+  | "number";
+
 export type Finding = {
   code: FindingCode;
   severity: "blocker" | "warning";
+  field: FindingField;
+  /** From zero, for a field of a line. */
   line?: number;
   /** With "unprintable": the characters. */
   detail?: string;
@@ -49,58 +70,63 @@ export function checkDocument(
   } = {},
 ): Finding[] {
   const findings: Finding[] = [];
-  const block = (code: FindingCode, line?: number) =>
-    findings.push({ code, severity: "blocker", ...(line === undefined ? {} : { line }) });
-  const warn = (code: FindingCode) => findings.push({ code, severity: "warning" });
+  const block = (code: FindingCode, field: FindingField, line?: number) =>
+    findings.push({ code, severity: "blocker", field, ...(line === undefined ? {} : { line }) });
+  const warn = (code: FindingCode) =>
+    findings.push({ code, severity: "warning", field: "issueDate" });
 
-  if (isBlank(document.issuer.legalName)) block("issuerName");
-  if (isBlank(document.issuer.address)) block("issuerAddress");
-  if (isBlank(document.issuer.persoonsnummer)) block("issuerPersoonsnummer");
-  if (isBlank(document.client.name)) block("clientName");
-  else if (isBlank(document.client.address)) block("clientAddress");
+  if (isBlank(document.issuer.legalName)) block("issuerName", "issuer");
+  if (isBlank(document.issuer.address)) block("issuerAddress", "issuer");
+  if (isBlank(document.issuer.persoonsnummer)) block("issuerPersoonsnummer", "issuer");
+  if (isBlank(document.client.name)) block("clientName", "client");
+  else if (isBlank(document.client.address)) block("clientAddress", "client");
 
   const issueDateValid = isIsoDate(document.issueDate);
   const supplyDateValid = isIsoDate(document.supplyDate);
-  if (!issueDateValid) block("issueDate");
-  else if (context.today && document.issueDate > context.today) block("futureIssueDate");
+  if (!issueDateValid) block("issueDate", "issueDate");
+  else if (context.today && document.issueDate > context.today)
+    block("futureIssueDate", "issueDate");
   else if (context.creditedIssueDate && document.issueDate < context.creditedIssueDate)
-    block("creditBeforeInvoice");
-  if (!supplyDateValid) block("supplyDate");
-  if (document.dueDate && document.dueDate < document.issueDate) block("dueBeforeIssue");
-  if (document.prepaidDate && document.prepaidDate > document.issueDate) block("prepaidAfterIssue");
+    block("creditBeforeInvoice", "issueDate");
+  if (!supplyDateValid) block("supplyDate", "supplyDate");
+  if (document.dueDate && document.dueDate < document.issueDate) block("dueBeforeIssue", "dueDate");
+  if (document.prepaidDate && document.prepaidDate > document.issueDate)
+    block("prepaidAfterIssue", "prepaidDate");
 
-  if (document.lines.length === 0) block("noLines");
+  if (document.lines.length === 0) block("noLines", "lines");
   document.lines.forEach((line, index) => {
-    if (isBlank(line.description)) block("lineDescription", index);
-    if (line.quantityMilli <= 0) block("lineQuantity", index);
-    if (line.unpriced) block("linePrice", index);
+    if (isBlank(line.description)) block("lineDescription", "description", index);
+    if (line.quantityMilli <= 0) block("lineQuantity", "quantity", index);
+    if (line.unpriced) block("linePrice", "unitPrice", index);
   });
   const hasAmount = document.lines.some(
     (line) => lineTotal(line.quantityMilli, line.unitPriceCents) > 0,
   );
   if (document.lines.length > 0 && (!hasAmount || document.totals.totalCents <= 0))
-    block("zeroTotal");
-  if (document.kind === "credit" && isBlank(document.creditReason)) block("creditReason");
+    block("zeroTotal", "lines");
+  if (document.kind === "credit" && isBlank(document.creditReason))
+    block("creditReason", "creditReason");
 
   // The PDF would show question marks, and an issued document cannot be corrected.
-  const checkText = (texts: readonly (string | undefined)[], line?: number) => {
+  const checkText = (
+    field: FindingField,
+    texts: readonly (string | undefined)[],
+    line?: number,
+  ) => {
     const found = unprintable(texts.filter(Boolean).join("\n"), document.branding.font);
-    if (found.length > 0) {
-      findings.push({ code: "unprintable", severity: "blocker", line, detail: found.join(" ") });
-    }
+    if (found.length === 0) return;
+    const place = line === undefined ? { field } : { field, line };
+    findings.push({ code: "unprintable", severity: "blocker", ...place, detail: found.join(" ") });
   };
-  document.lines.forEach((line, index) => checkText([line.description], index));
-  checkText([
-    ...Object.values(document.issuer),
-    ...Object.values(document.client),
-    document.number,
-    document.creditOfNumber,
-    document.reference,
-    document.notes,
-    document.paymentInstructions,
-    document.footer,
-    document.creditReason,
-  ]);
+  document.lines.forEach((line, index) => checkText("description", [line.description], index));
+  checkText("issuer", Object.values(document.issuer));
+  checkText("client", Object.values(document.client));
+  checkText("number", [document.number, document.creditOfNumber]);
+  checkText("reference", [document.reference]);
+  checkText("notes", [document.notes]);
+  checkText("paymentInstructions", [document.paymentInstructions]);
+  checkText("footer", [document.footer]);
+  checkText("creditReason", [document.creditReason]);
 
   if (document.kind === "invoice" && issueDateValid && supplyDateValid) {
     const latest = `${addMonths(monthOf(document.supplyDate), 1)}-15`;

@@ -4,10 +4,12 @@ import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import type { ClientSnapshot } from "@shared/invoice/model";
 import { LIMITS } from "@shared/limits";
+import { useTextError } from "@/features/company/useTextError";
 import { useI18n } from "@/i18n";
 import { useTask } from "@/lib/hooks";
 import { useSyncedForm } from "@/lib/useSyncedForm";
 import { Button } from "@/ui/Button";
+import { ConflictNotice } from "@/ui/ConflictNotice";
 import { Dialog } from "@/ui/Dialog";
 import { TextField } from "@/ui/Field";
 import { Column, Row } from "@/ui/Section";
@@ -22,37 +24,41 @@ type Props = {
   onSaved?: (id: Id<"clients">, client: ClientSnapshot) => void;
 };
 
+const REQUIRED: readonly (keyof ClientSnapshot)[] = ["name", "address"];
+
 /** Mounted while it is open. Used from the client pages and from the invoice editor. */
 export function ClientDialog({ id, client, initialName = "", onClose, onSaved }: Props) {
   const { t } = useI18n();
   const create = useMutation(api.clients.create);
   const update = useMutation(api.clients.update);
-  const {
-    value: form,
-    set,
-    baseline,
-  } = useSyncedForm({
+  const synced = useSyncedForm({
     name: client?.name ?? initialName,
     address: client?.address ?? "",
     taxId: client?.taxId ?? "",
     email: client?.email ?? "",
     phone: client?.phone ?? "",
   });
+  const { value: form, set } = synced;
+  const textError = useTextError();
   const [attempted, setAttempted] = useState(false);
   const field = (name: keyof typeof form) => ({
     label: t.clients[name],
     value: form[name],
     onChangeText: set(name),
+    error:
+      attempted && REQUIRED.includes(name) && !form[name].trim()
+        ? t.common.required
+        : textError(form[name]),
   });
-  const required = (name: keyof typeof form) =>
-    attempted && !form[name].trim() ? t.common.required : undefined;
   const [submit, busy] = useTask(async () => {
     setAttempted(true);
-    if (!form.name.trim() || !form.address.trim()) return;
-    if (id) await update({ id, before: baseline, after: form });
+    if (REQUIRED.some((name) => !form[name].trim())) return;
+    if (Object.values(form).some(textError)) return;
+    if (id) await synced.send((change) => update({ id, ...change }));
     else onSaved?.(await create({ client: form }), form);
     onClose();
   });
+  const conflict = synced.conflicts.length > 0;
   return (
     <Dialog
       visible
@@ -61,21 +67,20 @@ export function ClientDialog({ id, client, initialName = "", onClose, onSaved }:
       actions={
         <>
           <Button kind="secondary" label={t.common.cancel} onPress={onClose} />
-          <Button label={t.common.save} onPress={submit} loading={busy} />
+          <Button label={t.common.save} onPress={submit} loading={busy} disabled={conflict} />
         </>
       }
     >
+      {conflict ? <ConflictNotice form={synced} names={t.clients} /> : null}
       <TextField
         {...field("name")}
         hint={t.clients.nameHint}
-        error={required("name")}
         autoFocus={!form.name}
         maxLength={LIMITS.name}
       />
       <TextField
         {...field("address")}
         hint={t.clients.addressHint}
-        error={required("address")}
         placeholder={t.issuer.addressPlaceholder}
         multiline
         maxLength={LIMITS.address}

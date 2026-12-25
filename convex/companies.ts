@@ -111,7 +111,9 @@ export const updateInvoicing = companyMutation({
     if (company.lastInvoiceDate !== undefined && nextInvoice !== company.nextInvoice) {
       fail("invalidInput", "nextInvoice");
     }
-    if (invoicing.prefix.trim() === invoicing.creditPrefix.trim()) fail("invalidInput", "prefix");
+    if (invoicing.prefix.trim().toLowerCase() === invoicing.creditPrefix.trim().toLowerCase()) {
+      fail("invalidInput", "prefix");
+    }
     await ctx.db.patch("companies", company._id, {
       nextInvoice,
       invoicing: {
@@ -123,12 +125,12 @@ export const updateInvoicing = companyMutation({
         currency: invoicing.currency,
         language: invoicing.language,
         usdRate: input.usdRate(invoicing.usdRate),
-        paymentInstructions: input.optional(
+        paymentInstructions: input.printedOptional(
           invoicing.paymentInstructions,
           "paymentInstructions",
           LIMITS.text,
         ),
-        footer: input.optional(invoicing.footer, "footer", LIMITS.footer),
+        footer: input.printedOptional(invoicing.footer, "footer", LIMITS.footer),
       },
     });
     return null;

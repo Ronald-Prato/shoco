@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { View } from "react-native";
 import type { Issuer } from "@shared/invoice/model";
+import { unprintable } from "@shared/invoice/text";
 import { LIMITS } from "@shared/limits";
 import { useI18n } from "@/i18n";
 import { TextField, type TextFieldProps } from "@/ui/Field";
 import { Column, Row } from "@/ui/Section";
 import { space } from "@/ui/theme";
+import { useTextError } from "./useTextError";
 
 export type IssuerFields = Required<Issuer>;
 type Field = keyof IssuerFields;
@@ -34,8 +36,10 @@ export const EMPTY_ISSUER: IssuerFields = {
   website: "",
 };
 
-export function issuerComplete(issuer: IssuerFields): boolean {
-  return REQUIRED.every((field) => issuer[field].trim() !== "");
+/** Nothing is missing, and the PDF can print all of it. */
+export function issuerValid(issuer: IssuerFields): boolean {
+  const complete = REQUIRED.every((field) => issuer[field].trim() !== "");
+  return complete && unprintable(Object.values(issuer).join("\n")).length === 0;
 }
 
 /** The details printed at the top of every invoice. Used in onboarding and settings. */
@@ -49,6 +53,7 @@ export function IssuerForm({
   showErrors: boolean;
 }) {
   const { t } = useI18n();
+  const textError = useTextError();
   const [touched, setTouched] = useState<ReadonlySet<Field>>(new Set());
   const field = (name: Field) => {
     const required = REQUIRED.includes(name);
@@ -59,7 +64,7 @@ export function IssuerForm({
       maxLength: MAX_LENGTH[name],
       onChangeText: (text: string) => onChange({ ...value, [name]: text }),
       onBlur: () => setTouched((before) => new Set(before).add(name)),
-      error: missing ? t.common.required : undefined,
+      error: missing ? t.common.required : textError(value[name]),
       optional: required ? undefined : t.common.optional,
     } satisfies Partial<TextFieldProps>;
   };

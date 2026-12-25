@@ -6,7 +6,7 @@
  *   node e2e/stack.mjs --keep   the same, without rebuilding the web app
  */
 import { spawn } from "node:child_process";
-import { cp, mkdir, readFile, rm, symlink } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -60,15 +60,16 @@ async function startBackend() {
   });
   let output = "";
   const ready = new Promise((done, fail) => {
-    let configured = false;
+    let configured = null;
     const read = (data) => {
       output += data;
-      if (/functions ready/i.test(output)) done();
       // The first push stops here until the variables exist. The watcher then tries again.
       if (!configured && /environment variables? .* (declared|required|not set)/i.test(output)) {
-        configured = true;
-        setBackendEnv(env).catch(fail);
+        configured = setBackendEnv(env);
+        configured.catch(fail);
       }
+      // It may be ready before the last variable is there, and that one decides who gets in.
+      if (configured && /functions ready/i.test(output)) configured.then(done, fail);
     };
     child.stdout.on("data", read);
     child.stderr.on("data", read);
@@ -93,9 +94,11 @@ async function startBackend() {
 }
 
 async function setBackendEnv(env) {
-  for (const [name, value] of Object.entries(BACKEND_ENV)) {
-    await run(CONVEX, ["env", "set", name, value], { cwd: BACKEND, env });
-  }
+  const file = join(BACKEND, ".env.stack");
+  const lines = Object.entries(BACKEND_ENV).map(([name, value]) => `${name}=${value}\n`);
+  await writeFile(file, lines.join(""));
+  // All at once: every change makes the backend push again.
+  await run(CONVEX, ["env", "set", "--force", "--from-file", file], { cwd: BACKEND, env });
 }
 
 async function buildWeb() {

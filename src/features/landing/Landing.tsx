@@ -79,11 +79,11 @@ function Showcase({ wide }: { wide: boolean }) {
   );
   return (
     <View style={[styles.showcase, wide && styles.showcaseWide]}>
-      <View style={[styles.sample, wide && styles.sampleWide]}>
-        <InvoicePreview document={document} logo={null} label={t.editor.preview} />
-      </View>
       <View style={styles.dock}>
         <AccentPicker value={accent} onChange={setAccent} />
+      </View>
+      <View style={[styles.sample, wide && styles.sampleWide]}>
+        <InvoicePreview document={document} logo={null} label={t.editor.preview} />
       </View>
     </View>
   );
@@ -124,9 +124,9 @@ const styles = StyleSheet.create({
     gap: space.xl,
     alignItems: "center",
   },
-  showcaseWide: { flex: 1, paddingTop: 72, paddingBottom: space.xxl, justifyContent: "flex-end" },
+  showcaseWide: { flex: 1, paddingTop: space.xxl },
   sample: { width: "100%", maxWidth: 620 },
-  sampleWide: { position: "absolute", top: 72, width: "88%" },
+  sampleWide: { position: "absolute", top: 128, width: "88%" },
   dock: {
     padding: space.md,
     borderRadius: radius.pill,

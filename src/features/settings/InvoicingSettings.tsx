@@ -3,8 +3,9 @@ import { View } from "react-native";
 import { api } from "@convex/_generated/api";
 import { formatNumber, isPrefix } from "@shared/invoice/totals";
 import { LIMITS } from "@shared/limits";
-import { RATE_SCALE } from "@shared/money";
+import { parseRate, rateToInput } from "@shared/money";
 import { useCompany } from "@/features/company/CompanyContext";
+import { useTextError } from "@/features/company/useTextError";
 import { useI18n } from "@/i18n";
 import { Segmented } from "@/ui/Choice";
 import { TextField } from "@/ui/Field";
@@ -22,6 +23,7 @@ export function InvoicingSettings() {
   const { t } = useI18n();
   const s = t.settings;
   const { invoicing, nextInvoice, lastInvoiceDate } = useCompany();
+  const textError = useTextError();
   const update = useMutation(api.companies.updateInvoicing);
   const form = useSettingsForm(
     {
@@ -30,16 +32,17 @@ export function InvoicingSettings() {
       nextInvoice: String(nextInvoice),
       termsDays: String(invoicing.termsDays),
       currency: invoicing.currency,
+      usdRate: rateToInput(invoicing.usdRate),
       language: invoicing.language,
       paymentInstructions: invoicing.paymentInstructions ?? "",
       footer: invoicing.footer ?? "",
     },
     async ({ before, after }) => {
-      const settings = ({ nextInvoice: next, termsDays, ...rest }: typeof before) => ({
+      const settings = ({ nextInvoice: next, termsDays, usdRate, ...rest }: typeof before) => ({
         ...rest,
         nextInvoice: Number(next),
         termsDays: Number(termsDays),
-        usdRate: invoicing.usdRate,
+        usdRate: parseRate(usdRate) ?? invoicing.usdRate,
       });
       await update({ before: settings(before), after: settings(after) });
     },
@@ -48,7 +51,10 @@ export function InvoicingSettings() {
   const locked = lastInvoiceDate !== null;
   const next = wholeNumber(value.nextInvoice, 1, 99_999_999);
   const terms = wholeNumber(value.termsDays, 0, 365);
-  const samePrefix = value.prefix.trim() === value.creditPrefix.trim();
+  const badRate = parseRate(value.usdRate) === null;
+  const paymentError = textError(value.paymentInstructions);
+  const footerError = textError(value.footer);
+  const samePrefix = value.prefix.trim().toLowerCase() === value.creditPrefix.trim().toLowerCase();
   const noCreditPrefix = value.creditPrefix.trim() === "";
   const oddPrefix = (text: string) => (isPrefix(text.trim()) ? undefined : s.prefixCharacters);
   const prefixError = oddPrefix(value.prefix);
@@ -113,24 +119,37 @@ export function InvoicingSettings() {
             onChange={set("currency")}
             options={[
               { value: "AWG", label: "AWG" },
-              { value: "USD", label: `USD (${invoicing.usdRate / RATE_SCALE})` },
+              { value: "USD", label: "USD" },
             ]}
           />
         </View>
-        <View style={{ maxWidth: 160 }}>
-          <TextField
-            label={s.terms}
-            value={value.termsDays}
-            onChangeText={set("termsDays")}
-            inputMode="numeric"
-            error={terms === null ? t.editor.invalidNumber : undefined}
-          />
-        </View>
+        <Row>
+          <Column basis={150}>
+            <TextField
+              label={s.terms}
+              value={value.termsDays}
+              onChangeText={set("termsDays")}
+              inputMode="numeric"
+              error={terms === null ? t.editor.invalidNumber : undefined}
+            />
+          </Column>
+          <Column basis={320}>
+            <TextField
+              label={t.editor.rate}
+              hint={s.rateHint}
+              value={value.usdRate}
+              onChangeText={set("usdRate")}
+              inputMode="decimal"
+              error={badRate ? t.editor.invalidRate : undefined}
+            />
+          </Column>
+        </Row>
         <TextField
           label={t.editor.paymentInstructions}
           placeholder={s.paymentPlaceholder}
           value={value.paymentInstructions}
           onChangeText={set("paymentInstructions")}
+          error={paymentError}
           multiline
           maxLength={LIMITS.text}
         />
@@ -139,12 +158,29 @@ export function InvoicingSettings() {
           hint={s.footerHint}
           value={value.footer}
           onChangeText={set("footer")}
+          error={footerError}
           maxLength={LIMITS.footer}
         />
       </Section>
       <SaveBar
         form={form}
-        blocked={next === null || terms === null || Boolean(prefixError ?? creditPrefixError)}
+        names={{
+          prefix: s.prefix,
+          creditPrefix: s.creditPrefix,
+          nextInvoice: s.nextNumber,
+          termsDays: s.terms,
+          currency: t.editor.currency,
+          usdRate: t.editor.rate,
+          language: { label: t.editor.language, options: t.languages },
+          paymentInstructions: t.editor.paymentInstructions,
+          footer: s.footer,
+        }}
+        blocked={
+          next === null ||
+          terms === null ||
+          badRate ||
+          Boolean(prefixError ?? creditPrefixError ?? paymentError ?? footerError)
+        }
       />
     </View>
   );
