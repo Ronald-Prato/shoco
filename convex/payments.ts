@@ -71,8 +71,6 @@ export const remove = companyMutation({
     const payment = await getOwned(ctx, "payments", id);
     if (payment.kind === "credit") fail("invalidInput", "kind");
     const invoice = await getOwned(ctx, "invoices", payment.invoiceId);
-    // Removing a payment that was already refunded would leave a negative amount paid.
-    if (invoice.paidCents - payment.amountCents < 0) fail("refundedPayment");
     await removeEntry(ctx, invoice, payment);
     await ctx.db.insert("events", {
       companyId: ctx.company._id,

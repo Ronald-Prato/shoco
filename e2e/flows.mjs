@@ -181,9 +181,15 @@ export const flows = {
     await problems.getByText("Check the highlighted numbers").waitFor();
     const { y } = await problems.boundingBox();
     assert.ok(y >= 0 && y < 700, `The problems are out of sight, at ${y}`);
+    // Neither that nor something typed an instant before is lost with the page.
+    await field(page, "Description, line 1").fill("Coffee beans, dark roast");
+    await page.reload();
+    assert.equal(await field(page, "Price, line 1").inputValue(), "12..50");
+    assert.equal(await field(page, "Description, line 1").inputValue(), "Coffee beans, dark roast");
+    await field(page, "Price, line 1").fill("25,50");
+    await page.getByText("Draft saved").waitFor();
     await page.reload();
     assert.equal(await field(page, "Price, line 1").inputValue(), "25.50");
-    assert.equal(await field(page, "Description, line 1").inputValue(), "Coffee beans");
     await issue(page);
     await page.getByRole("heading", { name: "2026-00118" }).first().waitFor();
     await page.getByText("USD 76.50").first().waitFor();
@@ -229,6 +235,35 @@ export const flows = {
     await issue(page);
     await other.getByRole("heading", { name: "INV-00001", level: 1 }).waitFor();
     await other.close();
+  },
+
+  async "keeps a credit note that another window deleted"({ page }) {
+    await firstInvoice(page);
+    await button(page, "More actions").click();
+    await page.getByRole("menuitem", { name: "Create credit note" }).click();
+    const reason = field(page, "Reason for the correction");
+    await reason.fill("Not delivered");
+    await page.getByText("Draft saved").waitFor();
+
+    const other = await page.context().newPage();
+    await other.goto(page.url());
+    await button(other, "Delete draft").click();
+    await button(other.getByRole("dialog"), "Delete draft").click();
+    await other.getByText("Draft deleted").waitFor();
+    await other.close();
+
+    await page.bringToFront();
+    await reason.fill("Never delivered");
+    await page.getByText("It was deleted there").waitFor();
+    // Not even reloading turns it into something else.
+    await page.reload();
+    await page.getByText("It was deleted there").waitFor();
+    await button(page, "Keep this version").click();
+    await page.getByText("Draft saved").waitFor();
+    await issue(page, "Issue credit note");
+    await page.getByRole("heading", { name: "CN-00001", level: 1 }).waitFor();
+    await page.getByRole("link", { name: "Corrects INV-00001" }).click();
+    await page.getByRole("heading", { name: "INV-00001", level: 1 }).waitFor();
   },
 
   async "downloads every record and deletes the account"({ page }) {

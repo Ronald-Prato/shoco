@@ -4,6 +4,7 @@ import { isHexColor } from "../../shared/invoice/color";
 import { LIMITS } from "../../shared/limits";
 import type { Branding, ClientSnapshot, Issuer, Line } from "../../shared/invoice/model";
 import { withinLimit } from "../../shared/invoice/totals";
+import { unprintableAnywhere } from "../../shared/invoice/text";
 import { BPS_SCALE, MAX_CENTS, QUANTITY_SCALE } from "../../shared/money";
 import { fail } from "./errors";
 
@@ -23,6 +24,13 @@ export function optional(
   max: number,
 ): string | undefined {
   return value === undefined ? undefined : text(value, field, max) || undefined;
+}
+
+/** Goes before every number, so it has to be printable whatever the font. */
+export function prefix(value: string, field: string): string {
+  const prefix = text(value, field, LIMITS.prefix);
+  if (unprintableAnywhere(prefix).length > 0) fail("invalidInput", field);
+  return prefix;
 }
 
 export function integer(value: number, field: string, min: number, max: number): number {

@@ -3,6 +3,7 @@ import { useConvex, useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { View } from "react-native";
 import { api } from "@convex/_generated/api";
+import { forgetUnsent } from "@/features/editor/unsent";
 import { SignOutButton } from "@/features/session/SignOutButton";
 import { LanguageSwitch } from "@/features/shell/LanguageSwitch";
 import { useI18n } from "@/i18n";
@@ -88,6 +89,7 @@ function DeleteAccount({ onClose }: { onClose: () => void }) {
   const [word, setWord] = useState("");
   const [confirm, busy] = useTask(async () => {
     await remove();
+    forgetUnsent();
     notify(s.deleted);
     // The session is already gone on the server. This forgets it here too.
     await signOut();

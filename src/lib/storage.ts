@@ -1,16 +1,26 @@
-/** Small per-device preferences. Storage may be blocked, so failures are ignored. */
-export function readPreference(key: string): string | null {
+/** Storage may be blocked or full, so failures are ignored: nothing here is essential. */
+function attempt<Value>(action: () => Value): Value | null {
   try {
-    return globalThis.localStorage?.getItem(key) ?? null;
+    return action();
   } catch {
     return null;
   }
 }
 
-export function writePreference(key: string, value: string): void {
-  try {
-    globalThis.localStorage?.setItem(key, value);
-  } catch {
-    // The choice lasts for this visit only.
-  }
-}
+/** Small preferences of this device. */
+export const readPreference = (key: string) => attempt(() => localStorage.getItem(key));
+export const writePreference = (key: string, value: string) =>
+  attempt(() => localStorage.setItem(key, value));
+
+/** Lives as long as the tab, reloads included. */
+export const tabStore = {
+  read: (key: string) => attempt(() => sessionStorage.getItem(key)),
+  write: (key: string, value: string) => attempt(() => sessionStorage.setItem(key, value)),
+  /** Removes everything whose name starts like this. */
+  clear: (prefix: string) =>
+    attempt(() => {
+      for (const key of Object.keys(sessionStorage)) {
+        if (key.startsWith(prefix)) sessionStorage.removeItem(key);
+      }
+    }),
+};

@@ -14,6 +14,7 @@ export const APP_ERROR_CODES = [
   "totalTooLarge",
   "paymentTooLarge",
   "refundedPayment",
+  "refundTooEarly",
   "tooManyPayments",
   "numberTaken",
   "invalidImage",

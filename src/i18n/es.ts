@@ -178,6 +178,7 @@ export const es: Dictionary = {
     createClient: (name) => (name ? `Añadir «${name}»` : "Añadir un cliente"),
     changeClient: "Cambiar",
     issueDate: "Fecha de factura",
+    creditDate: "Fecha",
     supplyDate: "Fecha de entrega",
     supplyHint: "Cuándo entregaste los productos o hiciste el trabajo",
     dueDate: "Fecha de vencimiento",
@@ -191,6 +192,7 @@ export const es: Dictionary = {
     unitPrice: "Precio",
     amount: "Importe",
     addLine: "Añadir otra línea",
+    fullOfLines: (count) => `En un documento caben ${count} líneas.`,
     removeLine: (index) => `Quitar la línea ${index}`,
     line: (index) => `línea ${index}`,
     savedItems: "Productos guardados",
@@ -223,6 +225,8 @@ export const es: Dictionary = {
     confirmTitle: (number) => `¿Emitir ${number}?`,
     confirmText:
       "Recibe su número y ya no se puede editar. Para corregirla después, emitirías una nota de crédito.",
+    confirmCreditText: (invoice) =>
+      `Reduce lo que cobra ${invoice}. Recibe su número y después no se puede editar ni deshacer.`,
     confirmFor: (client, amount) => `${amount} para ${client}`,
     missingTitle: "Completa esto antes de emitir",
     invalidNumber: "Revisa los números marcados",
@@ -546,6 +550,7 @@ export const es: Dictionary = {
     totalTooLarge: "El total supera el máximo permitido, 100.000.000,00",
     paymentTooLarge: "Es más que el saldo.",
     refundedPayment: "Parte de este cobro se reembolsó. Quita antes el reembolso.",
+    refundTooEarly: "En esa fecha el cliente aún no había pagado tanto. Revisa la fecha.",
     tooManyPayments: "Esta factura llegó a 500 cobros, el máximo que admite.",
     numberTaken: "Ese número ya está en uso. Cambia el prefijo en los ajustes.",
     invalidImage: "Usa una imagen PNG o JPG de menos de 1 MB.",

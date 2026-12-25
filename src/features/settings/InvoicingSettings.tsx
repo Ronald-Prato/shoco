@@ -1,6 +1,7 @@
 import { useMutation } from "convex/react";
 import { View } from "react-native";
 import { api } from "@convex/_generated/api";
+import { unprintableAnywhere } from "@shared/invoice/text";
 import { formatNumber } from "@shared/invoice/totals";
 import { LIMITS } from "@shared/limits";
 import { RATE_SCALE } from "@shared/money";
@@ -47,6 +48,16 @@ export function InvoicingSettings() {
   const terms = wholeNumber(value.termsDays, 0, 365);
   const samePrefix = value.prefix.trim() === value.creditPrefix.trim();
   const noCreditPrefix = value.creditPrefix.trim() === "";
+  const oddPrefix = (text: string) => {
+    const found = unprintableAnywhere(text);
+    return found.length > 0 ? `${t.findings.unprintable}: ${found.join(" ")}` : undefined;
+  };
+  const prefixError = oddPrefix(value.prefix);
+  const creditPrefixError = noCreditPrefix
+    ? t.common.required
+    : samePrefix
+      ? s.samePrefix
+      : oddPrefix(value.creditPrefix);
   return (
     <View style={{ maxWidth: 640, gap: space.xxl }}>
       <Section
@@ -59,6 +70,7 @@ export function InvoicingSettings() {
               label={s.prefix}
               value={value.prefix}
               onChangeText={set("prefix")}
+              error={prefixError}
               maxLength={LIMITS.prefix}
             />
           </Column>
@@ -79,7 +91,7 @@ export function InvoicingSettings() {
               value={value.creditPrefix}
               onChangeText={set("creditPrefix")}
               maxLength={LIMITS.prefix}
-              error={noCreditPrefix ? t.common.required : samePrefix ? s.samePrefix : undefined}
+              error={creditPrefixError}
             />
           </Column>
         </Row>
@@ -133,7 +145,7 @@ export function InvoicingSettings() {
       </Section>
       <SaveBar
         form={form}
-        blocked={next === null || terms === null || samePrefix || noCreditPrefix}
+        blocked={next === null || terms === null || Boolean(prefixError ?? creditPrefixError)}
       />
     </View>
   );

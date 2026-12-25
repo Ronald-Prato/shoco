@@ -1,4 +1,5 @@
 import { useAuthActions } from "@convex-dev/auth/react";
+import { forgetUnsent } from "@/features/editor/unsent";
 import { useI18n } from "@/i18n";
 import { useTask } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
@@ -9,6 +10,7 @@ export function SignOutButton({ stretch = false }: { stretch?: boolean }) {
   const { signOut } = useAuthActions();
   const [run, busy] = useTask(async () => {
     await signOut();
+    forgetUnsent();
   });
   return (
     <Button

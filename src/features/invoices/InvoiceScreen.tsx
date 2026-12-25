@@ -16,6 +16,7 @@ import { newKey } from "@/lib/key";
 import { Button, IconButton } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/Dialog";
 import { Loading } from "@/ui/Feedback";
+import { Headline } from "@/ui/Headline";
 import { Icon } from "@/ui/Icon";
 import { LoadMore } from "@/ui/LoadMore";
 import { Menu, type MenuItem } from "@/ui/Menu";
@@ -171,7 +172,7 @@ function Money({
     return (
       <View style={styles.block}>
         <StatusTag status={invoice.status} balanceCents={0} />
-        <Text variant="display">{money(-totalCents)}</Text>
+        <Headline>{money(-totalCents)}</Headline>
         {invoice.creditOf ? (
           <TextLink
             href={{ pathname: "/invoices/[id]", params: { id: invoice.creditOf.invoiceId } }}
@@ -196,9 +197,7 @@ function Money({
                 ? t.invoice.netTotal
                 : t.invoice.total}
         </Text>
-        <Text variant="display">
-          {money(settled ? totalCents - creditedCents : Math.abs(balanceCents))}
-        </Text>
+        <Headline>{money(settled ? totalCents - creditedCents : Math.abs(balanceCents))}</Headline>
         {balanceCents > 0 && dueDate ? (
           <Text tone={dueDate < today ? "danger" : "muted"}>
             {(dueDate < today ? t.invoice.overdueSince : t.invoice.dueOn)(

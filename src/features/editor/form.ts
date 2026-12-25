@@ -41,6 +41,8 @@ export type EditorForm = {
   notes: string;
   paymentInstructions: string;
   creditReason: string;
+  /** Kept in the form, so what was typed is never saved as another kind of document. */
+  creditOf: Id<"invoices"> | undefined;
 };
 
 export function emptyLine(): LineForm {
@@ -66,6 +68,7 @@ export function newForm(company: Company, today: string, clientId?: Id<"clients"
     notes: "",
     paymentInstructions: invoicing.paymentInstructions ?? "",
     creditReason: "",
+    creditOf: undefined,
   };
 }
 
@@ -91,6 +94,7 @@ export function formFromDraft(draft: DraftInput, company: Company): EditorForm {
     notes: draft.notes ?? "",
     paymentInstructions: draft.paymentInstructions ?? "",
     creditReason: draft.creditReason ?? "",
+    creditOf: draft.creditOf,
   };
 }
 
@@ -155,6 +159,7 @@ export function toDraft(form: EditorForm, company: Company): DraftInput {
     notes: form.notes || undefined,
     paymentInstructions: form.paymentInstructions || undefined,
     creditReason: form.creditReason || undefined,
+    creditOf: form.creditOf,
   };
 }
 
@@ -167,7 +172,7 @@ export function toDocument(
 ): InvoiceDocument {
   return {
     ...draft,
-    kind: creditOfNumber ? "credit" : "invoice",
+    kind: draft.creditOf ? "credit" : "invoice",
     issuer: company.issuer,
     client: client ?? { name: "", address: "" },
     totals: computeTotals(draft.lines, draft.discountBps),

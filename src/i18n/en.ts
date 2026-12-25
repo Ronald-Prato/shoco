@@ -177,6 +177,7 @@ export const en = {
     createClient: (name: string) => (name ? `Add "${name}"` : "Add a client"),
     changeClient: "Change",
     issueDate: "Invoice date",
+    creditDate: "Date",
     supplyDate: "Delivery date",
     supplyHint: "When you delivered the goods or did the work",
     dueDate: "Due date",
@@ -190,6 +191,7 @@ export const en = {
     unitPrice: "Price",
     amount: "Amount",
     addLine: "Add another line",
+    fullOfLines: (count: number) => `A document has room for ${count} lines.`,
     removeLine: (index: number) => `Remove line ${index}`,
     line: (index: number) => `line ${index}`,
     savedItems: "Saved items",
@@ -222,6 +224,8 @@ export const en = {
     confirmTitle: (number: string) => `Issue ${number}?`,
     confirmText:
       "It gets its number and cannot be edited afterwards. To correct it later you would issue a credit note.",
+    confirmCreditText: (invoice: string) =>
+      `It lowers what ${invoice} charges. It gets its number and cannot be edited or undone afterwards.`,
     confirmFor: (client: string, amount: string) => `${amount} for ${client}`,
     missingTitle: "Complete this before issuing",
     invalidNumber: "Check the highlighted numbers",
@@ -546,6 +550,7 @@ export const en = {
     totalTooLarge: "The total is above the largest amount allowed, 100,000,000.00",
     paymentTooLarge: "That is more than the balance.",
     refundedPayment: "Part of this payment was refunded. Remove the refund first.",
+    refundTooEarly: "On that date, the customer had not paid that much yet. Check the date.",
     tooManyPayments: "This invoice has reached 500 payments, the most it can have.",
     numberTaken: "That number is already in use. Change the prefix in settings.",
     invalidImage: "Use a PNG or JPG image under 1 MB.",

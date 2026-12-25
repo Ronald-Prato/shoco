@@ -1,6 +1,5 @@
 import { StyleSheet, View } from "react-native";
-import { formatDate } from "@shared/dates";
-import { DOCUMENT_LABELS } from "@shared/invoice/labels";
+import { documentFacts, type Fact } from "@shared/invoice/facts";
 import type { InvoiceDocument } from "@shared/invoice/model";
 import { formatMoney, formatQuantity, lineTotal } from "@shared/money";
 import { Text } from "@/ui/Text";
@@ -11,39 +10,25 @@ import { color, space } from "@/ui/theme";
  * and what screen readers get instead of the drawing of the page.
  */
 export function InvoiceText({ document }: { document: InvoiceDocument }) {
-  const { language, currency, totals, issuer, client } = document;
-  const labels = DOCUMENT_LABELS[language];
+  const { language, currency } = document;
+  const facts = documentFacts(document);
   const money = (cents: number) => formatMoney(cents, currency, language);
-  const facts = [
-    [labels.from, [issuer.legalName, issuer.address].filter(Boolean).join("\n")],
-    [labels.persoonsnummer, issuer.persoonsnummer],
-    [labels.billTo, [client.name, client.address].filter(Boolean).join("\n")],
-    [labels.issueDate, document.issueDate && formatDate(document.issueDate, language)],
-    [labels.supplyDate, document.supplyDate && formatDate(document.supplyDate, language)],
-    [labels.dueDate, document.dueDate && formatDate(document.dueDate, language)],
-    [labels.creditOf, document.creditOfNumber],
-    [labels.creditReason, document.creditReason],
-    [labels.reference, document.reference],
-  ] as const;
-  const after = [
-    [labels.payment, document.paymentInstructions],
-    [labels.notes, document.notes],
-  ] as const;
+  const parties = [facts.issuer, facts.client].map(({ heading, name, details }): Fact => {
+    return { label: heading, value: [name, ...details].filter(Boolean).join("\n") };
+  });
   return (
     <View style={styles.stack}>
       <View style={styles.facts}>
-        {facts.map(([label, value]) =>
-          value ? (
-            <View key={label} style={styles.fact}>
-              <Text variant="small" tone="muted" style={styles.label}>
-                {label}
-              </Text>
-              <Text variant="small" style={styles.value}>
-                {value}
-              </Text>
-            </View>
-          ) : null,
-        )}
+        {[...parties, ...facts.dates, ...facts.reference].map(({ label, value }) => (
+          <View key={label} style={styles.fact}>
+            <Text variant="small" tone="muted" style={styles.label}>
+              {label}
+            </Text>
+            <Text variant="small" style={styles.value}>
+              {value}
+            </Text>
+          </View>
+        ))}
       </View>
       <View role="list">
         {document.lines.map((line, index) => (
@@ -57,29 +42,37 @@ export function InvoiceText({ document }: { document: InvoiceDocument }) {
             <Text>{money(lineTotal(line.quantityMilli, line.unitPriceCents))}</Text>
           </View>
         ))}
-        {totals.discountCents > 0 ? (
-          <View role="listitem" style={styles.line}>
-            <Text style={styles.value}>{labels.discount}</Text>
-            <Text>{money(-totals.discountCents)}</Text>
+        {facts.sums.map(({ label, value }) => (
+          <View key={label} role="listitem" style={styles.line}>
+            <Text style={styles.value}>{label}</Text>
+            <Text>{value}</Text>
           </View>
-        ) : null}
+        ))}
         <View role="listitem" style={styles.line}>
           <Text variant="strong" style={styles.value}>
-            {document.kind === "credit" ? labels.totalCredit : labels.total}
+            {facts.total.label}
           </Text>
-          <Text variant="strong">{money(totals.totalCents)}</Text>
+          <Text variant="strong">{facts.total.value}</Text>
         </View>
+        {facts.remarks.map((remark) => (
+          <Text key={remark} variant="small" tone="muted" align="right">
+            {remark}
+          </Text>
+        ))}
       </View>
-      {after.map(([label, value]) =>
-        value ? (
-          <View key={label}>
-            <Text variant="small" tone="muted">
-              {label}
-            </Text>
-            <Text selectable>{value}</Text>
-          </View>
-        ) : null,
-      )}
+      {facts.paragraphs.map(({ label, value }) => (
+        <View key={label}>
+          <Text variant="small" tone="muted">
+            {label}
+          </Text>
+          <Text selectable>{value}</Text>
+        </View>
+      ))}
+      {document.footer ? (
+        <Text variant="small" tone="muted">
+          {document.footer}
+        </Text>
+      ) : null}
     </View>
   );
 }

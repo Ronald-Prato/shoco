@@ -89,7 +89,7 @@ export const termsEs: LegalText = {
           "te ayudamos a responder las solicitudes de tus clientes para ver, corregir o eliminar sus datos;",
           "borramos los datos cuando eliminas tu cuenta.",
         ],
-        "Tú te aseguras de que puedes recoger y usar esos datos. No pongas en Shoco datos sensibles, como información médica, salvo que sea inevitable en la factura.",
+        "Tú te aseguras de que puedes recoger y usar esos datos. No pongas en Shoco datos sensibles, como los de salud, religión u opiniones políticas. Si tu servicio tiene que ver con ellos, descríbelo con palabras neutras, por ejemplo con una referencia tuya.",
       ],
     },
     {

@@ -33,7 +33,8 @@ type Props = {
   findings: readonly Finding[];
   isCredit: boolean;
   creditableCents: number | null;
-  roomy: boolean;
+  /** Of the form, in pixels. */
+  width: number;
 };
 
 const DUE_IN_DAYS = [0, 7, 14, 30];
@@ -46,7 +47,7 @@ export function EditorFields({
   findings,
   isCredit,
   creditableCents,
-  roomy,
+  width,
 }: Props) {
   const { t, locale } = useI18n();
   const e = t.editor;
@@ -93,7 +94,7 @@ export function EditorFields({
         <Row>
           <Column basis={150}>
             <DateField
-              label={e.issueDate}
+              label={isCredit ? e.creditDate : e.issueDate}
               value={form.issueDate}
               onChange={setIssueDate}
               error={errorFor("issueDate", "futureIssueDate", "creditBeforeInvoice")}
@@ -167,7 +168,7 @@ export function EditorFields({
           onChange={set("lines")}
           findings={findings}
           showExempt={showExempt}
-          roomy={roomy}
+          width={width}
         />
         <View style={styles.totals}>
           <DiscountField value={form.discount} onChange={set("discount")} />
@@ -413,15 +414,17 @@ function MoreOptions({
               </Column>
             )}
           </Row>
-          <TextField
-            label={e.paymentInstructions}
-            placeholder={t.settings.paymentPlaceholder}
-            value={form.paymentInstructions}
-            onChangeText={set("paymentInstructions")}
-            error={textError(form.paymentInstructions)}
-            multiline
-            maxLength={LIMITS.text}
-          />
+          {isCredit ? null : (
+            <TextField
+              label={e.paymentInstructions}
+              placeholder={t.settings.paymentPlaceholder}
+              value={form.paymentInstructions}
+              onChangeText={set("paymentInstructions")}
+              error={textError(form.paymentInstructions)}
+              multiline
+              maxLength={LIMITS.text}
+            />
+          )}
           <TextField
             label={e.notes}
             value={form.notes}

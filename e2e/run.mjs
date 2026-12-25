@@ -3,6 +3,7 @@
  *
  *   bun run test:e2e            starts and stops the stack
  *   bun run test:e2e --running  uses the one `node e2e/stack.mjs` keeps open
+ *   bun run test:e2e phone      runs only the flows with "phone" in their name
  */
 import { mkdir } from "node:fs/promises";
 import { availableParallelism } from "node:os";
@@ -37,7 +38,10 @@ async function runFlow([name, flow]) {
   }
 }
 
-const pending = Object.entries(flows);
+const words = process.argv.slice(2).filter((word) => !word.startsWith("--"));
+const pending = Object.entries(flows).filter(([name]) =>
+  words.every((word) => name.includes(word)),
+);
 const results = [];
 async function worker() {
   for (let flow = pending.shift(); flow; flow = pending.shift()) results.push(await runFlow(flow));

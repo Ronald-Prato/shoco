@@ -4,7 +4,13 @@
  */
 import { DirectAggregate } from "@convex-dev/aggregate";
 import { monthOf } from "../../shared/dates";
-import { balanceOf, type Collected, settleEntries, statusOf } from "../../shared/invoice/totals";
+import {
+  balanceOf,
+  type Collected,
+  hasEarlyRefund,
+  settleEntries,
+  statusOf,
+} from "../../shared/invoice/totals";
 import { toAwg } from "../../shared/money";
 import { components } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -139,6 +145,7 @@ async function settle(
     .withIndex("by_invoice_date", (q) => q.eq("invoiceId", invoice._id))
     .take(MAX_ENTRIES + 1);
   if (entries.length > MAX_ENTRIES) fail("tooManyPayments");
+  if (hasEarlyRefund(entries)) fail(removed ? "refundedPayment" : "refundTooEarly");
   const { totalCents, taxableCents } = invoice.totals;
   const { moves, ...settlement } = settleEntries(
     { totalCents, taxableCents, awgRate: invoice.awgRate },

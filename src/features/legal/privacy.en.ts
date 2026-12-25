@@ -33,7 +33,7 @@ export const privacyEn: LegalText = {
           "We do not sell your data or that of your clients.",
           "We do not show advertising and do not use advertising or analytics trackers.",
           "We do not take decisions about you by automated means alone.",
-          "We do not ask for sensitive data, such as data about health, religion or political views. Please do not enter it.",
+          "We do not ask for sensitive data, such as data about health, religion or political views. Please do not enter it, not even in the description of an invoice.",
         ],
       ],
     },
@@ -47,7 +47,7 @@ export const privacyEn: LegalText = {
     {
       title: "5. Storage on your device",
       body: [
-        "Shoco keeps in your browser what it needs to work: the tokens that keep you signed in and your choice of language. These are not used to follow you. They disappear when you sign out or clear the data of the browser.",
+        "Shoco keeps in your browser what it needs to work: the tokens that keep you signed in, your choice of language and, in the tab where you edit a draft, the changes that are not saved yet. None of it is used to follow you. The tokens and the changes disappear when you sign out, and the changes also once they are saved or you close the tab. Your choice of language stays until you clear the data of the browser.",
       ],
     },
     {

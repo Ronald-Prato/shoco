@@ -12,6 +12,7 @@ import { saveFile } from "@/lib/browser";
 import { useTask } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
 import { EmptyState, Loading } from "@/ui/Feedback";
+import { Headline } from "@/ui/Headline";
 import { PageTitle } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { TextLink } from "@/ui/TextLink";
@@ -62,9 +63,9 @@ export function PublicInvoiceScreen() {
             <Text variant="heading" level={1}>
               {`${number} · ${t.publicInvoice.from(issuer.tradeName ?? issuer.legalName)}`}
             </Text>
-            <Text variant="title">
+            <Headline variant="title">
               {money(balanceCents === 0 ? totalCents - creditedCents : Math.abs(balanceCents))}
-            </Text>
+            </Headline>
             <Text tone="muted">
               {balanceCents > 0 && dueDate
                 ? `${state} · ${t.invoice.dueOn(formatDate(dueDate, locale))}`

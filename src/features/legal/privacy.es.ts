@@ -33,7 +33,7 @@ export const privacyEs: LegalText = {
           "No vendemos tus datos ni los de tus clientes.",
           "No mostramos publicidad ni usamos rastreadores publicitarios o de analítica.",
           "No tomamos decisiones sobre ti solo por medios automatizados.",
-          "No pedimos datos sensibles, como los de salud, religión u opiniones políticas. No los escribas, por favor.",
+          "No pedimos datos sensibles, como los de salud, religión u opiniones políticas. No los escribas, por favor, tampoco en la descripción de una factura.",
         ],
       ],
     },
@@ -47,7 +47,7 @@ export const privacyEs: LegalText = {
     {
       title: "5. Almacenamiento en tu dispositivo",
       body: [
-        "Shoco guarda en tu navegador lo que necesita para funcionar: los códigos que mantienen tu sesión abierta y el idioma que elegiste. No se usan para seguirte. Desaparecen cuando cierras sesión o borras los datos del navegador.",
+        "Shoco guarda en tu navegador lo que necesita para funcionar: los códigos que mantienen tu sesión abierta, el idioma que elegiste y, en la pestaña donde editas un borrador, los cambios que aún no se han guardado. Nada de esto se usa para seguirte. Los códigos y los cambios desaparecen cuando cierras sesión, y los cambios también cuando se guardan o cierras la pestaña. El idioma se queda hasta que borras los datos del navegador.",
       ],
     },
     {
