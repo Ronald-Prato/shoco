@@ -1,0 +1,95 @@
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { StyleSheet, View } from "react-native";
+import { errorCode, useI18n } from "@/i18n";
+import { Icon } from "./Icon";
+import { Text } from "./Text";
+import { color, radius, space } from "./theme";
+
+type Toast = { id: number; text: string; tone: "ok" | "error" };
+type ToastApi = {
+  notify: (text: string) => void;
+  /** Shows a translated message for anything thrown by the backend. */
+  reportError: (error: unknown) => void;
+};
+
+const ToastContext = createContext<ToastApi | null>(null);
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const { t } = useI18n();
+  const [toast, setToast] = useState<Toast | null>(null);
+  const show = useCallback(
+    (text: string, tone: Toast["tone"]) => setToast({ id: Date.now(), text, tone }),
+    [],
+  );
+  const api = useMemo<ToastApi>(
+    () => ({
+      notify: (text) => show(text, "ok"),
+      reportError: (error) => {
+        const code = errorCode(error);
+        if (!code) console.error(error);
+        show(code ? t.errors[code] : t.errors.unknown, "error");
+      },
+    }),
+    [show, t],
+  );
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), toast.tone === "error" ? 7000 : 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  return (
+    <ToastContext.Provider value={api}>
+      {children}
+      <View style={styles.area} pointerEvents="none" role="status" aria-live="polite">
+        {toast ? (
+          <View style={styles.toast}>
+            <Icon
+              name={toast.tone === "ok" ? "circle-check" : "circle-alert"}
+              tint={toast.tone === "ok" ? color.sun : "#FFB4AB"}
+            />
+            <Text variant="strong" tone="inverse" style={styles.text}>
+              {toast.text}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    </ToastContext.Provider>
+  );
+}
+
+export function useToast(): ToastApi {
+  const api = useContext(ToastContext);
+  if (!api) throw new Error("useToast needs a ToastProvider");
+  return api;
+}
+
+const styles = StyleSheet.create({
+  area: {
+    position: "fixed" as "absolute",
+    left: space.lg,
+    right: space.lg,
+    bottom: 88,
+    alignItems: "center",
+    zIndex: 10_000,
+  },
+  toast: {
+    maxWidth: 520,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    paddingVertical: space.md,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.md,
+    backgroundColor: color.ink,
+    boxShadow: "0 12px 32px rgba(19, 33, 30, 0.24)",
+  },
+  text: { flexShrink: 1 },
+});

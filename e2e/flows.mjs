@@ -1,0 +1,195 @@
+/** What a business does with the app. Every flow has its own account, so they run side by side. */
+import assert from "node:assert/strict";
+import { strFromU8, unzipSync } from "fflate";
+import { PDFDocument } from "pdf-lib";
+import {
+  addClient,
+  button,
+  downloadFrom,
+  field,
+  fillLine,
+  firstInvoice,
+  issue,
+  openPage,
+  PHONE,
+  recordPayment,
+  setUpBusiness,
+  signIn,
+} from "./helpers.mjs";
+import { APP_URL } from "./stack.mjs";
+
+/** A red square: the smallest useful logo. */
+const LOGO = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC",
+  "base64",
+);
+
+export const flows = {
+  async "issues an invoice, shares it and gets paid"({ browser, page }) {
+    await firstInvoice(page);
+    await page.getByRole("heading", { name: "INV-00001", level: 1 }).waitFor();
+
+    // Seconds after issuing, the download is the original archived by the backend.
+    let archived = false;
+    page.on("request", (request) => {
+      archived ||= request.url().includes("/api/storage/");
+    });
+    let pdf;
+    for (let attempt = 0; attempt < 15 && !archived; attempt++) {
+      await page.waitForTimeout(1000);
+      pdf = await downloadFrom(page, () => button(page, "Download PDF").click());
+    }
+    assert.ok(archived, "The archived PDF never arrived");
+    assert.equal(pdf.name, "INV-00001_Playa-Kitchen-NV.pdf");
+    const parsed = await PDFDocument.load(pdf.bytes);
+    assert.equal(parsed.getPageCount(), 1);
+    assert.match(parsed.getTitle() ?? "", /INV-00001/);
+
+    await button(page, "Share").click();
+    const [chat] = await Promise.all([
+      page.context().waitForEvent("page"),
+      page.getByRole("button", { name: /^WhatsApp/ }).click(),
+    ]);
+    assert.match(chat.url(), /2975930000/);
+    await chat.close();
+    await button(page, "Copy link").click();
+    await page.getByText("Link copied").waitFor();
+    const link = await page.evaluate(() => navigator.clipboard.readText());
+    await button(page, "Close").click();
+
+    // The customer has no account.
+    const customer = await openPage(browser, PHONE);
+    await customer.page.goto(link);
+    await customer.page.getByText("AWG 2,150.00").first().waitFor();
+    const copy = await downloadFrom(customer.page, () =>
+      button(customer.page, "Download PDF").click(),
+    );
+    assert.equal(copy.bytes.subarray(0, 5).toString(), "%PDF-");
+
+    await recordPayment(page, "1000");
+    await page.getByText("AWG 1,150.00").first().waitFor();
+    await customer.page.getByText("AWG 1,150.00").waitFor();
+    await recordPayment(page);
+    await page.getByText("Paid", { exact: true }).first().waitFor();
+
+    await button(page, "More actions").click();
+    await page.getByRole("menuitem", { name: "Turn off public link" }).click();
+    await customer.page.getByText("This link is not active").waitFor();
+    assert.deepEqual(customer.problems, []);
+    await customer.context.close();
+
+    // 7% of what was collected: 2.5 + 1.5 + 3.
+    await page.goto(`${APP_URL}/taxes`);
+    for (const amount of ["AWG 150.50", "AWG 53.75", "AWG 32.25", "AWG 64.50"]) {
+      await page.getByText(amount, { exact: true }).waitFor();
+    }
+    const csv = await downloadFrom(page, () => button(page, "Export CSV").click());
+    assert.match(csv.bytes.toString(), /INV-00001,Playa Kitchen NV,AWG,1150,1150,1150/);
+  },
+
+  async "corrects an invoice with a credit note and refunds it"({ page }) {
+    await firstInvoice(page);
+    await recordPayment(page);
+    await page.getByText("Payment recorded").first().waitFor();
+    await button(page, "More actions").click();
+    await page.getByRole("menuitem", { name: "Create credit note" }).click();
+    await page.getByRole("heading", { name: "Credit note for INV-00001" }).waitFor();
+
+    // More than was invoiced is refused before it reaches the server.
+    await field(page, "Reason for the correction").fill("Session cancelled");
+    await field(page, "Price, line 1").fill("9000");
+    await button(page, "Issue credit note").click();
+    await page.getByText("Complete this before issuing").waitFor();
+    await button(page, "Remove line 1").click();
+    await issue(page, "Issue credit note");
+    await page.getByRole("heading", { name: "CN-00001", level: 1 }).waitFor();
+
+    await page.getByRole("link", { name: "Corrects INV-00001" }).click();
+    await page.getByText("To refund").first().waitFor();
+    await recordPayment(page, undefined, "Record refund");
+    await page.getByText("Refund due").waitFor({ state: "detached" });
+    await page.goto(`${APP_URL}/taxes`);
+    await page.getByText("AWG 1,850.00").first().waitFor();
+  },
+
+  async "keeps a draft while typing and applies the design"({ page }) {
+    await signIn(page);
+    await field(page, "Legal name").waitFor();
+    await button(page, "Continue").click();
+    await page.getByText("Accept the terms to continue").waitFor();
+    await setUpBusiness(page, "Studio Ñandú");
+
+    await page.goto(`${APP_URL}/settings?section=design`);
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      button(page, "Upload logo").click(),
+    ]);
+    await chooser.setFiles({ name: "logo.png", mimeType: "image/png", buffer: LOGO });
+    await button(page, "Remove logo").waitFor();
+    await page.getByRole("radio", { name: "Classic" }).click();
+    await page.getByRole("radio", { name: "Editorial" }).click();
+    await button(page, "Save").click();
+    await page.getByText("Saved", { exact: true }).waitFor();
+
+    await page.goto(`${APP_URL}/settings?section=invoicing`);
+    await field(page, "Invoice prefix").fill("2026-");
+    await field(page, "Next number").fill("118");
+    await button(page, "Save").click();
+    await page.getByText("Your next invoice will be 2026-00118").waitFor();
+
+    await page.goto(`${APP_URL}/editor/new`);
+    await addClient(page, "Café Boca Prins");
+    await fillLine(page, 1, "Coffee beans", "3", "25,50");
+    await button(page, /More options/).click();
+    await page.getByRole("radio", { name: "USD" }).click();
+    await page.getByRole("radio", { name: "Papiamento" }).click();
+    await page.getByText("Draft saved").waitFor();
+    await page.reload();
+    assert.equal(await field(page, "Description, line 1").inputValue(), "Coffee beans");
+    await issue(page);
+    await page.getByRole("heading", { name: "2026-00118" }).first().waitFor();
+    await page.getByText("USD 76.50").first().waitFor();
+    // In florins at the peg of 1.79.
+    await page.goto(`${APP_URL}/home`);
+    await page.getByText("AWG 136.94").first().waitFor();
+  },
+
+  async "downloads every record and deletes the account"({ page }) {
+    await firstInvoice(page);
+    await page.waitForTimeout(1500);
+    await page.goto(`${APP_URL}/settings?section=account`);
+    const zip = await downloadFrom(page, () => button(page, "Download my records").click());
+    const files = unzipSync(zip.bytes);
+    assert.deepEqual(Object.keys(files).sort(), [
+      "data.json",
+      "invoices.csv",
+      "payments.csv",
+      "pdf/INV-00001.pdf",
+    ]);
+    assert.match(strFromU8(files["invoices.csv"]), /INV-00001,invoice,open/);
+
+    await button(page, "Delete account").click();
+    const dialog = page.getByRole("dialog");
+    await field(dialog, "Type DELETE to confirm").fill("DELETE");
+    await button(dialog, "Delete account").click();
+    await button(page, "Continue with Google").waitFor();
+  },
+
+  async "works on a phone and in Spanish"({ page }) {
+    await page.setViewportSize(PHONE);
+    await page.goto(APP_URL);
+    await button(page, "Español").click();
+    await page.getByRole("heading", { name: /Facturas para Aruba/ }).waitFor();
+    await button(page, "English").click();
+    await firstInvoice(page);
+    await page.goto(`${APP_URL}/home`);
+    await page.getByText("AWG 2,150.00").first().waitFor();
+    await button(page, "Menu").click();
+    await page.getByRole("menuitem", { name: "Taxes" }).click();
+    await page.getByRole("heading", { name: "Taxes" }).waitFor();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    assert.ok(overflow <= 0, `The page is ${overflow}px too wide`);
+  },
+};

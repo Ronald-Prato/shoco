@@ -1,0 +1,78 @@
+/** Everything that talks to the browser directly: files, links and the clipboard. */
+
+export function saveFile(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  // The download reads the address after this function returns.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+export function canShareFiles(): boolean {
+  const probe = new File([""], "probe.pdf", { type: "application/pdf" });
+  return navigator.canShare?.({ files: [probe] }) ?? false;
+}
+
+/** Opens the share sheet of the device. Returns false when the person closes it. */
+export async function shareFile(blob: Blob, name: string): Promise<boolean> {
+  try {
+    await navigator.share({ files: [new File([blob], name, { type: blob.type })] });
+    return true;
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") return false;
+    throw error;
+  }
+}
+
+export function pickImage(): Promise<File | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.onchange = () => resolve(input.files?.[0] ?? null);
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
+}
+
+const MAX_SIDE = 800;
+
+/** Any image the browser can show, as a PNG small enough for a crisp logo. Null if unreadable. */
+export async function toLogoPng(file: File): Promise<ArrayBuffer | null> {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const scale = Math.min(1, MAX_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(image.naturalWidth * scale);
+    canvas.height = Math.round(image.naturalHeight * scale);
+    canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
+    return blob ? await blob.arrayBuffer() : null;
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export function openLink(url: string): void {
+  // A mail link hands over to the mail app. A new tab would stay behind, empty.
+  if (url.startsWith("mailto:")) window.location.href = url;
+  else window.open(url, "_blank", "noopener");
+}
+
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Blocked by the browser: show the text so it can be copied by hand.
+    window.prompt("", text);
+    return false;
+  }
+}

@@ -41,6 +41,6 @@ yarn-error.*
 /android
 
 # e2e
-/e2e/output/
+.e2e/
 .vercel
 .convex-local/

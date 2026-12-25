@@ -142,9 +142,7 @@ describe("access", () => {
     const { id } = await issue(alice.user, alice.clientId);
 
     expect(await eve.user.query(api.invoices.get, { id })).toBeNull();
-    await expect(eve.user.query(api.clients.get, { id: alice.clientId })).rejects.toThrow(
-      "notFound",
-    );
+    expect(await eve.user.query(api.clients.get, { id: alice.clientId })).toBeNull();
     await expect(issue(eve.user, alice.clientId)).rejects.toThrow("notFound");
     await expect(pay(eve.user, id, 100)).rejects.toThrow("notFound");
     await expect(eve.user.mutation(api.invoices.share, { id })).rejects.toThrow("notFound");

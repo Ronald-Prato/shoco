@@ -25,8 +25,13 @@ export const list = companyQuery({
 });
 
 export const get = companyQuery({
-  args: { id: v.id("clients") },
-  handler: async (ctx, { id }) => await getOwned(ctx, "clients", id),
+  args: { id: v.string() },
+  handler: async (ctx, args) => {
+    // The id comes from the address bar, so a mistyped one means "not found", not a crash.
+    const id = ctx.db.normalizeId("clients", args.id);
+    const client = id && (await ctx.db.get("clients", id));
+    return client && client.companyId === ctx.company._id ? client : null;
+  },
 });
 
 /** Issued documents keep the details they were issued with. Drafts pick up the change. */

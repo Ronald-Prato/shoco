@@ -1,0 +1,151 @@
+import { type Href, Link } from "expo-router";
+import { ActivityIndicator, Pressable, type PressableProps, StyleSheet, View } from "react-native";
+import { Icon, type IconName } from "./Icon";
+import { Text } from "./Text";
+import { color, CONTROL_HEIGHT, radius, space } from "./theme";
+
+type Kind = "brand" | "primary" | "secondary" | "ghost" | "danger";
+
+type Look = { background: string; hover: string; border: string; text: string };
+const LOOKS: Record<Kind, Look> = {
+  /** Reserved for “New invoice”, the one action that is always at hand. */
+  brand: { background: color.sun, hover: "#F7B916", border: color.sun, text: color.ink },
+  primary: { background: color.ink, hover: "#2A3B37", border: color.ink, text: color.surface },
+  secondary: {
+    background: color.surface,
+    hover: color.canvas,
+    border: color.lineStrong,
+    text: color.ink,
+  },
+  ghost: { background: "transparent", hover: color.sunken, border: "transparent", text: color.ink },
+  danger: { background: color.danger, hover: "#93201A", border: color.danger, text: color.surface },
+};
+
+type ButtonProps = {
+  label: string;
+  kind?: Kind;
+  icon?: IconName;
+  onPress?: () => void;
+  /** Turns the button into a link, with everything a browser offers for links. */
+  href?: Href;
+  loading?: boolean;
+  disabled?: boolean;
+  small?: boolean;
+  stretch?: boolean;
+};
+
+/** What a Pressable reports in a browser. */
+export type WebState = { pressed: boolean; hovered?: boolean };
+
+export function Button({
+  label,
+  kind = "primary",
+  icon,
+  onPress,
+  href,
+  loading = false,
+  disabled = false,
+  small = false,
+  stretch = false,
+}: ButtonProps) {
+  const look = LOOKS[kind];
+  const off = disabled || loading;
+  const button = (
+    <Pressable
+      role={href ? "link" : "button"}
+      aria-busy={loading}
+      disabled={off}
+      onPress={onPress}
+      style={StyleSheet.flatten([
+        styles.button,
+        small && styles.small,
+        stretch && styles.stretch,
+        { backgroundColor: look.background, borderColor: look.border },
+        off && styles.disabled,
+      ])}
+    >
+      {(state: WebState) => (
+        <>
+          {(state.hovered || state.pressed) && !off ? (
+            <View style={[styles.hover, { backgroundColor: look.hover }]} />
+          ) : null}
+          {loading ? (
+            <ActivityIndicator size="small" color={look.text} />
+          ) : icon ? (
+            <Icon name={icon} size={small ? 16 : 18} tint={look.text} />
+          ) : null}
+          <Text variant={small ? "label" : "strong"} style={{ color: look.text }} lines={1}>
+            {label}
+          </Text>
+        </>
+      )}
+    </Pressable>
+  );
+  return href ? (
+    <Link href={href} asChild>
+      {button}
+    </Link>
+  ) : (
+    button
+  );
+}
+
+type IconButtonProps = Pick<PressableProps, "onPress" | "disabled"> & {
+  icon: IconName;
+  /** Read by screen readers and shown as a tooltip. */
+  label: string;
+  tint?: string;
+  expanded?: boolean;
+};
+
+export function IconButton({
+  icon,
+  label,
+  onPress,
+  disabled,
+  tint = color.muted,
+  expanded,
+}: IconButtonProps) {
+  return (
+    <Pressable
+      role="button"
+      aria-label={label}
+      aria-expanded={expanded}
+      disabled={disabled}
+      onPress={onPress}
+      {...{ title: label }}
+      style={(state: WebState) => [
+        styles.iconButton,
+        state.hovered && { backgroundColor: color.sunken },
+        disabled && styles.disabled,
+      ]}
+    >
+      <Icon name={icon} tint={tint} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: {
+    minHeight: CONTROL_HEIGHT,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space.sm,
+    paddingHorizontal: space.lg + 2,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  small: { minHeight: 36, paddingHorizontal: space.md },
+  stretch: { alignSelf: "stretch" },
+  hover: { position: "absolute", inset: 0 },
+  disabled: { opacity: 0.5 },
+  iconButton: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});

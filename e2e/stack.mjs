@@ -1,0 +1,163 @@
+/**
+ * The whole app on this machine: a local Convex backend that needs no account,
+ * and the production web build in front of it. Everything lives in .e2e/.
+ *
+ *   node e2e/stack.mjs          keeps it running, to click through by hand
+ *   node e2e/stack.mjs --keep   the same, without rebuilding the web app
+ */
+import { spawn } from "node:child_process";
+import { cp, mkdir, readFile, rm, symlink } from "node:fs/promises";
+import { createServer } from "node:http";
+import { extname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const ROOT = resolve(import.meta.dirname, "..");
+const WORK = join(ROOT, ".e2e");
+const BACKEND = join(WORK, "backend");
+const DIST = join(WORK, "dist");
+const PORT = 4173;
+export const APP_URL = `http://localhost:${PORT}`;
+const CONVEX = join(ROOT, "node_modules/.bin/convex");
+
+const BACKEND_ENV = {
+  AUTH_GOOGLE_CLIENT_ID: "not-used-in-tests",
+  AUTH_GOOGLE_CLIENT_SECRET: "not-used-in-tests",
+  SITE_URL: APP_URL,
+  TEST_SIGN_IN: "enabled",
+};
+
+function run(command, args, options) {
+  return new Promise((done, fail) => {
+    const child = spawn(command, args, { ...options, stdio: ["ignore", "pipe", "pipe"] });
+    let output = "";
+    child.stdout.on("data", (data) => (output += data));
+    child.stderr.on("data", (data) => (output += data));
+    child.on("error", fail);
+    child.on("close", (code) =>
+      code === 0 ? done(output) : fail(new Error(`${command} ${args.join(" ")}\n${output}`)),
+    );
+  });
+}
+
+/** A copy of the backend, so the .env.local of the project is never touched. */
+async function startBackend() {
+  await mkdir(BACKEND, { recursive: true });
+  for (const name of ["convex", "shared"]) {
+    await rm(join(BACKEND, name), { recursive: true, force: true });
+    await cp(join(ROOT, name), join(BACKEND, name), { recursive: true });
+  }
+  await cp(join(ROOT, "package.json"), join(BACKEND, "package.json"));
+  await symlink(join(ROOT, "node_modules"), join(BACKEND, "node_modules")).catch((error) => {
+    if (error.code !== "EEXIST") throw error;
+  });
+  const env = { ...process.env, CONVEX_AGENT_MODE: "anonymous" };
+  const child = spawn(CONVEX, ["dev", "--typecheck", "disable", "--tail-logs", "disable"], {
+    cwd: BACKEND,
+    env,
+    stdio: ["ignore", "pipe", "pipe"],
+    detached: true,
+  });
+  let output = "";
+  const ready = new Promise((done, fail) => {
+    let configured = false;
+    const read = (data) => {
+      output += data;
+      if (/functions ready/i.test(output)) done();
+      // The first push stops here until the variables exist. The watcher then tries again.
+      if (!configured && /environment variables? .* (declared|required|not set)/i.test(output)) {
+        configured = true;
+        setBackendEnv(env).catch(fail);
+      }
+    };
+    child.stdout.on("data", read);
+    child.stderr.on("data", read);
+    child.on("close", () => fail(new Error(`The backend stopped\n${output}`)));
+    setTimeout(() => fail(new Error(`The backend took too long\n${output}`)), 90_000).unref();
+  });
+  const stop = () => {
+    child.removeAllListeners("close");
+    try {
+      process.kill(-child.pid, "SIGTERM");
+    } catch {
+      // Already gone.
+    }
+  };
+  await ready.catch((error) => {
+    stop();
+    throw error;
+  });
+  return { stop, env };
+}
+
+async function setBackendEnv(env) {
+  for (const [name, value] of Object.entries(BACKEND_ENV)) {
+    await run(CONVEX, ["env", "set", name, value], { cwd: BACKEND, env });
+  }
+}
+
+async function buildWeb() {
+  await run(
+    join(ROOT, "node_modules/.bin/expo"),
+    ["export", "--platform", "web", "--output-dir", DIST],
+    {
+      cwd: ROOT,
+      env: {
+        ...process.env,
+        EXPO_PUBLIC_CONVEX_URL: "http://127.0.0.1:3210",
+        EXPO_PUBLIC_TEST_SIGN_IN: "enabled",
+      },
+    },
+  );
+}
+
+const TYPES = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".json": "application/json",
+  ".ttf": "font/ttf",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+};
+
+/** Files as they are, and index.html for every route, like vercel.json does. */
+function serveWeb() {
+  const server = createServer(async (request, response) => {
+    const path = decodeURIComponent(new URL(request.url, APP_URL).pathname);
+    const file = extname(path) in TYPES ? join(DIST, path) : join(DIST, "index.html");
+    try {
+      const body = await readFile(file);
+      response.writeHead(200, { "content-type": TYPES[extname(file)] }).end(body);
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  return new Promise((done, fail) => {
+    server.on("error", fail);
+    server.listen(PORT, () => done(server));
+  });
+}
+
+export async function startStack({ rebuild = true } = {}) {
+  const [backend] = await Promise.all([startBackend(), rebuild ? buildWeb() : undefined]);
+  const server = await serveWeb();
+  return {
+    stop() {
+      server.close();
+      server.closeAllConnections();
+      backend.stop();
+    },
+  };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const stack = await startStack({ rebuild: !process.argv.includes("--keep") });
+  console.log(`Ready at ${APP_URL}. Press Ctrl+C to stop.`);
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    process.on(signal, () => {
+      stack.stop();
+      process.exit(0);
+    });
+  }
+}

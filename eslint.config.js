@@ -3,7 +3,7 @@ const expo = require("eslint-config-expo/flat");
 
 module.exports = defineConfig([
   expo,
-  { ignores: ["dist/*", ".expo/*", "convex/_generated/*", "shared/invoice/fonts/*"] },
+  { ignores: ["dist/*", ".e2e/**", ".expo/*", "convex/_generated/*", "shared/invoice/fonts/*"] },
   {
     rules: {
       "no-console": ["error", { allow: ["warn", "error"] }],
@@ -31,7 +31,12 @@ module.exports = defineConfig([
   {
     files: ["scripts/**", "e2e/**", "*.js"],
     languageOptions: {
-      globals: { process: "readonly", __dirname: "readonly", console: "readonly" },
+      globals: {
+        process: "readonly",
+        __dirname: "readonly",
+        console: "readonly",
+        Buffer: "readonly",
+      },
     },
     rules: { "no-console": "off" },
   },

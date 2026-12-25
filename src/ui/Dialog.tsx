@@ -1,0 +1,128 @@
+import type { ReactNode } from "react";
+import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useI18n } from "@/i18n";
+import { Button, IconButton } from "./Button";
+import { Text } from "./Text";
+import { color, radius, space } from "./theme";
+
+type DialogProps = {
+  title: string;
+  visible: boolean;
+  onClose: () => void;
+  children: ReactNode;
+  /** Buttons, right aligned under the content. */
+  actions?: ReactNode;
+};
+
+/** Centred on wide screens, full width on phones. Escape and the backdrop close it. */
+export function Dialog({ title, visible, onClose, children, actions }: DialogProps) {
+  const { t } = useI18n();
+  return (
+    // On the web, Modal already is the element with the dialog role: it only needs a name.
+    <Modal
+      aria-label={title}
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
+      <View style={styles.backdrop}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} aria-hidden tabIndex={-1} />
+        <View style={styles.panel}>
+          <View style={styles.header}>
+            <Text variant="heading" level={2} style={styles.title}>
+              {title}
+            </Text>
+            <IconButton icon="x" label={t.common.close} onPress={onClose} />
+          </View>
+          <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+            {children}
+          </ScrollView>
+          {actions ? <View style={styles.actions}>{actions}</View> : null}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+type ConfirmProps = {
+  title: string;
+  visible: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  confirmLabel: string;
+  danger?: boolean;
+  loading?: boolean;
+  disabled?: boolean;
+  children: ReactNode;
+};
+
+export function ConfirmDialog({
+  onConfirm,
+  confirmLabel,
+  danger,
+  loading,
+  disabled,
+  ...dialog
+}: ConfirmProps) {
+  const { t } = useI18n();
+  return (
+    <Dialog
+      {...dialog}
+      actions={
+        <>
+          <Button kind="secondary" label={t.common.cancel} onPress={dialog.onClose} />
+          <Button
+            kind={danger ? "danger" : "primary"}
+            label={confirmLabel}
+            loading={loading}
+            disabled={disabled}
+            onPress={onConfirm}
+          />
+        </>
+      }
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: space.lg,
+    backgroundColor: color.scrim,
+  },
+  panel: {
+    width: "100%",
+    maxWidth: 480,
+    maxHeight: "92%",
+    borderRadius: radius.lg,
+    backgroundColor: color.surface,
+    boxShadow: "0 24px 64px rgba(19, 33, 30, 0.24)",
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingLeft: space.xl,
+    paddingRight: space.md,
+    paddingTop: space.lg,
+  },
+  title: { flex: 1 },
+  scroll: { flexGrow: 0 },
+  content: {
+    paddingHorizontal: space.xl,
+    paddingTop: space.sm,
+    paddingBottom: space.xl,
+    gap: space.lg,
+  },
+  actions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
+    gap: space.sm,
+    padding: space.lg,
+    borderTopWidth: 1,
+    borderTopColor: color.line,
+  },
+});

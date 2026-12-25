@@ -1,0 +1,55 @@
+/* What React Native styles cannot express on the web. */
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: #ffffff;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid #0b6e69;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+input:focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+
+.control:focus {
+  outline: none;
+  border-color: #0b6e69 !important;
+  box-shadow: 0 0 0 3px #e3f1ef;
+}
+input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0.55;
+  cursor: pointer;
+}
+input[type="date"] {
+  min-width: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Text areas grow with their text where the browser can do it. */
+textarea {
+  field-sizing: content;
+  resize: none;
+}
+
+[role="heading"] {
+  text-wrap: balance;
+}

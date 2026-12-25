@@ -1,0 +1,27 @@
+import { type Href, Link } from "expo-router";
+import { color, type } from "./theme";
+
+export function TextLink({
+  href,
+  children,
+  small = false,
+  newTab = false,
+}: {
+  href: Href;
+  children: string;
+  small?: boolean;
+  newTab?: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      target={newTab ? "_blank" : undefined}
+      style={[
+        small ? type.label : type.strong,
+        { color: color.sea, textDecorationLine: "underline" },
+      ]}
+    >
+      {children}
+    </Link>
+  );
+}
