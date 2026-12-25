@@ -29,11 +29,17 @@ export const flows = {
     await firstInvoice(page);
     await page.getByRole("heading", { name: "INV-00001", level: 1 }).waitFor();
 
-    // The archived original, made by the backend.
-    const archived = page.waitForRequest((request) => request.url().includes("/api/storage/"));
-    await page.waitForTimeout(1500);
-    const pdf = await downloadFrom(page, () => button(page, "Download PDF").click());
-    await archived;
+    // Seconds after issuing, the download is the original archived by the backend.
+    let archived = false;
+    page.on("request", (request) => {
+      archived ||= request.url().includes("/api/storage/");
+    });
+    let pdf;
+    for (let attempt = 0; attempt < 15 && !archived; attempt++) {
+      await page.waitForTimeout(1000);
+      pdf = await downloadFrom(page, () => button(page, "Download PDF").click());
+    }
+    assert.ok(archived, "The archived PDF never arrived");
     assert.equal(pdf.name, "INV-00001_Playa-Kitchen-NV.pdf");
     const parsed = await PDFDocument.load(pdf.bytes);
     assert.equal(parsed.getPageCount(), 1);
