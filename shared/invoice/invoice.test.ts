@@ -5,7 +5,8 @@ import { blockers, checkDocument } from "./compliance";
 import { sampleDocument } from "./fixture";
 import { layoutInvoice, type Operation } from "./layout";
 import { DEFAULT_BRANDING, type Line } from "./model";
-import { pdfFileName, renderInvoicePdf } from "./pdf";
+import { pdfFileName } from "./fileName";
+import { renderInvoicePdf } from "./pdf";
 import { measure, sanitize, wrap } from "./text";
 import { balanceOf, computeTotals, statusOf, taxableShare } from "./totals";
 

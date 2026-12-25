@@ -47,7 +47,8 @@ export function formatAmount(cents: number, locale: NumberLocale): string {
 }
 
 export function formatMoney(cents: number, currency: Currency, locale: NumberLocale): string {
-  return `${currency} ${formatAmount(cents, locale)}`;
+  const sign = cents < 0 ? "-" : "";
+  return `${sign}${currency} ${formatAmount(Math.abs(cents), locale)}`;
 }
 
 export function formatQuantity(quantityMilli: number, locale: NumberLocale): string {

@@ -1,0 +1,229 @@
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
+import type { Finding } from "@shared/invoice/compliance";
+import { centsToInput, formatAmount, lineTotal } from "@shared/money";
+import { useI18n } from "@/i18n";
+import { Button, IconButton } from "@/ui/Button";
+import { Checkbox } from "@/ui/Choice";
+import { BareInput } from "@/ui/Field";
+import { Text } from "@/ui/Text";
+import { color, space } from "@/ui/theme";
+import { emptyLine, isInvalid, type LineForm, toLine } from "./form";
+import { ItemPicker } from "./Pickers";
+
+type Props = {
+  lines: LineForm[];
+  onChange: (lines: LineForm[]) => void;
+  /** Problems to show next to the fields, after a first attempt to issue. */
+  findings: readonly Finding[];
+  /** Offers to exempt each line from the turnover taxes. */
+  showExempt: boolean;
+  /** Room for one line per row. */
+  roomy: boolean;
+};
+
+export function LinesEditor({ lines, onChange, findings, showExempt, roomy }: Props) {
+  const { t } = useI18n();
+  const e = t.editor;
+  const [picking, setPicking] = useState(false);
+  const update = (index: number, change: Partial<LineForm>) =>
+    onChange(lines.map((line, position) => (position === index ? { ...line, ...change } : line)));
+  const insert = (line: LineForm) => {
+    // A picked item takes the place of an empty last line.
+    const last = lines.at(-1);
+    const kept = last && !last.description && !last.price ? lines.slice(0, -1) : lines;
+    onChange([...kept, line]);
+  };
+  return (
+    <View style={styles.stack}>
+      {roomy ? (
+        <View style={styles.row} aria-hidden>
+          <Text variant="label" tone="muted" style={styles.description}>
+            {e.description}
+          </Text>
+          <Text variant="label" tone="muted" style={styles.quantity} align="right">
+            {e.quantity}
+          </Text>
+          <Text variant="label" tone="muted" style={styles.price} align="right">
+            {e.unitPrice}
+          </Text>
+          <Text variant="label" tone="muted" style={styles.amount} align="right">
+            {e.amount}
+          </Text>
+          <View style={styles.remove} />
+        </View>
+      ) : null}
+      {lines.map((line, index) => (
+        <LineRow
+          key={line.id}
+          line={line}
+          position={index + 1}
+          roomy={roomy}
+          showExempt={showExempt}
+          canRemove={lines.length > 1}
+          problems={findings.filter((finding) => finding.line === index)}
+          onChange={(change) => update(index, change)}
+          onRemove={() => onChange(lines.filter((_, position) => position !== index))}
+        />
+      ))}
+      <View style={styles.actions}>
+        <Button
+          small
+          kind="secondary"
+          icon="plus"
+          label={e.addLine}
+          onPress={() => onChange([...lines, emptyLine()])}
+        />
+        <Button
+          small
+          kind="ghost"
+          icon="package"
+          label={e.savedItems}
+          onPress={() => setPicking(true)}
+        />
+      </View>
+      {picking ? (
+        <ItemPicker
+          onClose={() => setPicking(false)}
+          onPick={(item) =>
+            insert({
+              ...emptyLine(),
+              description: item.description,
+              price: centsToInput(item.unitPriceCents),
+              exempt: item.taxCategory === "exempt",
+            })
+          }
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function LineRow({
+  line,
+  position,
+  roomy,
+  showExempt,
+  canRemove,
+  problems,
+  onChange,
+  onRemove,
+}: {
+  line: LineForm;
+  position: number;
+  roomy: boolean;
+  showExempt: boolean;
+  canRemove: boolean;
+  problems: readonly Finding[];
+  onChange: (change: Partial<LineForm>) => void;
+  onRemove: () => void;
+}) {
+  const { t, locale } = useI18n();
+  const e = t.editor;
+  const name = (field: string) => `${field}, ${e.line(position)}`;
+  const { quantityMilli, unitPriceCents } = toLine(line);
+  const has = (code: Finding["code"]) => problems.some((problem) => problem.code === code);
+  const description = (
+    <BareInput
+      aria-label={name(e.description)}
+      placeholder={e.description}
+      value={line.description}
+      onChangeText={(text) => onChange({ description: text })}
+      invalid={has("lineDescription")}
+      multiline
+      growing
+      numberOfLines={1}
+      maxLength={600}
+    />
+  );
+  const quantity = (
+    <BareInput
+      aria-label={name(e.quantity)}
+      value={line.quantity}
+      onChangeText={(text) => onChange({ quantity: text })}
+      invalid={isInvalid.quantity(line.quantity) || has("lineQuantity")}
+      inputMode="decimal"
+      align="right"
+      selectTextOnFocus
+    />
+  );
+  const price = (
+    <BareInput
+      aria-label={name(e.unitPrice)}
+      placeholder="0.00"
+      value={line.price}
+      onChangeText={(text) => onChange({ price: text })}
+      invalid={isInvalid.price(line.price)}
+      inputMode="decimal"
+      align="right"
+      selectTextOnFocus
+    />
+  );
+  const amount = (
+    <Text variant="strong" align="right">
+      {formatAmount(lineTotal(quantityMilli, unitPriceCents), locale)}
+    </Text>
+  );
+  const remove = canRemove ? (
+    <IconButton icon="x" label={e.removeLine(position)} onPress={onRemove} />
+  ) : null;
+  const exempt = showExempt ? (
+    <Checkbox
+      label={e.exempt}
+      checked={line.exempt}
+      onChange={(checked) => onChange({ exempt: checked })}
+    >
+      <Text variant="small" tone="muted">
+        {e.exempt}
+      </Text>
+    </Checkbox>
+  ) : null;
+  if (roomy) {
+    return (
+      <View style={styles.line}>
+        <View style={styles.row}>
+          <View style={styles.description}>{description}</View>
+          <View style={styles.quantity}>{quantity}</View>
+          <View style={styles.price}>{price}</View>
+          <View style={[styles.amount, styles.centred]}>{amount}</View>
+          <View style={styles.remove}>{remove}</View>
+        </View>
+        {exempt}
+      </View>
+    );
+  }
+  return (
+    <View style={[styles.line, styles.card]}>
+      <View style={styles.row}>
+        <View style={styles.description}>{description}</View>
+        {remove}
+      </View>
+      <View style={styles.row}>
+        <View style={styles.narrowQuantity}>{quantity}</View>
+        <View style={[styles.centred, styles.times]}>
+          <Text tone="faint">×</Text>
+        </View>
+        <View style={styles.description}>{price}</View>
+        <View style={[styles.narrowAmount, styles.centred]}>{amount}</View>
+      </View>
+      {exempt}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: space.md },
+  row: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
+  line: { gap: space.sm },
+  card: { paddingBottom: space.md, borderBottomWidth: 1, borderBottomColor: color.line },
+  centred: { minHeight: 44, justifyContent: "center" },
+  description: { flex: 1, minWidth: 0 },
+  quantity: { width: 76 },
+  price: { width: 116 },
+  amount: { width: 92 },
+  remove: { width: 40 },
+  narrowQuantity: { width: 76 },
+  narrowAmount: { minWidth: 84 },
+  times: { width: 12, alignItems: "center" },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+});

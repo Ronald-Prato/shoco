@@ -1,0 +1,93 @@
+import type { ReactNode } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { useI18n } from "@/i18n";
+import { Icon, type IconName } from "./Icon";
+import { Text } from "./Text";
+import { color, radius, space } from "./theme";
+
+export function Loading({ fill = false }: { fill?: boolean }) {
+  const { t } = useI18n();
+  return (
+    <View style={[styles.loading, fill && styles.fill]} role="status" aria-label={t.common.loading}>
+      <ActivityIndicator color={color.sea} />
+    </View>
+  );
+}
+
+export function EmptyState({
+  icon,
+  title,
+  text,
+  action,
+}: {
+  icon: IconName;
+  title: string;
+  text?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <View style={styles.empty}>
+      <View style={styles.emptyIcon}>
+        <Icon name={icon} size={22} tint={color.sea} />
+      </View>
+      <Text variant="heading" align="center">
+        {title}
+      </Text>
+      {text ? (
+        <Text tone="muted" align="center" style={styles.emptyText}>
+          {text}
+        </Text>
+      ) : null}
+      {action ? <View style={styles.emptyAction}>{action}</View> : null}
+    </View>
+  );
+}
+
+type NoticeTone = "info" | "warning" | "danger";
+const NOTICE: Record<NoticeTone, { background: string; tint: string; icon: IconName }> = {
+  info: { background: color.canvas, tint: color.sea, icon: "info" },
+  warning: { background: color.sunSoft, tint: color.sunText, icon: "triangle-alert" },
+  danger: { background: color.dangerSoft, tint: color.danger, icon: "circle-alert" },
+};
+
+export function Notice({ tone = "info", children }: { tone?: NoticeTone; children: ReactNode }) {
+  const look = NOTICE[tone];
+  return (
+    <View
+      style={[styles.notice, { backgroundColor: look.background }]}
+      role={tone === "danger" ? "alert" : undefined}
+    >
+      <View style={styles.noticeIcon}>
+        <Icon name={look.icon} tint={look.tint} />
+      </View>
+      <View style={styles.noticeBody}>
+        {typeof children === "string" ? <Text>{children}</Text> : children}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  loading: { padding: space.xxl, alignItems: "center", justifyContent: "center" },
+  fill: { flex: 1 },
+  empty: {
+    alignItems: "center",
+    paddingVertical: space.xxxl,
+    paddingHorizontal: space.lg,
+    gap: space.sm,
+  },
+  emptyIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.pill,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.seaSoft,
+    marginBottom: space.sm,
+  },
+  emptyText: { maxWidth: 400 },
+  emptyAction: { marginTop: space.md },
+  notice: { flexDirection: "row", gap: space.md, padding: space.lg, borderRadius: radius.md },
+  noticeIcon: { paddingTop: 2 },
+  noticeBody: { flex: 1, gap: space.xs },
+});

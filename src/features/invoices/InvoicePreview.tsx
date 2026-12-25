@@ -1,0 +1,115 @@
+import { useMemo } from "react";
+import { StyleSheet, View } from "react-native";
+import Svg, { Image, Line, Rect, Text as SvgText } from "react-native-svg";
+import { layoutInvoice, type Operation } from "@shared/invoice/layout";
+import type { InvoiceDocument } from "@shared/invoice/model";
+import type { FontFamily, FontWeight } from "@shared/invoice/text";
+import { color, font, space } from "@/ui/theme";
+
+export type PreviewLogo = { url: string; width: number; height: number };
+
+const FACES: Record<FontFamily, Record<FontWeight, string>> = {
+  sans: { regular: font.regular, medium: font.medium, bold: font.bold },
+  serif: { regular: font.serifRegular, medium: font.serifMedium, bold: font.serifBold },
+};
+
+type Props = {
+  document: InvoiceDocument;
+  logo: PreviewLogo | null;
+  /** What screen readers announce. The PDF itself has real text. */
+  label: string;
+};
+
+/**
+ * The pages of a document, drawn from the same operations as the PDF. What the
+ * preview shows is what the customer receives.
+ */
+export function InvoicePreview({ document, logo, label }: Props) {
+  const layout = useMemo(() => layoutInvoice(document, logo ?? undefined), [document, logo]);
+  const faces = FACES[layout.font];
+  return (
+    <View role="img" aria-label={label} style={styles.pages}>
+      {layout.pages.map((page, index) => (
+        <View key={index} style={[styles.paper, { aspectRatio: layout.width / layout.height }]}>
+          <Svg
+            width="100%"
+            height="100%"
+            viewBox={`0 0 ${layout.width} ${layout.height}`}
+            aria-hidden
+          >
+            {page.operations.map((operation, order) => (
+              <Shape key={order} operation={operation} faces={faces} logoUrl={logo?.url} />
+            ))}
+          </Svg>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Shape({
+  operation,
+  faces,
+  logoUrl,
+}: {
+  operation: Operation;
+  faces: Record<FontWeight, string>;
+  logoUrl: string | undefined;
+}) {
+  switch (operation.type) {
+    case "text":
+      return (
+        <SvgText
+          x={operation.x}
+          y={operation.y}
+          fontFamily={faces[operation.weight]}
+          fontSize={operation.size}
+          fill={operation.color}
+        >
+          {operation.text}
+        </SvgText>
+      );
+    case "rect":
+      return (
+        <Rect
+          x={operation.x}
+          y={operation.y}
+          width={operation.width}
+          height={operation.height}
+          fill={operation.color}
+        />
+      );
+    case "line":
+      return (
+        <Line
+          x1={operation.x1}
+          x2={operation.x2}
+          y1={operation.y}
+          y2={operation.y}
+          stroke={operation.color}
+          strokeWidth={operation.thickness}
+        />
+      );
+    case "logo":
+      return logoUrl ? (
+        <Image
+          href={logoUrl}
+          x={operation.x}
+          y={operation.y}
+          width={operation.width}
+          height={operation.height}
+        />
+      ) : null;
+  }
+}
+
+const styles = StyleSheet.create({
+  pages: { gap: space.lg },
+  paper: {
+    width: "100%",
+    overflow: "hidden",
+    borderRadius: 3,
+    backgroundColor: color.surface,
+    boxShadow: "0 1px 2px rgba(19, 33, 30, 0.10), 0 10px 32px rgba(19, 33, 30, 0.10)",
+  },
+});

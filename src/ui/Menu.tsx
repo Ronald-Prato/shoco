@@ -1,0 +1,93 @@
+import { type ComponentRef, type ReactNode, useRef, useState } from "react";
+import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { IconButton, type WebState } from "./Button";
+import { Icon, type IconName } from "./Icon";
+import { Text } from "./Text";
+import { color, radius, space } from "./theme";
+
+export type MenuItem = { label: string; icon: IconName; danger?: boolean; onPress: () => void };
+
+const WIDTH = 248;
+
+type MenuProps = {
+  label: string;
+  items: readonly MenuItem[];
+  /** What the button shows instead of "…". */
+  trigger?: ReactNode;
+};
+
+export function Menu({ label, items, trigger }: MenuProps) {
+  const anchor = useRef<ComponentRef<typeof View>>(null);
+  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  const window = useWindowDimensions();
+  const close = () => setPosition(null);
+  const open = () =>
+    anchor.current?.measureInWindow((x, y, width, height) => {
+      const tall = items.length * 44 + space.lg;
+      const below = y + height + 4;
+      setPosition({
+        top: below + tall > window.height ? Math.max(space.sm, y - tall - 4) : below,
+        left: Math.max(space.sm, x + width - WIDTH),
+      });
+    });
+  if (items.length === 0) return null;
+  return (
+    <View ref={anchor} collapsable={false}>
+      {trigger ? (
+        <Pressable
+          role="button"
+          aria-label={label}
+          aria-expanded={position !== null}
+          onPress={open}
+          style={styles.trigger}
+        >
+          {trigger}
+        </Pressable>
+      ) : (
+        <IconButton icon="ellipsis" label={label} onPress={open} expanded={position !== null} />
+      )}
+      <Modal visible={position !== null} transparent onRequestClose={close}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={close} aria-hidden tabIndex={-1} />
+        <View role="menu" aria-label={label} style={[styles.menu, position]}>
+          {items.map((item) => (
+            <Pressable
+              key={item.label}
+              role="menuitem"
+              onPress={() => {
+                close();
+                item.onPress();
+              }}
+              style={(state: WebState) => [styles.item, state.hovered && styles.hovered]}
+            >
+              <Icon name={item.icon} tint={item.danger ? color.danger : color.muted} />
+              <Text tone={item.danger ? "danger" : "ink"}>{item.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  trigger: { minHeight: 60, alignItems: "center", justifyContent: "center", gap: 2 },
+  menu: {
+    position: "absolute",
+    width: WIDTH,
+    padding: space.sm - 2,
+    borderRadius: radius.md + 2,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: color.surface,
+    boxShadow: "0 12px 32px rgba(19, 33, 30, 0.16)",
+  },
+  item: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    paddingHorizontal: space.md,
+    borderRadius: radius.sm + 2,
+  },
+  hovered: { backgroundColor: color.canvas },
+});

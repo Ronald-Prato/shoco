@@ -1,0 +1,59 @@
+import "@/global.css";
+import { useFonts } from "expo-font";
+import { type ErrorBoundaryProps, Slot } from "expo-router";
+import { View } from "react-native";
+import { I18nProvider, useI18n } from "@/i18n";
+import { BackendProvider } from "@/lib/convex";
+import { Button } from "@/ui/Button";
+import { EmptyState } from "@/ui/Feedback";
+import { font } from "@/ui/theme";
+import { ToastProvider } from "@/ui/Toast";
+import hankenMedium from "../../assets/fonts/HankenGrotesk-Medium.ttf";
+import hankenRegular from "../../assets/fonts/HankenGrotesk-Regular.ttf";
+import hankenBold from "../../assets/fonts/HankenGrotesk-SemiBold.ttf";
+import serifMedium from "../../assets/fonts/SourceSerif-Medium.ttf";
+import serifRegular from "../../assets/fonts/SourceSerif-Regular.ttf";
+import serifBold from "../../assets/fonts/SourceSerif-SemiBold.ttf";
+
+export default function RootLayout() {
+  const [loaded, error] = useFonts({
+    [font.regular]: hankenRegular,
+    [font.medium]: hankenMedium,
+    [font.bold]: hankenBold,
+    [font.serifRegular]: serifRegular,
+    [font.serifMedium]: serifMedium,
+    [font.serifBold]: serifBold,
+  });
+  if (!loaded && !error) return null;
+  return (
+    <I18nProvider>
+      <BackendProvider>
+        <ToastProvider>
+          <Slot />
+        </ToastProvider>
+      </BackendProvider>
+    </I18nProvider>
+  );
+}
+
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  return (
+    <I18nProvider>
+      <Crash {...props} />
+    </I18nProvider>
+  );
+}
+
+function Crash({ retry }: ErrorBoundaryProps) {
+  const { t } = useI18n();
+  return (
+    <View style={{ flex: 1, justifyContent: "center" }}>
+      <EmptyState
+        icon="circle-alert"
+        title={t.common.crashTitle}
+        text={t.common.crashText}
+        action={<Button label={t.common.retry} onPress={() => void retry()} />}
+      />
+    </View>
+  );
+}
