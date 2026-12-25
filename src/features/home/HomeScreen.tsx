@@ -25,17 +25,16 @@ type Overview = FunctionReturnType<typeof api.reports.overview>;
 export function HomeScreen() {
   const { t } = useI18n();
   const today = useToday();
-  const { issuer } = useCompany();
+  const { issuer, lastInvoiceDate } = useCompany();
   const overview = useQuery(api.reports.overview, { today });
   const recent = useQuery(api.invoices.list, {
     search: "",
     paginationOpts: { numItems: 5, cursor: null },
   });
   if (!overview || !recent) return <Loading fill />;
-  const started = recent.page.some((invoice) => invoice.status !== "draft");
   return (
     <Page title={issuer.tradeName ?? issuer.legalName}>
-      {started ? <Summary overview={overview} /> : <FirstSteps />}
+      {lastInvoiceDate ? <Summary overview={overview} /> : <FirstSteps />}
       {recent.page.length > 0 ? (
         <View style={styles.block}>
           <View style={styles.blockHead}>
@@ -90,12 +89,12 @@ function Summary({ overview }: { overview: Overview }) {
               {t.home.nextReturn(formatMonth(nextReturn.month, locale))}
             </Text>
             <Text variant="small" style={styles.onInk}>
-              {overview.regime === "small"
+              {nextReturn.regime === "small"
                 ? t.home.exempt
                 : `${money(nextReturn.tax.total)} · ${t.home.dueBy(formatDate(nextReturn.deadline, locale))}`}
             </Text>
           </View>
-          {overview.regime === "small" ? null : (
+          {nextReturn.regime === "small" ? null : (
             <Button
               small
               kind="secondary"
@@ -173,7 +172,7 @@ function FirstSteps() {
     <View style={styles.columns}>
       {list}
       <View style={[styles.column, styles.sample]}>
-        <SamplePreview branding={branding} />
+        <SamplePreview design={{ branding, logo }} />
       </View>
     </View>
   );

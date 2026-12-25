@@ -1,4 +1,4 @@
-import { type Href, Link, usePathname, useRouter } from "expo-router";
+import { type Href, Link, usePathname } from "expo-router";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useCompany } from "@/features/company/CompanyContext";
@@ -92,7 +92,6 @@ function Sidebar() {
 
 function TabBar() {
   const { t } = useI18n();
-  const router = useRouter();
   const isActive = useIsActive();
   const tab = ({ name, href, icon }: Destination) => {
     const active = isActive(href);
@@ -127,7 +126,7 @@ function TabBar() {
           items={rest.map(({ name, href, icon }) => ({
             label: t.nav[name],
             icon,
-            onPress: () => router.push(href),
+            href,
           }))}
           trigger={
             <>

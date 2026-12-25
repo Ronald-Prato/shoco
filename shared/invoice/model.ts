@@ -116,5 +116,8 @@ export const DEFAULT_BRANDING: Branding = {
   showTaxNote: false,
 };
 
+/** The backend stores nothing bigger, and the app checks it before sending. */
+export const MAX_LOGO_BYTES = 1_000_000;
+
 /** The florin has been pegged to the US dollar at 1.79 since 1986. */
 export const USD_PEG = 17_900;

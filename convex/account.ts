@@ -4,6 +4,7 @@ import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { companyOf, companyQuery, userMutation } from "./lib/functions";
+import { forgetOwed } from "./lib/ledger";
 
 const PURGE_BATCH = 50;
 
@@ -91,7 +92,7 @@ export const purgeCompany = internalMutation({
       await ctx.db.delete("invoices", invoice._id);
       deleted++;
     }
-    for (const table of ["clients", "items", "events", "balances"] as const) {
+    for (const table of ["clients", "items", "events"] as const) {
       const rows = await ctx.db
         .query(table)
         .withIndex("by_company", (q) => q.eq("companyId", companyId))
@@ -109,7 +110,8 @@ export const purgeCompany = internalMutation({
       .take(PURGE_BATCH);
     for (const { _id } of [...payments, ...months]) await ctx.db.delete(_id);
     deleted += payments.length + months.length;
-    if (deleted > 0) await ctx.scheduler.runAfter(0, internal.account.purgeCompany, { companyId });
+    if (deleted === 0) await forgetOwed(ctx, companyId);
+    else await ctx.scheduler.runAfter(0, internal.account.purgeCompany, { companyId });
     return null;
   },
 });

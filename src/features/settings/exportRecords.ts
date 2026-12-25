@@ -1,10 +1,11 @@
 import type { ConvexReactClient } from "convex/react";
 import type { FunctionArgs, PaginationOptions } from "convex/server";
-import { strToU8, zip, type Zippable } from "fflate";
+import { strToU8 } from "fflate";
 import { api } from "@convex/_generated/api";
 import type { Doc } from "@convex/_generated/dataModel";
 import { toCsv } from "@shared/csv";
 import { fetchAll } from "@/lib/pages";
+import { createZip } from "@/lib/zip";
 
 /** An invoice issued seconds ago: its PDF is not archived yet. */
 export class PdfPendingError extends Error {}
@@ -57,17 +58,27 @@ function invoicesCsv(invoices: readonly Doc<"invoices">[]): string {
 
 function paymentsCsv(payments: readonly Doc<"payments">[], numbers: Map<string, string>): string {
   return toCsv([
-    ["date", "invoice", "amount", "amount_awg", "taxable_awg", "method", "reference"],
+    ["date", "invoice", "kind", "amount", "amount_awg", "taxable_awg", "method", "reference"],
     ...payments.map((payment) => [
       payment.date,
       numbers.get(payment.invoiceId) ?? "",
+      payment.kind,
       cents(payment.amountCents),
       cents(payment.awgCents),
       cents(payment.awgTaxableCents),
-      payment.method,
+      payment.method ?? "",
       payment.reference ?? "",
     ]),
   ]);
+}
+
+/**
+ * Numbers may hold characters that files cannot, and two of them may then look the
+ * same, also to systems that ignore capitals. The id tells those apart.
+ */
+function fileName(number: string, id: string, taken: ReadonlySet<string>): string {
+  const safe = `pdf/${number.replace(/[^A-Za-z0-9_-]/g, "_")}`;
+  return taken.has(`${safe}.pdf`.toLowerCase()) ? `${safe}-${id}.pdf` : `${safe}.pdf`;
 }
 
 /** Every record of the business in one ZIP: PDFs, readable tables and the complete data. */
@@ -75,22 +86,22 @@ export async function exportRecords(
   convex: ConvexReactClient,
   onProgress: (documents: number) => void,
 ): Promise<Blob> {
-  const files: Zippable = {};
-  let documents = 0;
+  const zip = createZip();
+  const names = new Set<string>();
   // Links to files expire, so each page is downloaded before asking for the next one.
   const savePdfs = async (rows: { row: object; pdfUrl: string | null }[]) => {
     const pending = [...rows];
     const worker = async () => {
       for (let next = pending.shift(); next; next = pending.shift()) {
-        const { number } = next.row as Doc<"invoices">;
+        const { _id, number } = next.row as Doc<"invoices">;
         if (!number) continue;
         if (!next.pdfUrl) throw new PdfPendingError();
         const response = await fetch(next.pdfUrl);
         if (!response.ok) throw new Error(`Could not download ${number}`);
-        const name = number.replace(/[^A-Za-z0-9_-]/g, "_");
-        // Already compressed, so it is stored as it is.
-        files[`pdf/${name}.pdf`] = [new Uint8Array(await response.arrayBuffer()), { level: 0 }];
-        onProgress(++documents);
+        const name = fileName(number, _id, names);
+        names.add(name.toLowerCase());
+        zip.add(name, new Uint8Array(await response.arrayBuffer()), { compressed: true });
+        onProgress(names.size);
       }
     };
     await Promise.all(Array.from({ length: PARALLEL_DOWNLOADS }, worker));
@@ -107,25 +118,17 @@ export async function exportRecords(
   const invoiceRows = invoices.map(({ row }) => row as Doc<"invoices">);
   const paymentRows = payments.map(({ row }) => row as Doc<"payments">);
   const numbers = new Map(invoiceRows.map(({ _id, number }) => [_id as string, number ?? ""]));
-  files["invoices.csv"] = strToU8(invoicesCsv(invoiceRows));
-  files["payments.csv"] = strToU8(paymentsCsv(paymentRows, numbers));
-  files["data.json"] = strToU8(
-    JSON.stringify(
-      {
-        invoices: invoiceRows,
-        payments: paymentRows,
-        clients: clients.map(({ row }) => row),
-        items: items.map(({ row }) => row),
-      },
-      null,
-      2,
-    ),
-  );
-  return await new Promise((resolve, reject) =>
-    zip(files, (error, data) =>
-      error
-        ? reject(error)
-        : resolve(new Blob([data as Uint8Array<ArrayBuffer>], { type: "application/zip" })),
-    ),
-  );
+  if (names.size !== invoiceRows.filter(({ number }) => number).length) {
+    throw new Error("The archive does not have one PDF per issued document");
+  }
+  zip.add("invoices.csv", strToU8(invoicesCsv(invoiceRows)));
+  zip.add("payments.csv", strToU8(paymentsCsv(paymentRows, numbers)));
+  const data = {
+    invoices: invoiceRows,
+    payments: paymentRows,
+    clients: clients.map(({ row }) => row),
+    items: items.map(({ row }) => row),
+  };
+  zip.add("data.json", strToU8(JSON.stringify(data, null, 2)));
+  return zip.finish();
 }

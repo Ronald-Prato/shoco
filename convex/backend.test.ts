@@ -1,5 +1,6 @@
 import { registerGoogleOauth } from "@convex-dev/auth/components/google/test";
 import { registerCore, sessionIdentity } from "@convex-dev/auth/test";
+import { register as registerAggregate } from "@convex-dev/aggregate/test";
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
 import { convexTest } from "convex-test";
 import { PDFDocument } from "pdf-lib";
@@ -25,6 +26,7 @@ function backend() {
   registerCore(t);
   registerGoogleOauth(t);
   registerRateLimiter(t);
+  registerAggregate(t);
   return t;
 }
 type Backend = ReturnType<typeof backend>;
@@ -100,6 +102,36 @@ const pay = (user: User, invoiceId: Id<"invoices">, amountCents: number, overrid
     method: "bank",
     ...overrides,
   });
+
+const FIRST_PAGE = { numItems: 50, cursor: null };
+const paymentsOf = async (user: User, invoiceId: Id<"invoices">) =>
+  (await user.query(api.payments.listByInvoice, { invoiceId, paginationOpts: FIRST_PAGE })).page;
+
+/** Issues a credit note with the lines of an invoice that `pick` keeps. */
+async function credit(user: User, id: Id<"invoices">, pick: (index: number) => boolean) {
+  const creditKey = key();
+  await user.mutation(api.invoices.startCredit, { id, key: creditKey });
+  const { input } = (await user.query(api.invoices.draft, { key: creditKey }))!;
+  const lines = input.lines.filter((_, index) => pick(index));
+  const draft = { ...input, lines, creditReason: "Not delivered" };
+  return await user.mutation(api.invoices.issue, { key: creditKey, draft });
+}
+
+/** What the tax report says, after checking that its entries add up to it. */
+async function reported(user: User) {
+  const report = await december(user);
+  const { page } = await user.query(api.payments.listByMonth, {
+    month: "2026-12",
+    paginationOpts: FIRST_PAGE,
+  });
+  const sum = (key: "awgCents" | "awgTaxableCents") =>
+    page.reduce((total, entry) => total + entry[key], 0);
+  expect([sum("awgCents"), sum("awgTaxableCents")]).toEqual([
+    report.turnoverCents,
+    report.taxableCents,
+  ]);
+  return { turnover: report.turnoverCents, taxable: report.taxableCents };
+}
 
 const overview = (user: User) => user.query(api.reports.overview, { today: "2026-12-20" });
 const december = (user: User) => user.query(api.reports.month, { month: "2026-12" });
@@ -277,8 +309,8 @@ describe("payments", () => {
     const { user, clientId } = await business(backend());
     const { id } = await issue(user, clientId);
     await pay(user, id, 100_000);
-    const invoice = await user.query(api.invoices.get, { id });
-    await user.mutation(api.payments.remove, { id: invoice!.payments[0]!._id });
+    const [payment] = await paymentsOf(user, id);
+    await user.mutation(api.payments.remove, { id: payment!._id });
     expect(await december(user)).toMatchObject({ turnoverCents: 0, taxableCents: 0 });
     expect(await overview(user)).toMatchObject({ outstandingCents: 100_000, openCount: 1 });
   });
@@ -292,15 +324,146 @@ describe("payments", () => {
   });
 });
 
+describe("the taxable part of what was collected", () => {
+  // Line 0 is 600 taxable and line 1 is 400 exempt.
+  it("follows the lines that are left after a credit note", async () => {
+    const { user, clientId } = await business(backend());
+    const { id } = await issue(user, clientId);
+    await credit(user, id, (index) => index === 1);
+    await pay(user, id, 60_000);
+    expect(await reported(user)).toEqual({ turnover: 60_000, taxable: 60_000 });
+  });
+
+  it("is corrected when the credit note comes after a part payment", async () => {
+    const { user, clientId } = await business(backend());
+    const { id } = await issue(user, clientId);
+    await pay(user, id, 30_000);
+    expect(await reported(user)).toEqual({ turnover: 30_000, taxable: 18_000 });
+    await credit(user, id, (index) => index === 1);
+    expect(await reported(user)).toEqual({ turnover: 30_000, taxable: 30_000 });
+    expect(await paymentsOf(user, id)).toHaveLength(1);
+    await pay(user, id, 30_000);
+    expect(await reported(user)).toEqual({ turnover: 60_000, taxable: 60_000 });
+  });
+
+  it("goes down by what is refunded, not in proportion", async () => {
+    const { user, clientId } = await business(backend());
+    const { id } = await issue(user, clientId);
+    await pay(user, id, 100_000);
+    await credit(user, id, (index) => index === 1);
+    expect(await reported(user)).toEqual({ turnover: 100_000, taxable: 60_000 });
+    await pay(user, id, 40_000, { kind: "refund" });
+    expect(await reported(user)).toEqual({ turnover: 60_000, taxable: 60_000 });
+  });
+
+  it("stays right when payments are removed in any order", async () => {
+    const { user, clientId } = await business(backend());
+    const { id } = await issue(user, clientId);
+    for (const amount of [3_333, 3_333, 33_331]) await pay(user, id, amount);
+    await credit(user, id, (index) => index === 1);
+    const payments = await paymentsOf(user, id);
+    await user.mutation(api.payments.remove, { id: payments[2]!._id });
+    expect(await reported(user)).toEqual({ turnover: 36_664, taxable: 36_664 });
+    await user.mutation(api.payments.remove, { id: payments[0]!._id });
+    await user.mutation(api.payments.remove, { id: payments[1]!._id });
+    expect(await reported(user)).toEqual({ turnover: 0, taxable: 0 });
+  });
+
+  it("does not let a credit note turn exempt sales into taxable ones", async () => {
+    const { user, clientId } = await business(backend());
+    const { id } = await issue(user, clientId);
+    const creditKey = key();
+    await user.mutation(api.invoices.startCredit, { id, key: creditKey });
+    const { input } = (await user.query(api.invoices.draft, { key: creditKey }))!;
+    const lines = input.lines.map((line) => ({ ...line, taxCategory: "taxable" as const }));
+    await expect(
+      user.mutation(api.invoices.issue, {
+        key: creditKey,
+        draft: { ...input, lines, creditReason: "x" },
+      }),
+    ).rejects.toThrow("creditCategory");
+  });
+
+  it("comes back when the small business exemption ends", async () => {
+    const { user, clientId } = await business(backend());
+    const setRegime = (regime: "small" | "standard", from: "now" | "always") =>
+      user.mutation(api.companies.updateTax, { tax: { regime, basis: "cash" }, from });
+    await setRegime("small", "always");
+    const { id } = await issue(user, clientId, { issueDate: "2026-11-02" });
+    await pay(user, id, 50_000, { date: "2026-11-05" });
+    await pay(user, id, 50_000);
+    expect((await december(user)).tax.total).toBe(0);
+
+    // From this month on: November stays exempt.
+    await setRegime("standard", "now");
+    await setRegime("standard", "now");
+    expect(await december(user)).toMatchObject({ taxableCents: 30_000, tax: { total: 2_100 } });
+    const november = () => user.query(api.reports.month, { month: "2026-11" });
+    expect(await november()).toMatchObject({ regime: "small", tax: { total: 0 } });
+    // For every month: it was never exempt.
+    await setRegime("standard", "always");
+    expect((await november()).tax.total).toBe(2_100);
+  });
+});
+
+describe("limits", () => {
+  it("refuses documents above the largest amount", async () => {
+    const { user, clientId } = await business(backend());
+    const line = { description: "Work", taxCategory: "taxable" as const, unitPriceCents: 6e9 };
+    const lines = (quantityMilli: number, count: number) =>
+      Array.from({ length: count }, () => ({ ...line, quantityMilli }));
+    await expect(issue(user, clientId, { lines: lines(2_000, 1) })).rejects.toThrow("amount");
+    await expect(issue(user, clientId, { lines: lines(1_000, 2) })).rejects.toThrow("amount");
+    await expect(issue(user, clientId, { lines: lines(1e9, 1) })).rejects.toThrow("amount");
+    expect((await issue(user, clientId, { lines: lines(1_000, 1) })).number).toBe("INV-00001");
+  });
+
+  it("adds up every overdue invoice, however many there are", async () => {
+    const t = backend();
+    const { user, clientId } = await business(t);
+    for (let minute = 0; minute < 4; minute++) {
+      await Promise.all(Array.from({ length: 55 }, () => issue(user, clientId)));
+      vi.advanceTimersByTime(60_000);
+    }
+    await issue(user, clientId, { dueDate: "2026-12-20" });
+    await issue(user, clientId, { dueDate: undefined });
+    expect(await overview(user)).toMatchObject({
+      openCount: 222,
+      outstandingCents: 22_200_000,
+      overdueCount: 220,
+      overdueCents: 22_000_000,
+    });
+  }, 30_000);
+
+  it("only finds overdue invoices among the overdue ones", async () => {
+    const { user, clientId } = await business(backend());
+    await issue(user, clientId);
+    await issue(user, clientId, { dueDate: "2027-01-24" });
+    const found = await user.query(api.invoices.list, {
+      search: "Playa",
+      status: "open",
+      dueBefore: "2026-12-20",
+      paginationOpts: FIRST_PAGE,
+    });
+    expect(found.page.map(({ number }) => number)).toEqual(["INV-00001"]);
+  });
+});
+
 describe("credit notes", () => {
   it("corrects an invoice, on the invoice basis and with its own numbering", async () => {
     const { user, clientId } = await business(backend());
-    await user.mutation(api.companies.updateTax, { tax: { regime: "standard", basis: "invoice" } });
+    await user.mutation(api.companies.updateTax, {
+      tax: { regime: "standard", basis: "invoice" },
+      from: "always",
+    });
     const { id } = await issue(user, clientId);
     const creditKey = key();
     await user.mutation(api.invoices.startCredit, { id, key: creditKey });
     const saved = await user.query(api.invoices.draft, { key: creditKey });
-    expect(saved).toMatchObject({ kind: "credit", creditableCents: 100_000 });
+    expect(saved).toMatchObject({
+      kind: "credit",
+      creditable: { totalCents: 100_000, taxableCents: 60_000, exemptCents: 40_000 },
+    });
 
     await expect(
       user.mutation(api.invoices.issue, { key: creditKey, draft: saved!.input }),
@@ -316,8 +479,9 @@ describe("credit notes", () => {
       status: "open",
       creditedCents: 60_000,
       balanceCents: 40_000,
-      credits: [{ number: "CN-00001" }],
     });
+    const credits = await user.query(api.invoices.listCredits, { id, paginationOpts: FIRST_PAGE });
+    expect(credits.page).toMatchObject([{ number: "CN-00001", totalCents: 60_000 }]);
   });
 
   it("refunds a paid invoice and never credits more than was charged", async () => {
@@ -383,6 +547,13 @@ describe("logo", () => {
       height: 120,
     });
   });
+
+  it("does not appear on invoices issued before it", async () => {
+    const { user, clientId } = await business(backend());
+    const { id } = await issue(user, clientId);
+    await user.action(api.companies.uploadLogo, { bytes: png() });
+    expect((await user.query(api.invoices.get, { id }))?.logo).toBeNull();
+  });
 });
 
 describe("account", () => {
@@ -407,14 +578,13 @@ describe("account", () => {
         "payments",
         "events",
         "months",
-        "balances",
       ] as const;
       const counts = await Promise.all(
         tables.map(async (table) => (await ctx.db.query(table).collect()).length),
       );
       return { counts, files: (await ctx.db.system.query("_storage").collect()).length };
     });
-    expect(left).toEqual({ counts: [1, 1, 1, 1, 1, 0, 1, 1, 1], files: 1 });
+    expect(left).toEqual({ counts: [1, 1, 1, 1, 1, 0, 1, 1], files: 1 });
     await expect(alice.user.query(api.companies.get, {})).rejects.toThrow("signedOut");
   });
 });

@@ -1,15 +1,15 @@
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { blockers, checkDocument } from "@shared/invoice/compliance";
-import { formatNumber } from "@shared/invoice/totals";
+import { creditProblem, formatNumber } from "@shared/invoice/totals";
 import { formatMoney } from "@shared/money";
 import { type Company, useCompany } from "@/features/company/CompanyContext";
-import { InvoicePreview } from "@/features/invoices/InvoicePreview";
+import { ReadablePreview } from "@/features/invoices/InvoicePreview";
 import { useI18n } from "@/i18n";
 import { useTask, useToday, useWide } from "@/lib/hooks";
 import { newKey } from "@/lib/key";
@@ -88,14 +88,18 @@ function Editor({ draftKey, company, form: initial, saved }: EditorProps) {
 
   const [form, setForm] = useState(initial);
   const [tab, setTab] = useState<"details" | "preview">("details");
-  const [attempted, setAttempted] = useState(false);
+  /** Failed tries to issue. The problems show after the first one. */
+  const [attempts, setAttempts] = useState(0);
+  const attempted = attempts > 0;
+  const summary = useRef<ComponentRef<typeof View>>(null);
   const [dialog, setDialog] = useState<"issue" | "delete" | null>(null);
 
   const creditOf = saved?.creditOf ?? null;
   const isCredit = creditOf !== null;
   const client = useQuery(api.clients.get, form.clientId ? { id: form.clientId } : "skip");
   const draft = toDraft(form, company);
-  const autosave = useAutosave(draftKey, draft);
+  const badNumber = hasInvalidNumber(form);
+  const autosave = useAutosave(draftKey, draft, !badNumber);
 
   const document = useMemo(
     () => toDocument(toDraft(form, company), company, client, creditOf?.number),
@@ -105,9 +109,9 @@ function Editor({ draftKey, company, form: initial, saved }: EditorProps) {
   const findings = checkDocument(document, { today, lastIssueDate: lastIssueDate ?? undefined });
   const missing = blockers(findings);
   const warnings = findings.filter((finding) => finding.severity === "warning");
-  const badNumber = hasInvalidNumber(form);
-  const creditableCents = saved?.creditableCents ?? null;
-  const tooMuch = creditableCents !== null && document.totals.totalCents > creditableCents;
+  const creditable = saved?.creditable ?? null;
+  const badCredit = creditable && creditProblem(document.totals, creditable);
+  const ready = missing.length === 0 && !badNumber && !badCredit;
 
   const number = isCredit
     ? formatNumber(company.invoicing.creditPrefix, company.nextCredit)
@@ -115,10 +119,17 @@ function Editor({ draftKey, company, form: initial, saved }: EditorProps) {
   const title = creditOf ? e.creditFor(creditOf.number) : saved ? e.editInvoice : e.newInvoice;
 
   const review = () => {
-    setAttempted(true);
-    if (missing.length > 0 || badNumber || tooMuch) setTab("details");
-    else setDialog("issue");
+    if (ready) {
+      setDialog("issue");
+      return;
+    }
+    setTab("details");
+    setAttempts((count) => count + 1);
   };
+  // The list of problems is at the top, maybe far above what is on screen.
+  useEffect(() => {
+    if (attempts > 0) summary.current?.focus();
+  }, [attempts]);
   const [confirmIssue, issuing] = useTask(async () => {
     autosave.pause(true);
     try {
@@ -183,14 +194,14 @@ function Editor({ draftKey, company, form: initial, saved }: EditorProps) {
             contentContainerStyle={wide ? styles.formWide : styles.formNarrow}
           >
             <View role="main" style={styles.form}>
-              {attempted && (missing.length > 0 || badNumber || tooMuch) ? (
-                <Notice tone="danger">
+              {attempted && !ready ? (
+                <Notice tone="danger" ref={summary}>
                   <Text variant="strong">{e.missingTitle}</Text>
                   {[...new Set(missing.map(({ code }) => t.findings[code]))].map((text) => (
                     <Text key={text}>{`• ${text}`}</Text>
                   ))}
                   {badNumber ? <Text>{`• ${e.invalidNumber}`}</Text> : null}
-                  {tooMuch ? <Text>{`• ${t.errors.creditTooLarge}`}</Text> : null}
+                  {badCredit ? <Text>{`• ${t.errors[badCredit]}`}</Text> : null}
                   {missing.some(({ code }) => code.startsWith("issuer")) ? (
                     <TextLink href="/settings">{e.completeCompany}</TextLink>
                   ) : null}
@@ -203,7 +214,7 @@ function Editor({ draftKey, company, form: initial, saved }: EditorProps) {
                 client={client ?? null}
                 findings={attempted ? missing : []}
                 isCredit={isCredit}
-                creditableCents={creditableCents}
+                creditableCents={creditable && creditable.totalCents}
                 roomy={wide}
               />
               {warnings.map(({ code }) => (
@@ -219,7 +230,7 @@ function Editor({ draftKey, company, form: initial, saved }: EditorProps) {
             style={[styles.pane, styles.previewPane]}
             contentContainerStyle={wide ? styles.previewWide : styles.previewNarrow}
           >
-            <InvoicePreview document={document} logo={company.logo} label={e.preview} />
+            <ReadablePreview document={document} logo={company.logo} label={e.preview} />
           </ScrollView>
         ) : null}
       </View>
@@ -265,6 +276,13 @@ function Editor({ draftKey, company, form: initial, saved }: EditorProps) {
 function SaveStatus({ state, onRetry }: { state: SaveState; onRetry: () => void }) {
   const { t } = useI18n();
   if (state === "untouched") return null;
+  if (state === "invalid") {
+    return (
+      <Text variant="small" tone="danger" live>
+        {t.editor.waiting}
+      </Text>
+    );
+  }
   if (state === "failed") {
     return (
       <View style={styles.failed}>

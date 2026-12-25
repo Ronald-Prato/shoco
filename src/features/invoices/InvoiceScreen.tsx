@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -17,6 +17,7 @@ import { Button, IconButton } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/Dialog";
 import { Loading } from "@/ui/Feedback";
 import { Icon } from "@/ui/Icon";
+import { LoadMore } from "@/ui/LoadMore";
 import { Menu, type MenuItem } from "@/ui/Menu";
 import { Page } from "@/ui/Page";
 import { Text } from "@/ui/Text";
@@ -24,13 +25,16 @@ import { TextLink } from "@/ui/TextLink";
 import { color, radius, space } from "@/ui/theme";
 import { useToast } from "@/ui/Toast";
 import { invoiceHref } from "./InvoiceList";
-import { InvoicePreview } from "./InvoicePreview";
+import { ReadablePreview } from "./InvoicePreview";
 import { PaymentDialog } from "./PaymentDialog";
 import { loadPdf } from "./pdfFile";
+import { Settlement } from "./Settlement";
 import { ShareDialog } from "./ShareDialog";
 import { StatusTag } from "./StatusTag";
 
 type Detail = NonNullable<FunctionReturnType<typeof api.invoices.get>>;
+
+const HISTORY_PAGE = { initialNumItems: 10 };
 
 export function InvoiceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -95,10 +99,10 @@ function IssuedInvoice({ invoice }: { invoice: Detail }) {
           <Money invoice={invoice} quiet={shareFirst} onRecord={() => setOpen("payment")} />
           <Payments invoice={invoice} />
           <Credits invoice={invoice} />
-          <History events={invoice.events} currency={invoice.currency} />
+          <History invoice={invoice} />
         </View>
         <View style={[styles.preview, wide && styles.previewWide]}>
-          <InvoicePreview
+          <ReadablePreview
             document={invoice.document}
             logo={invoice.logo}
             label={t.invoice.previewLabel(number)}
@@ -184,9 +188,17 @@ function Money({
       <StatusTag status={invoice.status} dueDate={dueDate} balanceCents={balanceCents} />
       <View>
         <Text tone="muted">
-          {settled ? t.invoice.total : balanceCents < 0 ? t.invoice.refundDue : t.invoice.balance}
+          {balanceCents > 0
+            ? t.invoice.balance
+            : balanceCents < 0
+              ? t.invoice.refundDue
+              : creditedCents > 0
+                ? t.invoice.netTotal
+                : t.invoice.total}
         </Text>
-        <Text variant="display">{money(settled ? totalCents : Math.abs(balanceCents))}</Text>
+        <Text variant="display">
+          {money(settled ? totalCents - creditedCents : Math.abs(balanceCents))}
+        </Text>
         {balanceCents > 0 && dueDate ? (
           <Text tone={dueDate < today ? "danger" : "muted"}>
             {(dueDate < today ? t.invoice.overdueSince : t.invoice.dueOn)(
@@ -195,14 +207,8 @@ function Money({
           </Text>
         ) : null}
       </View>
-      {!settled && (paidCents !== 0 || creditedCents > 0) ? (
-        <View style={styles.breakdown}>
-          <Line label={t.invoice.total} value={money(totalCents)} />
-          {creditedCents > 0 ? (
-            <Line label={t.invoice.credited} value={money(-creditedCents)} />
-          ) : null}
-          {paidCents !== 0 ? <Line label={t.invoice.paid} value={money(-paidCents)} /> : null}
-        </View>
+      {creditedCents > 0 || (!settled && paidCents !== 0) ? (
+        <Settlement {...{ totalCents, creditedCents, paidCents }} currency={invoice.currency} />
       ) : null}
       {settled ? null : (
         <Button
@@ -213,15 +219,6 @@ function Money({
           stretch
         />
       )}
-    </View>
-  );
-}
-
-function Line({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.line}>
-      <Text tone="muted">{label}</Text>
-      <Text>{value}</Text>
     </View>
   );
 }
@@ -237,13 +234,18 @@ function Payments({ invoice }: { invoice: Detail }) {
     setRemoving(null);
     notify(t.invoice.paymentRemoved);
   });
-  if (invoice.payments.length === 0) return null;
+  const { results, status, loadMore } = usePaginatedQuery(
+    api.payments.listByInvoice,
+    { invoiceId: invoice._id },
+    HISTORY_PAGE,
+  );
+  if (results.length === 0) return null;
   return (
     <View style={styles.block}>
       <Text variant="heading" level={2}>
         {t.invoice.payments}
       </Text>
-      {invoice.payments.map((payment) => (
+      {results.map((payment) => (
         <View key={payment._id} style={styles.payment}>
           <View style={styles.flex}>
             <Text variant="strong">
@@ -253,7 +255,7 @@ function Payments({ invoice }: { invoice: Detail }) {
               {[
                 payment.amountCents < 0 ? t.invoice.refund : null,
                 formatDate(payment.date, locale),
-                t.payment.methods[payment.method],
+                payment.method && t.payment.methods[payment.method],
                 payment.reference,
               ]
                 .filter(Boolean)
@@ -267,6 +269,7 @@ function Payments({ invoice }: { invoice: Detail }) {
           />
         </View>
       ))}
+      <LoadMore status={status} loadMore={loadMore} />
       <ConfirmDialog
         visible={removing !== null}
         title={t.invoice.removePaymentTitle}
@@ -284,24 +287,35 @@ function Payments({ invoice }: { invoice: Detail }) {
 
 function Credits({ invoice }: { invoice: Detail }) {
   const { t, locale } = useI18n();
-  if (invoice.credits.length === 0) return null;
+  const { results, status, loadMore } = usePaginatedQuery(
+    api.invoices.listCredits,
+    { id: invoice._id },
+    HISTORY_PAGE,
+  );
+  if (results.length === 0) return null;
   return (
     <View style={styles.block}>
       <Text variant="heading" level={2}>
         {t.invoice.creditNotes}
       </Text>
-      {invoice.credits.map((credit) => (
+      {results.map((credit) => (
         <View key={credit._id} style={styles.line}>
           <TextLink href={invoiceHref(credit)}>{credit.number ?? t.status.draft}</TextLink>
           <Text>{formatMoney(-credit.totalCents, invoice.currency, locale)}</Text>
         </View>
       ))}
+      <LoadMore status={status} loadMore={loadMore} />
     </View>
   );
 }
 
-function History({ events, currency }: { events: Detail["events"]; currency: Detail["currency"] }) {
+function History({ invoice }: { invoice: Detail }) {
   const { t, locale } = useI18n();
+  const { results, status, loadMore } = usePaginatedQuery(
+    api.invoices.listEvents,
+    { id: invoice._id },
+    HISTORY_PAGE,
+  );
   const when = new Intl.DateTimeFormat(locale, {
     day: "numeric",
     month: "short",
@@ -316,15 +330,15 @@ function History({ events, currency }: { events: Detail["events"]; currency: Det
         {t.invoice.history}
       </Text>
       <View role="list" style={styles.events}>
-        {events.map((event) => {
-          const detail = event.type === "sent" ? channels[event.detail ?? ""] : event.detail;
+        {results.map((event) => {
+          const handoff = event.type === "handedOff" ? channels[event.detail ?? ""] : undefined;
           return (
             <View key={event._id} role="listitem" style={styles.event}>
               <View style={styles.eventDot} />
               <Text variant="small" style={styles.flex}>
-                {[t.invoice.events[event.type], detail].filter(Boolean).join(" ")}
+                {handoff ?? [t.invoice.events[event.type], event.detail].filter(Boolean).join(" ")}
                 {event.amountCents !== null && event.type !== "issued"
-                  ? ` · ${formatMoney(event.amountCents, currency, locale)}`
+                  ? ` · ${formatMoney(event.amountCents, invoice.currency, locale)}`
                   : ""}
               </Text>
               <Text variant="small" tone="faint">
@@ -334,6 +348,7 @@ function History({ events, currency }: { events: Detail["events"]; currency: Det
           );
         })}
       </View>
+      <LoadMore status={status} loadMore={loadMore} />
     </View>
   );
 }
@@ -361,7 +376,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: color.line,
   },
-  breakdown: { gap: 4 },
   line: { flexDirection: "row", justifyContent: "space-between", gap: space.md },
   payment: { flexDirection: "row", alignItems: "center", gap: space.sm },
   events: { gap: space.md },

@@ -5,7 +5,8 @@ import { publicQuery } from "./lib/functions";
 
 /**
  * What a customer sees behind a public link. The token is 192 random bits and
- * can be revoked. Payments, notes to self and the timeline stay private.
+ * can be revoked. How and when
+ * it was paid and the timeline stay private.
  */
 export const get = publicQuery({
   args: { token: v.string() },
@@ -24,6 +25,8 @@ export const get = publicQuery({
       logo: await logoView(ctx, invoice.logo),
       pdfUrl: invoice.pdfId ? await ctx.storage.getUrl(invoice.pdfId) : null,
       status: invoice.status,
+      paidCents,
+      creditedCents,
       balanceCents:
         invoice.kind === "invoice" ? balanceOf({ totalCents, paidCents, creditedCents }) : 0,
     };

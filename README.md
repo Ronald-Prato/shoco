@@ -59,8 +59,12 @@ backend and the production build at http://localhost:4173, with a test sign-in.
   notes. The original PDF is archived by the backend.
 - **Requests can be repeated.** The client makes the key of a draft and of a payment,
   so a retry never creates a second one or uses a second number.
-- **Totals are kept, not recomputed.** `lib/ledger.ts` updates one row per month and one
-  balance per business, so the dashboard costs the same with ten invoices or ten thousand.
+- **Totals are kept, not recomputed.** `lib/ledger.ts` updates one row per month, and the
+  Convex aggregate component keeps what is owed sorted by due date. The dashboard is exact
+  and costs the same with ten invoices or ten thousand.
+- **Tax follows the lines that are left.** The taxable part of what was collected comes from
+  running totals per invoice, so credit notes and refunds move exactly their own lines. See
+  `taxableCollected` in `shared/invoice/totals.ts`.
 - **Money is whole cents.** Quantities are thousandths and rates ten-thousandths.
 - **Every company function goes through `companyQuery` or `companyMutation`.** They load
   the business of the signed-in user. ESLint forbids the raw builders.

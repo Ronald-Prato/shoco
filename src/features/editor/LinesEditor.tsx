@@ -153,7 +153,7 @@ function LineRow({
       placeholder="0.00"
       value={line.price}
       onChangeText={(text) => onChange({ price: text })}
-      invalid={isInvalid.price(line.price)}
+      invalid={isInvalid.price(line.price) || isInvalid.amount(line)}
       inputMode="decimal"
       align="right"
       selectTextOnFocus

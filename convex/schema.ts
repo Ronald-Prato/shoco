@@ -35,9 +35,17 @@ export const vInvoicing = v.object({
 
 export const vTaxSettings = v.object({ regime: vTaxRegime, basis: vTaxBasis });
 
+export const vPaymentKind = v.union(
+  v.literal("payment"),
+  v.literal("refund"),
+  /** No money moved: a credit note changed how much of what was paid is taxable. */
+  v.literal("adjustment"),
+);
+
 export const vEventType = v.union(
   v.literal("issued"),
-  v.literal("sent"),
+  /** Handed to WhatsApp, the mail app or the share sheet. Whether it was sent is not known. */
+  v.literal("handedOff"),
   v.literal("shared"),
   v.literal("unshared"),
   v.literal("payment"),
@@ -68,6 +76,8 @@ export default defineSchema({
     branding: vBranding,
     invoicing: vInvoicing,
     tax: vTaxSettings,
+    /** Earlier settings, each up to and including a month. See shared/tax.ts. */
+    taxHistory: v.array(vTaxSettings.extend({ until: v.string() })),
     /** Consecutive numbering, as article 48(4)(a) requires. Moves only when a document is issued. */
     nextInvoice: v.number(),
     nextCredit: v.number(),
@@ -136,6 +146,7 @@ export default defineSchema({
 
     paidCents: v.number(),
     creditedCents: v.number(),
+    creditedTaxableCents: v.number(),
     shareToken: v.optional(v.string()),
     searchText: v.string(),
   })
@@ -159,13 +170,14 @@ export default defineSchema({
     invoiceId: v.id("invoices"),
     /** Made by the client, so a retried request records the payment once. */
     requestId: v.string(),
+    kind: vPaymentKind,
     date: v.string(),
     /** Negative for refunds. */
     amountCents: v.number(),
     /** The same amount in florins, and its taxable part, as reported to DIMP. */
     awgCents: v.number(),
     awgTaxableCents: v.number(),
-    method: vPaymentMethod,
+    method: v.optional(vPaymentMethod),
     reference: v.optional(v.string()),
   })
     .index("by_invoice", ["invoiceId"])
@@ -193,11 +205,4 @@ export default defineSchema({
     collectedCents: v.number(),
     collectedTaxableCents: v.number(),
   }).index("by_company_month", ["companyId", "month"]),
-
-  /** What customers owe right now, in florins, one per company. */
-  balances: defineTable({
-    companyId: v.id("companies"),
-    outstandingCents: v.number(),
-    openCount: v.number(),
-  }).index("by_company", ["companyId"]),
 });

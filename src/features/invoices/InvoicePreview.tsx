@@ -1,10 +1,14 @@
-import { useMemo } from "react";
-import { StyleSheet, View } from "react-native";
+import { useMemo, useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 import Svg, { Image, Line, Rect, Text as SvgText } from "react-native-svg";
 import { layoutInvoice, type Operation } from "@shared/invoice/layout";
 import type { InvoiceDocument } from "@shared/invoice/model";
 import type { FontFamily, FontWeight } from "@shared/invoice/text";
+import { useI18n } from "@/i18n";
+import { Button } from "@/ui/Button";
+import { DocumentViewer } from "@/ui/DocumentViewer";
 import { color, font, space } from "@/ui/theme";
+import { InvoiceText } from "./InvoiceText";
 
 export type PreviewLogo = { url: string; width: number; height: number };
 
@@ -16,7 +20,7 @@ const FACES: Record<FontFamily, Record<FontWeight, string>> = {
 type Props = {
   document: InvoiceDocument;
   logo: PreviewLogo | null;
-  /** What screen readers announce. The PDF itself has real text. */
+  /** What screen readers announce. */
   label: string;
 };
 
@@ -43,6 +47,39 @@ export function InvoicePreview({ document, logo, label }: Props) {
           </Svg>
         </View>
       ))}
+    </View>
+  );
+}
+
+/** A preview to read: it opens on the whole screen, and its text reaches screen readers. */
+export function ReadablePreview({
+  textShown = false,
+  ...preview
+}: Props & { textShown?: boolean }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={styles.readable}>
+      {textShown ? null : (
+        <View style={styles.spoken}>
+          <InvoiceText document={preview.document} />
+        </View>
+      )}
+      <Pressable onPress={() => setOpen(true)} aria-hidden tabIndex={-1} style={styles.enlarge}>
+        <InvoicePreview {...preview} />
+      </Pressable>
+      <Button
+        small
+        kind="ghost"
+        icon="zoom-in"
+        label={t.viewer.open}
+        onPress={() => setOpen(true)}
+      />
+      {open ? (
+        <DocumentViewer title={preview.label} onClose={() => setOpen(false)}>
+          <InvoicePreview {...preview} />
+        </DocumentViewer>
+      ) : null}
     </View>
   );
 }
@@ -104,6 +141,10 @@ function Shape({
 }
 
 const styles = StyleSheet.create({
+  readable: { alignItems: "center", gap: space.sm },
+  enlarge: { width: "100%", cursor: "zoom-in" as never },
+  /** Out of sight, but read by screen readers. */
+  spoken: { position: "absolute", width: 1, height: 1, overflow: "hidden" },
   pages: { gap: space.lg },
   paper: {
     width: "100%",

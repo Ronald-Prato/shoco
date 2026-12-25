@@ -10,7 +10,7 @@ import type {
   InvoiceDocument,
   Line,
 } from "@shared/invoice/model";
-import { computeTotals } from "@shared/invoice/totals";
+import { computeTotals, withinLimit } from "@shared/invoice/totals";
 import { centsToInput, parseMoney, parsePercent, parseQuantity, RATE_SCALE } from "@shared/money";
 import type { Company } from "@/features/company/CompanyContext";
 import { newKey } from "@/lib/key";
@@ -109,11 +109,14 @@ export const isInvalid = {
   price: (text: string) => invalidText(text, parseMoney),
   discount: (text: string) => invalidText(text, parsePercent),
   rate: (text: string) => parseRate(text) === null,
+  /** A line whose amount is above the largest one allowed. */
+  amount: (line: LineForm) => !withinLimit([toLine(line)]),
 };
 
 export function hasInvalidNumber(form: EditorForm): boolean {
   return (
     form.lines.some((line) => isInvalid.quantity(line.quantity) || isInvalid.price(line.price)) ||
+    !withinLimit(form.lines.map(toLine)) ||
     isInvalid.discount(form.discount) ||
     (form.currency === "USD" && isInvalid.rate(form.rate))
   );
@@ -160,7 +163,7 @@ export function toDocument(
     kind: creditOfNumber ? "credit" : "invoice",
     issuer: company.issuer,
     client: client ?? { name: "", address: "" },
-    totals: computeTotals(draft.lines, draft.discountBps, company.tax.regime),
+    totals: computeTotals(draft.lines, draft.discountBps),
     footer: company.invoicing.footer,
     creditOfNumber,
     branding: company.branding,

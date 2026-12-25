@@ -10,23 +10,29 @@ export const BPS_SCALE = 10_000;
 /** Largest amount a single line, payment or document may reach: 100 million. */
 export const MAX_CENTS = 10_000_000_000;
 
-/** Rounds half away from zero, so a refund mirrors the charge it reverses. */
-export function roundCents(value: number): number {
-  const rounded = Math.sign(value) * Math.round(Math.abs(value));
-  return rounded === 0 ? 0 : rounded;
+/**
+ * a × b ÷ divisor, rounded half away from zero so a refund mirrors the charge it
+ * reverses. The product may not fit in a number, so it is worked out with BigInt.
+ */
+export function mulDiv(a: number, b: number, divisor: number): number {
+  const product = BigInt(a) * BigInt(b);
+  const size = BigInt(divisor);
+  const absolute = product < 0n ? -product : product;
+  const rounded = (2n * absolute + size) / (2n * size);
+  return Number(product < 0n ? -rounded : rounded);
 }
 
 export function lineTotal(quantityMilli: number, unitPriceCents: number): number {
-  return roundCents((quantityMilli * unitPriceCents) / QUANTITY_SCALE);
+  return mulDiv(quantityMilli, unitPriceCents, QUANTITY_SCALE);
 }
 
 export function applyBps(cents: number, bps: number): number {
-  return roundCents((cents * bps) / BPS_SCALE);
+  return mulDiv(cents, bps, BPS_SCALE);
 }
 
 /** Converts to florin cents with the exchange rate stored on the document. */
 export function toAwg(cents: number, awgRate: number): number {
-  return roundCents((cents * awgRate) / RATE_SCALE);
+  return mulDiv(cents, awgRate, RATE_SCALE);
 }
 
 function separators(locale: NumberLocale): { group: string; decimal: string } {
@@ -60,24 +66,30 @@ export function formatQuantity(quantityMilli: number, locale: NumberLocale): str
   return fraction ? `${whole}${decimal}${fraction}` : whole;
 }
 
+/** Digits with an optional decimal part: 1250.5, 1250,5 or .5 */
+const PLAIN = /^(\d*)(?:[.,](\d*))?$/;
+/** Thousands in threes, all with the same separator, and then a different decimal one. */
+const GROUPED = /^([1-9]\d{0,2}(?:([.,])\d{3})(?:\2\d{3})*)(?:(?!\2)[.,](\d*))?$/;
+
 /**
  * Splits typed input into whole and fraction digits.
  *
- * People in Aruba type both 1,250.50 and 1.250,50. The last separator is the
- * decimal one, unless it is followed by exactly three digits and `grouping` is on.
+ * People in Aruba type both 1,250.50 and 1.250,50. A single separator followed by
+ * three digits, as in 1.250, means thousands in an amount and decimals in a
+ * quantity: `thousands` says which. Anything irregular, as in 12..50, is refused.
  */
-function splitNumber(input: string, grouping: boolean): { whole: string; fraction: string } | null {
-  const text = input.replace(/[\s\u00a0]/g, "");
-  if (!/^\d[\d.,]*$|^[.,]\d+$/.test(text)) return null;
-  const last = Math.max(text.lastIndexOf("."), text.lastIndexOf(","));
-  if (last === -1) return { whole: text, fraction: "" };
-  const separator = text[last]!;
-  const repeated = text.indexOf(separator) !== last;
-  const tail = text.slice(last + 1);
-  if (repeated || (grouping && tail.length === 3 && last > 0)) {
-    return { whole: text.replace(/[.,]/g, ""), fraction: "" };
+function splitNumber(
+  input: string,
+  thousands: boolean,
+): { whole: string; fraction: string } | null {
+  const text = input.trim().replace(/(\d)[\s\u00a0](?=\d{3}(?!\d))/g, "$1");
+  if (!/\d/.test(text)) return null;
+  const plain = PLAIN.exec(text);
+  const grouped = GROUPED.exec(text);
+  if (grouped && (thousands || !plain)) {
+    return { whole: grouped[1]!.replace(/[.,]/g, ""), fraction: grouped[3] ?? "" };
   }
-  return { whole: text.slice(0, last).replace(/[.,]/g, "") || "0", fraction: tail };
+  return plain && { whole: plain[1] || "0", fraction: plain[2] ?? "" };
 }
 
 export function parseMoney(input: string): number | null {

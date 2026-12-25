@@ -1,5 +1,12 @@
 import { v } from "convex/values";
-import { DEFAULT_BRANDING, USD_PEG, vBranding, vIssuer } from "../shared/invoice/model";
+import { addMonths, monthOf, todayInAruba } from "../shared/dates";
+import {
+  DEFAULT_BRANDING,
+  MAX_LOGO_BYTES,
+  USD_PEG,
+  vBranding,
+  vIssuer,
+} from "../shared/invoice/model";
 import { TERMS_VERSION } from "../shared/legal";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -17,8 +24,6 @@ import { readImage } from "./lib/image";
 import * as input from "./lib/input";
 import { limit } from "./lib/limits";
 import { vInvoicing, vLogo, vTaxSettings } from "./schema";
-
-const MAX_LOGO_BYTES = 1_000_000;
 
 export const get = companyQuery({
   args: {},
@@ -64,6 +69,7 @@ export const create = userMutation({
         usdRate: USD_PEG,
       },
       tax: { regime: "standard", basis: "cash" },
+      taxHistory: [],
       nextInvoice: 1,
       nextCredit: 1,
     });
@@ -116,11 +122,22 @@ export const updateInvoicing = companyMutation({
   },
 });
 
+/** From this month on, or for every month when the earlier settings were a mistake. */
 export const updateTax = companyMutation({
-  args: { tax: vTaxSettings },
+  args: { tax: vTaxSettings, from: v.union(v.literal("now"), v.literal("always")) },
   returns: v.null(),
-  handler: async (ctx, { tax }) => {
-    await ctx.db.patch("companies", ctx.company._id, { tax });
+  handler: async (ctx, { tax, from }) => {
+    const { company } = ctx;
+    const until = addMonths(monthOf(todayInAruba(Date.now())), -1);
+    const past = company.taxHistory;
+    // Changing twice in the same month keeps what applied before the first change.
+    const taxHistory =
+      from === "always"
+        ? []
+        : past.at(-1)?.until === until
+          ? past
+          : [...past, { ...company.tax, until }];
+    await ctx.db.patch("companies", company._id, { tax, taxHistory });
     return null;
   },
 });

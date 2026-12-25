@@ -2,6 +2,7 @@
 import { isIsoDate } from "../../shared/dates";
 import { isHexColor } from "../../shared/invoice/color";
 import type { Branding, ClientSnapshot, Issuer, Line } from "../../shared/invoice/model";
+import { withinLimit } from "../../shared/invoice/totals";
 import { BPS_SCALE, MAX_CENTS, QUANTITY_SCALE } from "../../shared/money";
 import { fail } from "./errors";
 
@@ -76,12 +77,14 @@ export function branding(value: Branding): Branding {
 
 export function lines(value: Line[]): Line[] {
   if (value.length > MAX_LINES) fail("invalidInput", "lines");
-  return value.map((line) => ({
+  const lines = value.map((line) => ({
     description: text(line.description, "description", 600),
     quantityMilli: integer(line.quantityMilli, "quantity", 0, 1_000_000 * QUANTITY_SCALE),
     unitPriceCents: integer(line.unitPriceCents, "unitPrice", 0, MAX_CENTS),
     taxCategory: line.taxCategory,
   }));
+  if (!withinLimit(lines)) fail("invalidInput", "amount");
+  return lines;
 }
 
 export function discount(value: number): number {

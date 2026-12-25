@@ -15,7 +15,7 @@ import { color, radius, space } from "./theme";
 
 type Toast = { id: number; text: string; tone: "ok" | "error" };
 type ToastApi = {
-  notify: (text: string) => void;
+  notify: (text: string, tone?: Toast["tone"]) => void;
   /** Shows a translated message for anything thrown by the backend. */
   reportError: (error: unknown) => void;
 };
@@ -31,7 +31,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
   const api = useMemo<ToastApi>(
     () => ({
-      notify: (text) => show(text, "ok"),
+      notify: (text, tone = "ok") => show(text, tone),
       reportError: (error) => {
         const code = errorCode(error);
         if (!code) console.error(error);

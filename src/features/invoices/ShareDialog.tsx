@@ -24,7 +24,7 @@ export function ShareDialog({ invoiceId, source, onClose }: Props) {
   const { t } = useI18n();
   const { notify, reportError } = useToast();
   const share = useMutation(api.invoices.share);
-  const markSent = useMutation(api.invoices.markSent);
+  const recordHandoff = useMutation(api.invoices.recordHandoff);
   const [url, setUrl] = useState<string | null>(null);
   const [pdf, setPdf] = useState<Blob | null>(null);
   const [prepared] = useState(source);
@@ -47,11 +47,11 @@ export function ShareDialog({ invoiceId, source, onClose }: Props) {
 
   const { client, issuer, number = "" } = source.document;
   const from = issuer.tradeName ?? issuer.legalName;
-  const sent = (channel: Channel) => {
-    markSent({ id: invoiceId, channel }).catch(reportError);
+  const handedOff = (channel: Channel) => {
+    recordHandoff({ id: invoiceId, channel }).catch(reportError);
   };
   const [sendFile] = useTask(async () => {
-    if (pdf && (await shareFile(pdf, pdfFileName(source.document)))) sent("file");
+    if (pdf && (await shareFile(pdf, pdfFileName(source.document)))) handedOff("file");
   });
   const [copy] = useTask(async () => {
     if (!url) return;
@@ -68,7 +68,7 @@ export function ShareDialog({ invoiceId, source, onClose }: Props) {
           ready={url !== null}
           onPress={() => {
             openLink(whatsappLink(client.phone, message));
-            sent("whatsapp");
+            handedOff("whatsapp");
           }}
         />
         <Option
@@ -78,7 +78,7 @@ export function ShareDialog({ invoiceId, source, onClose }: Props) {
           ready={url !== null}
           onPress={() => {
             openLink(mailLink(client.email, t.share.subject(number, from), message));
-            sent("email");
+            handedOff("email");
           }}
         />
         {canShareFiles() ? (

@@ -33,11 +33,12 @@ export function InvoicingSettings() {
       paymentInstructions: invoicing.paymentInstructions ?? "",
       footer: invoicing.footer ?? "",
     },
-    ({ nextInvoice: next, termsDays, ...rest }) =>
-      update({
+    async ({ nextInvoice: next, termsDays, ...rest }) => {
+      await update({
         nextInvoice: Number(next),
         invoicing: { ...rest, termsDays: Number(termsDays), usdRate: invoicing.usdRate },
-      }),
+      });
+    },
   );
   const { value, set } = form;
   const locked = lastInvoiceDate !== null;
@@ -130,9 +131,7 @@ export function InvoicingSettings() {
         />
       </Section>
       <SaveBar
-        changed={form.changed}
-        saving={form.saving}
-        onSave={form.submit}
+        form={form}
         blocked={next === null || terms === null || samePrefix || noCreditPrefix}
       />
     </View>

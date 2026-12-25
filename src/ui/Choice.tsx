@@ -1,8 +1,32 @@
+import { type Href, Link } from "expo-router";
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import { Icon } from "./Icon";
+import { choiceKeys } from "./keyboard";
 import { Text } from "./Text";
 import { color, radius, space } from "./theme";
+
+/** Around options with role "radio". Only the chosen one is a Tab stop; arrows reach the rest. */
+export function RadioGroup({
+  label,
+  style,
+  children,
+}: {
+  label: string;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  return (
+    <View role="radiogroup" aria-label={label} style={style} {...choiceKeys}>
+      {children}
+    </View>
+  );
+}
+
+/** What every option in a RadioGroup needs. */
+export function radio(selected: boolean) {
+  return { role: "radio", "aria-checked": selected, tabIndex: selected ? 0 : -1 } as const;
+}
 
 type SegmentedProps<Value extends string> = {
   label: string;
@@ -24,14 +48,13 @@ export function Segmented<Value extends string>({
   return (
     <View style={styles.group}>
       {hideLabel ? null : <Text variant="label">{label}</Text>}
-      <View role="radiogroup" aria-label={label} style={styles.segments}>
+      <RadioGroup label={label} style={styles.segments}>
         {options.map((option) => {
           const selected = option.value === value;
           return (
             <Pressable
               key={option.value}
-              role="radio"
-              aria-checked={selected}
+              {...radio(selected)}
               onPress={() => onChange(option.value)}
               style={[styles.segment, selected && styles.segmentSelected]}
             >
@@ -41,7 +64,7 @@ export function Segmented<Value extends string>({
             </Pressable>
           );
         })}
-      </View>
+      </RadioGroup>
     </View>
   );
 }
@@ -54,14 +77,13 @@ export function FilterChips<Value extends string>({
   onChange,
 }: SegmentedProps<Value>) {
   return (
-    <View role="radiogroup" aria-label={label} style={styles.chips}>
+    <RadioGroup label={label} style={styles.chips}>
       {options.map((option) => {
         const selected = option.value === value;
         return (
           <Pressable
             key={option.value}
-            role="radio"
-            aria-checked={selected}
+            {...radio(selected)}
             onPress={() => onChange(option.value)}
             style={[styles.chip, selected && styles.chipSelected]}
           >
@@ -71,6 +93,33 @@ export function FilterChips<Value extends string>({
           </Pressable>
         );
       })}
+    </RadioGroup>
+  );
+}
+
+/** Links that look like FilterChips, to move between the sections of a page. */
+export function SectionLinks({
+  label,
+  sections,
+}: {
+  label: string;
+  sections: readonly { label: string; href: Href; current: boolean }[];
+}) {
+  return (
+    <View role="navigation" aria-label={label} style={styles.chips}>
+      {sections.map((section) => (
+        <Link key={section.label} href={section.href} replace asChild>
+          <Pressable
+            role="link"
+            aria-current={section.current ? "page" : undefined}
+            style={StyleSheet.flatten([styles.chip, section.current && styles.chipSelected])}
+          >
+            <Text variant="label" tone={section.current ? "inverse" : "muted"}>
+              {section.label}
+            </Text>
+          </Pressable>
+        </Link>
+      ))}
     </View>
   );
 }
@@ -86,7 +135,7 @@ type CheckboxProps = {
 
 export function Checkbox({ checked, onChange, label, children, hint }: CheckboxProps) {
   return (
-    <View style={styles.checkRow}>
+    <View style={styles.checkRow} {...choiceKeys}>
       <Pressable
         role="checkbox"
         aria-checked={checked}
@@ -123,8 +172,7 @@ export function OptionCard({
 }) {
   return (
     <Pressable
-      role="radio"
-      aria-checked={selected}
+      {...radio(selected)}
       aria-label={label}
       onPress={onPress}
       style={[styles.card, selected && styles.cardSelected]}

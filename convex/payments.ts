@@ -2,21 +2,12 @@ import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { monthOf, todayInAruba } from "../shared/dates";
 import { vPaymentMethod } from "../shared/invoice/model";
-import { balanceOf, statusOf, taxableShare } from "../shared/invoice/totals";
-import { MAX_CENTS, toAwg } from "../shared/money";
-import type { Doc } from "./_generated/dataModel";
+import { balanceOf } from "../shared/invoice/totals";
+import { MAX_CENTS } from "../shared/money";
 import { fail } from "./lib/errors";
-import { companyMutation, type CompanyMutationCtx, companyQuery, getOwned } from "./lib/functions";
+import { companyMutation, companyQuery, getOwned } from "./lib/functions";
 import * as input from "./lib/input";
-import { addToMonth, moveBalance } from "./lib/ledger";
-
-/** Moves the paid amount of an invoice and everything derived from it. */
-async function settle(ctx: CompanyMutationCtx, invoice: Doc<"invoices">, paidCents: number) {
-  const { totalCents } = invoice.totals;
-  const status = statusOf({ totalCents, paidCents, creditedCents: invoice.creditedCents });
-  await ctx.db.patch("invoices", invoice._id, { paidCents, status });
-  await moveBalance(ctx, ctx.company._id, invoice, { ...invoice, paidCents });
-}
+import { addToMonth, settle } from "./lib/ledger";
 
 /** A payment lowers what the customer owes. A refund returns what was paid in excess. */
 export const record = companyMutation({
@@ -52,15 +43,14 @@ export const record = companyMutation({
     if (amount > (args.kind === "refund" ? -balance : balance)) fail("paymentTooLarge");
 
     const amountCents = args.kind === "refund" ? -amount : amount;
-    const awgCents = toAwg(amountCents, invoice.awgRate);
-    const awgTaxableCents = toAwg(
-      taxableShare(invoice.totals, invoice.paidCents, amountCents),
-      invoice.awgRate,
-    );
+    const { awgCents, awgTaxableCents } = await settle(ctx, invoice, {
+      paidCents: invoice.paidCents + amountCents,
+    });
     await ctx.db.insert("payments", {
       companyId,
       invoiceId: invoice._id,
       requestId,
+      kind: args.kind,
       date: args.date,
       amountCents,
       awgCents,
@@ -68,7 +58,6 @@ export const record = companyMutation({
       method: args.method,
       reference: input.optional(args.reference, "reference"),
     });
-    await settle(ctx, invoice, invoice.paidCents + amountCents);
     await addToMonth(ctx, companyId, args.date, {
       collectedCents: awgCents,
       collectedTaxableCents: awgTaxableCents,
@@ -90,16 +79,37 @@ export const remove = companyMutation({
   returns: v.null(),
   handler: async (ctx, { id }) => {
     const payment = await getOwned(ctx, "payments", id);
+    if (payment.kind === "adjustment") fail("invalidInput", "kind");
     const invoice = await getOwned(ctx, "invoices", payment.invoiceId);
     const paidCents = invoice.paidCents - payment.amountCents;
-    // Removing a payment that was already refunded would leave a negative balance paid.
+    // Removing a payment that was already refunded would leave a negative amount paid.
     if (paidCents < 0) fail("invalidInput", "amount");
     await ctx.db.delete("payments", id);
-    await settle(ctx, invoice, paidCents);
     await addToMonth(ctx, ctx.company._id, payment.date, {
       collectedCents: -payment.awgCents,
       collectedTaxableCents: -payment.awgTaxableCents,
     });
+    // Each entry was worked out on top of the earlier ones. Without this one, the
+    // last of the rest takes the difference: a cent, or the split a credit note changed.
+    const moved = await settle(ctx, invoice, { paidCents });
+    const awgCents = moved.awgCents + payment.awgCents;
+    const awgTaxableCents = moved.awgTaxableCents + payment.awgTaxableCents;
+    if (awgCents !== 0 || awgTaxableCents !== 0) {
+      const last = await ctx.db
+        .query("payments")
+        .withIndex("by_invoice", (q) => q.eq("invoiceId", invoice._id))
+        .order("desc")
+        .first();
+      if (!last) throw new Error("An invoice without payments cannot have collected anything");
+      await ctx.db.patch("payments", last._id, {
+        awgCents: last.awgCents + awgCents,
+        awgTaxableCents: last.awgTaxableCents + awgTaxableCents,
+      });
+      await addToMonth(ctx, ctx.company._id, last.date, {
+        collectedCents: awgCents,
+        collectedTaxableCents: awgTaxableCents,
+      });
+    }
     await ctx.db.insert("events", {
       companyId: ctx.company._id,
       invoiceId: invoice._id,
@@ -108,6 +118,30 @@ export const remove = companyMutation({
       amountCents: Math.abs(payment.amountCents),
     });
     return null;
+  },
+});
+
+/** The payments and refunds of one invoice, newest first. */
+export const listByInvoice = companyQuery({
+  args: { invoiceId: v.id("invoices"), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { invoiceId, paginationOpts }) => {
+    await getOwned(ctx, "invoices", invoiceId);
+    const page = await ctx.db
+      .query("payments")
+      .withIndex("by_invoice", (q) => q.eq("invoiceId", invoiceId))
+      .order("desc")
+      .filter((q) => q.neq(q.field("kind"), "adjustment"))
+      .paginate(paginationOpts);
+    return {
+      ...page,
+      page: page.page.map(({ _id, date, amountCents, method, reference }) => ({
+        _id,
+        date,
+        amountCents,
+        method: method ?? null,
+        reference: reference ?? null,
+      })),
+    };
   },
 });
 
@@ -132,6 +166,7 @@ export const listByMonth = companyQuery({
           return {
             _id: payment._id,
             invoiceId: payment.invoiceId,
+            kind: payment.kind,
             date: payment.date,
             number: invoice?.number ?? "",
             clientName: invoice?.client?.name ?? "",

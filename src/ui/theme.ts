@@ -7,7 +7,7 @@ export const color = {
   sunken: "#E9EEEC",
   ink: "#13211E",
   muted: "#586763",
-  faint: "#75837F",
+  faint: "#64726E",
   line: "#E1E7E5",
   lineStrong: "#C6D0CD",
   sea: "#0B6E69",

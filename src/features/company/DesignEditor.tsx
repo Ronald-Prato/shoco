@@ -1,21 +1,19 @@
-import { useAction, useMutation } from "convex/react";
 import { useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
-import { api } from "@convex/_generated/api";
 import { isHexColor } from "@shared/invoice/color";
-import type { Branding } from "@shared/invoice/model";
+import { type Branding, MAX_LOGO_BYTES } from "@shared/invoice/model";
 import { useI18n } from "@/i18n";
 import { pickImage, toLogoPng } from "@/lib/browser";
 import { useTask } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
-import { Checkbox, OptionCard, Segmented } from "@/ui/Choice";
+import { Checkbox, OptionCard, radio, RadioGroup, Segmented } from "@/ui/Choice";
 import { ColorInput } from "@/ui/ColorInput";
 import { Icon } from "@/ui/Icon";
 import { Text } from "@/ui/Text";
 import { color, radius, space } from "@/ui/theme";
 import { useToast } from "@/ui/Toast";
-import { useCompany } from "./CompanyContext";
 import { TemplateThumbnail } from "./TemplateThumbnail";
+import type { Design, DesignLogo } from "./useDesign";
 
 export const ACCENTS = [
   "#0B6E69",
@@ -30,22 +28,22 @@ const TEMPLATES: readonly Branding["template"][] = ["clean", "band", "classic"];
 
 /** Every visual choice about the documents. The parent shows them in a live preview. */
 export function DesignEditor({
-  value,
+  value: { branding: value, logo },
   onChange,
 }: {
-  value: Branding;
-  onChange: (value: Branding) => void;
+  value: Design;
+  onChange: (value: Design) => void;
 }) {
   const { t } = useI18n();
   const s = t.settings;
   const set = <Key extends keyof Branding>(key: Key, next: Branding[Key]) =>
-    onChange({ ...value, [key]: next });
+    onChange({ logo, branding: { ...value, [key]: next } });
   return (
     <View style={styles.stack}>
-      <LogoPicker />
+      <LogoPicker logo={logo} onChange={(next) => onChange({ branding: value, logo: next })} />
       <View style={styles.group}>
         <Text variant="label">{s.template}</Text>
-        <View role="radiogroup" aria-label={s.template} style={styles.templates}>
+        <RadioGroup label={s.template} style={styles.templates}>
           {TEMPLATES.map((template) => (
             <OptionCard
               key={template}
@@ -59,7 +57,7 @@ export function DesignEditor({
               </Text>
             </OptionCard>
           ))}
-        </View>
+        </RadioGroup>
       </View>
       <AccentPicker value={value.accent} onChange={(accent) => set("accent", accent)} />
       <View style={styles.wrap}>
@@ -102,22 +100,22 @@ export function DesignEditor({
   );
 }
 
-/** Saved as soon as it is chosen: a file is not something to keep in a form. */
-function LogoPicker() {
+function LogoPicker({
+  logo,
+  onChange,
+}: {
+  logo: DesignLogo | null;
+  onChange: (logo: DesignLogo | null) => void;
+}) {
   const { t } = useI18n();
   const s = t.settings;
-  const { logo } = useCompany();
   const { notify } = useToast();
-  const upload = useAction(api.companies.uploadLogo);
-  const removeLogo = useMutation(api.companies.removeLogo);
-  const [choose, uploading] = useTask(async () => {
+  const [choose, reading] = useTask(async () => {
     const file = await pickImage();
     if (!file) return;
-    await upload({ bytes: (await toLogoPng(file)) ?? new ArrayBuffer(0) });
-    notify(t.common.saved);
-  });
-  const [remove, removing] = useTask(async () => {
-    await removeLogo();
+    const image = await toLogoPng(file);
+    if (image && image.bytes.byteLength <= MAX_LOGO_BYTES) onChange(image);
+    else notify(t.errors.invalidImage, "error");
   });
   return (
     <View style={styles.group}>
@@ -142,10 +140,10 @@ function LogoPicker() {
               kind="secondary"
               label={logo ? s.changeLogo : s.uploadLogo}
               onPress={choose}
-              loading={uploading}
+              loading={reading}
             />
             {logo ? (
-              <Button small kind="ghost" label={s.removeLogo} onPress={remove} loading={removing} />
+              <Button small kind="ghost" label={s.removeLogo} onPress={() => onChange(null)} />
             ) : null}
           </View>
           <Text variant="small" tone="faint">
@@ -169,23 +167,26 @@ export function AccentPicker({
 }) {
   const { t } = useI18n();
   const s = t.settings;
-  const [text, setText] = useState(value);
+  const [typed, setTyped] = useState(value);
+  // The typed text wins only while it is not a colour yet. The value may change elsewhere.
+  const text = isHexColor(typed) ? value : typed;
+  const listed = ACCENTS.some((accent) => accent.toLowerCase() === value.toLowerCase());
   const choose = (accent: string) => {
-    setText(accent);
+    setTyped(accent);
     onChange(accent);
   };
   return (
     <View style={styles.group}>
       {compact ? null : <Text variant="label">{s.accent}</Text>}
       <View style={styles.wrapTight}>
-        <View role="radiogroup" aria-label={s.accent} style={styles.wrapTight}>
-          {ACCENTS.map((accent) => {
+        <RadioGroup label={s.accent} style={styles.wrapTight}>
+          {ACCENTS.map((accent, index) => {
             const selected = accent.toLowerCase() === value.toLowerCase();
             return (
               <Pressable
                 key={accent}
-                role="radio"
-                aria-checked={selected}
+                {...radio(selected)}
+                {...(!listed && index === 0 ? { tabIndex: 0 } : {})}
                 aria-label={accent}
                 onPress={() => choose(accent)}
                 style={[
@@ -198,7 +199,7 @@ export function AccentPicker({
               </Pressable>
             );
           })}
-        </View>
+        </RadioGroup>
         {compact ? null : (
           <ColorInput
             label={s.customColor}
@@ -206,7 +207,7 @@ export function AccentPicker({
             invalid={!isHexColor(text)}
             value={value}
             onChange={(next) => {
-              setText(next);
+              setTyped(next);
               if (isHexColor(next)) onChange(next);
             }}
           />

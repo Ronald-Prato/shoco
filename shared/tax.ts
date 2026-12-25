@@ -5,7 +5,7 @@
  * impuesto.aw/u-bent-kleine-ondernemer (exemption up to Afl. 50,000 a year).
  */
 import { applyBps } from "./money";
-import type { TaxRegime } from "./invoice/model";
+import type { TaxBasis, TaxRegime } from "./invoice/model";
 
 export type TaxRates = { from: string; bbo: number; bavp: number; bazv: number };
 
@@ -29,4 +29,17 @@ export function taxOnTurnover(taxableCents: number, month: string, regime: TaxRe
   const bavp = applyBps(taxableCents, rates.bavp);
   const bazv = applyBps(taxableCents, rates.bazv);
   return { bbo, bavp, bazv, total: bbo + bavp + bazv };
+}
+
+export type TaxSettings = { regime: TaxRegime; basis: TaxBasis };
+/** Settings a business used to have, up to and including a month. Oldest first. */
+export type PastTaxSettings = TaxSettings & { until: string };
+
+export function taxSettingsFor(
+  month: string,
+  current: TaxSettings,
+  history: readonly PastTaxSettings[],
+): TaxSettings {
+  const { regime, basis } = history.find(({ until }) => month <= until) ?? current;
+  return { regime, basis };
 }

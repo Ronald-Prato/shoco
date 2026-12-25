@@ -9,19 +9,22 @@ import { formatMoney } from "@shared/money";
 import { LanguageSwitch } from "@/features/shell/LanguageSwitch";
 import { useI18n } from "@/i18n";
 import { saveFile } from "@/lib/browser";
-import { useTask } from "@/lib/hooks";
+import { useTask, useWide } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
 import { EmptyState, Loading } from "@/ui/Feedback";
 import { PageTitle } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { TextLink } from "@/ui/TextLink";
-import { color, space } from "@/ui/theme";
-import { InvoicePreview } from "./InvoicePreview";
+import { color, radius, space } from "@/ui/theme";
+import { ReadablePreview } from "./InvoicePreview";
+import { InvoiceText } from "./InvoiceText";
 import { loadPdf } from "./pdfFile";
+import { Settlement } from "./Settlement";
 
 /** What a customer opens from the link: the amount, the document and the PDF. */
 export function PublicInvoiceScreen() {
   const { t, locale } = useI18n();
+  const wide = useWide();
   const { token } = useLocalSearchParams<{ token: string }>();
   const shared = useQuery(api.sharedInvoices.get, { token });
   const [download, downloading] = useTask(async () => {
@@ -35,8 +38,9 @@ export function PublicInvoiceScreen() {
       </View>
     );
   }
-  const { document, balanceCents, status } = shared;
+  const { document, balanceCents, status, paidCents, creditedCents } = shared;
   const { issuer, currency, dueDate, number = "" } = document;
+  const { totalCents } = document.totals;
   const money = (cents: number) => formatMoney(cents, currency, locale);
   const state =
     document.kind === "credit"
@@ -59,7 +63,7 @@ export function PublicInvoiceScreen() {
               {`${number} · ${t.publicInvoice.from(issuer.tradeName ?? issuer.legalName)}`}
             </Text>
             <Text variant="title">
-              {money(balanceCents > 0 ? balanceCents : document.totals.totalCents)}
+              {money(balanceCents > 0 ? balanceCents : totalCents - creditedCents)}
             </Text>
             <Text tone="muted">
               {balanceCents > 0 && dueDate
@@ -74,10 +78,21 @@ export function PublicInvoiceScreen() {
             loading={downloading}
           />
         </View>
-        <InvoicePreview
+        {creditedCents > 0 || (balanceCents > 0 && paidCents > 0) ? (
+          <View style={styles.settlement}>
+            <Settlement {...{ totalCents, creditedCents, paidCents, currency }} />
+          </View>
+        ) : null}
+        {wide ? null : (
+          <View style={styles.card}>
+            <InvoiceText document={document} />
+          </View>
+        )}
+        <ReadablePreview
           document={document}
           logo={shared.logo}
           label={t.invoice.previewLabel(number)}
+          textShown={!wide}
         />
         <View style={styles.footer}>
           <TextLink small href="/">
@@ -102,5 +117,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: space.lg,
   },
+  settlement: { width: "100%", maxWidth: 400 },
+  card: { padding: space.lg, borderRadius: radius.md, backgroundColor: color.surface },
   footer: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
 });
