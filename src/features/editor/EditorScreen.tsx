@@ -13,6 +13,7 @@ import { type Company, useCompany } from "@/features/company/CompanyContext";
 import { ReadablePreview } from "@/features/invoices/InvoicePreview";
 import { useI18n } from "@/i18n";
 import { useTask, useToday, useWide } from "@/lib/hooks";
+import { focusUnfinishedDate } from "@/lib/browser";
 import { newKey } from "@/lib/key";
 import { useLeaveGuard } from "@/lib/leaveGuard";
 import { Button, IconButton } from "@/ui/Button";
@@ -28,6 +29,7 @@ import { EditorFields } from "./EditorFields";
 import {
   type EditorForm,
   formFromDraft,
+  hasInvalidDate,
   invalidNumbers,
   isTotalTooLarge,
   newForm,
@@ -46,7 +48,11 @@ const FORM_WIDTH = 640;
 
 /** "/editor/new" gets a key of its own at once, so reloading keeps the same draft. */
 export function EditorScreen() {
-  const { key, client } = useLocalSearchParams<{ key: string; client?: string }>();
+  const { key, client, next } = useLocalSearchParams<{
+    key: string;
+    client?: string;
+    next?: string;
+  }>();
   const [fresh] = useState(newKey);
   if (key === "new") {
     return (
@@ -55,7 +61,14 @@ export function EditorScreen() {
       />
     );
   }
-  return <DraftLoader key={key} draftKey={key} clientId={client as Id<"clients"> | undefined} />;
+  return (
+    <DraftLoader
+      key={key}
+      draftKey={key}
+      clientId={client as Id<"clients"> | undefined}
+      next={next}
+    />
+  );
 }
 
 type Start = {
@@ -66,7 +79,16 @@ type Start = {
   base: { text: string; version: string | null };
 };
 
-function DraftLoader({ draftKey, clientId }: { draftKey: string; clientId?: Id<"clients"> }) {
+function DraftLoader({
+  draftKey,
+  clientId,
+  next,
+}: {
+  draftKey: string;
+  clientId?: Id<"clients">;
+  next?: string;
+}) {
+  const { locale } = useI18n();
   const company = useCompany();
   const today = useToday();
   const saved = useQuery(api.invoices.draft, { key: draftKey });
@@ -77,7 +99,7 @@ function DraftLoader({ draftKey, clientId }: { draftKey: string; clientId?: Id<"
   const credited = useQuery(api.invoices.credited, creditOf ? { id: creditOf } : "skip");
   if (saved === undefined || (creditOf && !credited)) return <Loading fill />;
   const open = () => {
-    const form = saved ? formFromDraft(saved.input) : newForm(company, today, clientId);
+    const form = saved ? formFromDraft(saved.input, locale) : newForm(company, today, clientId);
     const base = {
       text: JSON.stringify(toDraft(form)),
       version: saved?.version ?? null,
@@ -107,6 +129,7 @@ function DraftLoader({ draftKey, clientId }: { draftKey: string; clientId?: Id<"
       remote={saved}
       credited={credited ?? null}
       unsent={unsent}
+      next={next}
       onReopen={open}
     />
   );
@@ -121,11 +144,13 @@ type EditorProps = {
   /** For a credit note: the invoice it corrects. */
   credited: Credited | null;
   unsent: ReturnType<typeof unsentStore>;
+  /** The draft of the invoice that replaces the one this credit note cancels. */
+  next: string | undefined;
   onReopen: () => void;
 };
 
 function Editor(props: EditorProps) {
-  const { draftKey, company, start, remote, credited, unsent, onReopen } = props;
+  const { draftKey, company, start, remote, credited, unsent, next, onReopen } = props;
   const { t, locale } = useI18n();
   const e = t.editor;
   const router = useRouter();
@@ -154,16 +179,19 @@ function Editor(props: EditorProps) {
   const known = picked?.id === form.clientId ? picked?.client : null;
   const client = credited?.client ?? chosen ?? known;
   const draft = toDraft(form);
-  const badNumber = isTotalTooLarge(form)
+  /** Until it is corrected, nothing is saved. */
+  const invalid = isTotalTooLarge(form)
     ? t.errors.totalTooLarge
     : invalidNumbers(form).length > 0
       ? e.invalidNumber
-      : null;
+      : hasInvalidDate(form)
+        ? e.invalidDate
+        : null;
   const autosave = useAutosave({
     draftKey,
     form,
     draft,
-    valid: !badNumber,
+    valid: !invalid,
     start: start.base,
     remote: remote?.version ?? null,
     unsent,
@@ -202,10 +230,12 @@ function Editor(props: EditorProps) {
       creditedIssueDate: credited?.issueDate,
     },
   );
-  const warnings = findings.filter((finding) => finding.severity === "warning");
+  const warnings = findings
+    .filter((finding) => finding.severity === "warning")
+    .map(({ code }) => t.findings[code]);
   const badCredit = credited && creditProblem(document.totals, credited.creditable);
   const problems = listProblems(form, blockers(findings), badCredit, t);
-  const ready = problems.length === 0 && !badNumber;
+  const ready = problems.length === 0 && !invalid;
 
   const title = credited
     ? e.creditFor(credited.number)
@@ -214,6 +244,7 @@ function Editor(props: EditorProps) {
       : e.editInvoice;
 
   const review = () => {
+    if (focusUnfinishedDate()) return;
     if (ready) {
       setDialog("issue");
       return;
@@ -228,8 +259,13 @@ function Editor(props: EditorProps) {
   const [confirmIssue, issuing] = useTask(async () => {
     try {
       const base = await hold();
-      const { id } = await issue({ key: draftKey, draft, base });
+      const { id, number: issued } = await issue({ key: draftKey, draft, base });
       await finish();
+      if (next) {
+        notify(e.nowReplace(issued));
+        router.replace({ pathname: "/editor/[key]", params: { key: next } });
+        return;
+      }
       router.replace({ pathname: "/invoices/[id]", params: { id, issued: "1" } });
     } catch (error) {
       release();
@@ -277,7 +313,7 @@ function Editor(props: EditorProps) {
           </Text>
           <SaveStatus
             state={autosave.state}
-            problem={badNumber}
+            problem={invalid}
             onRetry={() => void autosave.retry()}
           />
         </View>
@@ -329,6 +365,7 @@ function Editor(props: EditorProps) {
         >
           <View role="main" style={styles.form}>
             {attempted && !ready ? <ProblemList problems={problems} ref={summary} /> : null}
+            {next && credited ? <Notice>{e.replaceStep(credited.number)}</Notice> : null}
             <EditorFields
               form={form}
               onChange={setForm}
@@ -339,15 +376,11 @@ function Editor(props: EditorProps) {
                 setForm((before) => ({ ...before, clientId: id }));
               }}
               problems={problems.filter(({ wrong }) => wrong || attempted)}
+              warnings={warnings}
               isCredit={isCredit}
               creditableCents={credited && credited.creditable.totalCents}
               width={formWidth}
             />
-            {warnings.map(({ code }) => (
-              <Notice key={code} tone="warning">
-                {t.findings[code]}
-              </Notice>
-            ))}
           </View>
         </ScrollView>
         {showPreview ? (
@@ -383,6 +416,11 @@ function Editor(props: EditorProps) {
           )}
         </Text>
         <Text>{credited ? e.confirmCreditText(credited.number) : e.confirmText}</Text>
+        {warnings.map((warning) => (
+          <Notice key={warning} tone="warning">
+            {warning}
+          </Notice>
+        ))}
       </ConfirmDialog>
       <ConfirmDialog
         visible={dialog === "delete"}

@@ -23,6 +23,7 @@ const ORDER: readonly ProblemField[] = [
   "issueDate",
   "supplyDate",
   "dueDate",
+  "prepaidDate",
   "creditReason",
   "lines",
   "description",
@@ -30,7 +31,6 @@ const ORDER: readonly ProblemField[] = [
   "unitPrice",
   "discount",
   "reference",
-  "prepaidDate",
   "paymentInstructions",
   "notes",
   "footer",
@@ -38,7 +38,9 @@ const ORDER: readonly ProblemField[] = [
   "issuer",
 ];
 const LINE_FIELDS: readonly ProblemField[] = ["description", "quantity", "unitPrice"];
-const WRONG: readonly Finding["code"][] = ["unprintable", "prepaidAfterIssue"];
+const WRONG: readonly Finding["code"][] = ["unprintable", "invalidDate", "prepaidAfterIssue"];
+/** What these say does not name the field. */
+const VAGUE: readonly Finding["code"][] = ["unprintable", "invalidDate"];
 
 export function listProblems(
   form: EditorForm,
@@ -87,7 +89,10 @@ export function listProblems(
   for (const { code, detail, ...place } of found) {
     if (code === "zeroTotal" && unfinished) continue;
     const text = detail ? `${t.findings[code]}: ${detail}` : t.findings[code];
-    problems.push(problem(place, text, WRONG.includes(code), code === "unprintable"));
+    problems.push(problem(place, text, WRONG.includes(code), VAGUE.includes(code)));
+  }
+  if (form.prepaid && !form.prepaidDate) {
+    problems.push(problem({ field: "prepaidDate" }, e.prepaidMissing, false));
   }
   if (numbers.length === 0 && isTotalTooLarge(form)) {
     problems.push(problem({ field: "lines" }, t.errors.totalTooLarge, true));

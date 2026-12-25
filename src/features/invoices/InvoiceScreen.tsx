@@ -111,6 +111,11 @@ function IssuedInvoice({ invoice }: { invoice: Detail }) {
           </View>
         </Notice>
       ) : null}
+      {invoice.omittedAdvance ? (
+        <Notice tone="warning">
+          {t.invoice.omittedAdvance(formatDate(invoice.omittedAdvance, locale))}
+        </Notice>
+      ) : null}
       <View style={wide ? styles.columns : styles.stack}>
         <View style={wide ? styles.side : undefined}>
           <Money invoice={invoice} quiet={shareFirst} onRecord={() => setOpen("payment")} />
@@ -136,9 +141,7 @@ function IssuedInvoice({ invoice }: { invoice: Detail }) {
       ) : null}
       {open === "payment" || open === "prepayment" ? (
         <PaymentDialog
-          invoiceId={invoice._id}
-          currency={invoice.currency}
-          balanceCents={invoice.balanceCents}
+          invoice={invoice}
           receivedOn={open === "prepayment" ? unrecorded : undefined}
           onClose={() => setOpen(null)}
         />

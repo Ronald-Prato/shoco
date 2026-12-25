@@ -120,7 +120,10 @@ export function LinesEditor(props: Props) {
             insert({
               ...emptyLine(),
               description: item.description,
-              price: centsToInput(convert(item.unitPriceCents, item.currency, currency, usdRate)),
+              price: centsToInput(
+                convert(item.unitPriceCents, item.currency, currency, usdRate),
+                locale,
+              ),
               exempt: item.taxCategory === "exempt",
             })
           }
@@ -188,7 +191,7 @@ function LineRow({
   const price = (
     <BareInput
       aria-label={name(e.unitPrice)}
-      placeholder="0.00"
+      placeholder={centsToInput(0, locale)}
       value={line.price}
       onChangeText={(text) => onChange({ price: text })}
       {...at("unitPrice")}

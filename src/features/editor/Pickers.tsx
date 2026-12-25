@@ -4,7 +4,7 @@ import { View } from "react-native";
 import { api } from "@convex/_generated/api";
 import type { Doc, Id } from "@convex/_generated/dataModel";
 import type { ClientSnapshot, Currency } from "@shared/invoice/model";
-import { formatMoney, rateToInput } from "@shared/money";
+import { formatMoney, RATE_SCALE, toInput } from "@shared/money";
 import { ClientDialog } from "@/features/clients/ClientDialog";
 import { useCompany } from "@/features/company/CompanyContext";
 import { useI18n } from "@/i18n";
@@ -127,7 +127,7 @@ export function ItemPicker({
       )}
       {results.some((item) => item.currency !== currency) ? (
         <Text variant="small" tone="muted">
-          {t.editor.savedItemsText(currency, rateToInput(usdRate))}
+          {t.editor.savedItemsText(currency, toInput(usdRate, RATE_SCALE, locale))}
         </Text>
       ) : null}
       <LoadMore status={status} loadMore={loadMore} />

@@ -2,7 +2,7 @@
 import type { FunctionArgs } from "convex/server";
 import type { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { addDays } from "@shared/dates";
+import { addDays, isIsoDate } from "@shared/dates";
 import {
   awgRateOf,
   type ClientSnapshot,
@@ -12,7 +12,17 @@ import {
   type Line,
 } from "@shared/invoice/model";
 import { computeTotals, creditedFlorins, withinLimit } from "@shared/invoice/totals";
-import { centsToInput, convert, parseMoney, parsePercent, parseQuantity } from "@shared/money";
+import {
+  BPS_SCALE,
+  centsToInput,
+  convert,
+  type NumberLocale,
+  parseMoney,
+  parsePercent,
+  parseQuantity,
+  QUANTITY_SCALE,
+  toInput,
+} from "@shared/money";
 import type { Company } from "@/features/company/CompanyContext";
 import { newKey } from "@/lib/key";
 
@@ -32,6 +42,8 @@ export type EditorForm = {
   issueDate: string;
   supplyDate: string;
   dueDate: string;
+  /** Something was paid before the invoice date. Then the day has to be known. */
+  prepaid: boolean;
   prepaidDate: string;
   currency: Currency;
   language: DocumentLanguage;
@@ -56,6 +68,7 @@ export function newForm(company: Company, today: string, clientId?: Id<"clients"
     issueDate: today,
     supplyDate: today,
     dueDate: addDays(today, invoicing.termsDays),
+    prepaid: false,
     prepaidDate: "",
     currency: invoicing.currency,
     language: invoicing.language,
@@ -69,23 +82,24 @@ export function newForm(company: Company, today: string, clientId?: Id<"clients"
   };
 }
 
-export function formFromDraft(draft: DraftInput): EditorForm {
+export function formFromDraft(draft: DraftInput, locale: NumberLocale): EditorForm {
   return {
     clientId: draft.clientId,
     issueDate: draft.issueDate,
     supplyDate: draft.supplyDate,
     dueDate: draft.dueDate ?? "",
+    prepaid: Boolean(draft.prepaidDate),
     prepaidDate: draft.prepaidDate ?? "",
     currency: draft.currency,
     language: draft.language,
     lines: draft.lines.map((line) => ({
       id: newKey(),
       description: line.description,
-      quantity: String(line.quantityMilli / 1000),
-      price: line.unpriced ? "" : centsToInput(line.unitPriceCents),
+      quantity: toInput(line.quantityMilli, QUANTITY_SCALE, locale),
+      price: line.unpriced ? "" : centsToInput(line.unitPriceCents, locale),
       exempt: line.taxCategory === "exempt",
     })),
-    discount: draft.discountBps ? String(draft.discountBps / 100) : "",
+    discount: draft.discountBps ? toInput(draft.discountBps, BPS_SCALE / 100, locale) : "",
     reference: draft.reference ?? "",
     notes: draft.notes ?? "",
     paymentInstructions: draft.paymentInstructions ?? "",
@@ -95,11 +109,16 @@ export function formFromDraft(draft: DraftInput): EditorForm {
 }
 
 /** The same form in another currency, with its prices converted. */
-export function convertPrices(form: EditorForm, to: Currency, awgRate: number): EditorForm {
+export function convertPrices(
+  form: EditorForm,
+  to: Currency,
+  awgRate: number,
+  locale: NumberLocale,
+): EditorForm {
   const lines = form.lines.map((line) => {
     const cents = parseMoney(line.price);
     if (cents === null) return line;
-    return { ...line, price: centsToInput(convert(cents, form.currency, to, awgRate)) };
+    return { ...line, price: centsToInput(convert(cents, form.currency, to, awgRate), locale) };
   });
   return { ...form, currency: to, lines };
 }
@@ -134,6 +153,12 @@ export function isTotalTooLarge(form: EditorForm): boolean {
   return !withinLimit(form.lines.map(toLine));
 }
 
+/** Some date is there, but it is not a real one. */
+export function hasInvalidDate(form: EditorForm): boolean {
+  const { issueDate, supplyDate, dueDate, prepaidDate } = form;
+  return [issueDate, supplyDate, dueDate, prepaidDate].some((date) => date && !isIsoDate(date));
+}
+
 export function toLine(line: LineForm): Line {
   return {
     description: line.description,
@@ -150,7 +175,7 @@ export function toDraft(form: EditorForm): DraftInput {
     issueDate: form.issueDate,
     supplyDate: form.supplyDate,
     dueDate: form.dueDate || undefined,
-    prepaidDate: form.prepaidDate || undefined,
+    prepaidDate: (form.prepaid && form.prepaidDate) || undefined,
     currency: form.currency,
     language: form.language,
     lines: form.lines.map(toLine),

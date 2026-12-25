@@ -27,6 +27,7 @@ export const es: Dictionary = {
     none: "Ninguno",
     required: "Este campo es obligatorio",
     invalidEmail: "Revisa esta dirección. Debe parecerse a nombre@ejemplo.com",
+    unfinishedDate: "Completa esta fecha o bórrala",
     notFoundTitle: "Aquí no hay nada",
     notFoundText: "Esta página no existe o no tienes acceso a ella.",
     goHome: "Ir al inicio",
@@ -225,8 +226,9 @@ export const es: Dictionary = {
     reference: "Referencia",
     referenceHint: "Por ejemplo, una orden de compra",
     prepaidDate: "Fecha del anticipo",
-    prepaidHint:
-      "Si te pagaron antes de la fecha de la factura. Solo se imprime: registra el cobro después de emitir.",
+    prepaid: "Me pagaron, todo o una parte, antes de la fecha de la factura",
+    prepaidHint: "La factura debe mostrarla. Registra el cobro en sí después de emitir.",
+    prepaidMissing: "Añade el día en que te pagaron",
     paymentInstructions: "Datos de pago",
     notes: "Notas",
     subtotal: "Subtotal",
@@ -238,12 +240,16 @@ export const es: Dictionary = {
       "Recibe su número y ya no se puede editar. Para corregirla después, emitirías una nota de crédito.",
     confirmCreditText: (invoice) =>
       `Reduce lo que cobra ${invoice}. Recibe su número y después no se puede editar ni deshacer.`,
+    replaceStep: (invoice) =>
+      `Paso 1 de 2. Esta nota de crédito anula ${invoice}. Después viene la factura nueva, con la fecha en que te pagaron.`,
+    nowReplace: (credit) => `${credit} está lista. Ahora emite la factura nueva.`,
     confirmFor: (client, amount) => `${amount} para ${client}`,
     missingTitle: "Completa esto antes de emitir",
     moreProblems: (count) => `Y ${count} más`,
     atLine: (index) => `Línea ${index}`,
     unreadable: "No es un número válido",
     invalidNumber: "Revisa los números marcados",
+    invalidDate: "Revisa las fechas marcadas",
     invalidRate: "Escribe un cambio entre 1 y 5",
     delete: "Eliminar borrador",
     deleteTitle: "¿Eliminar este borrador?",
@@ -259,6 +265,7 @@ export const es: Dictionary = {
     issueDate: "Añade la fecha de la factura",
     futureIssueDate: "La fecha de la factura no puede ser futura",
     supplyDate: "Añade la fecha de entrega",
+    invalidDate: "Esta fecha no es válida. Revisa el año",
     dueBeforeIssue: "El vencimiento es anterior a la fecha de la factura",
     prepaidAfterIssue: "La fecha del pago anticipado no puede ser posterior a la de la factura",
     noLines: "Añade al menos una línea",
@@ -270,7 +277,7 @@ export const es: Dictionary = {
     creditBeforeInvoice: "La nota de crédito no puede ser anterior a la factura que corrige",
     unprintable: "El PDF no puede imprimir estos caracteres",
     lateInvoice:
-      "Las facturas deben enviarse antes del día 15 del mes siguiente a la entrega. Esta va tarde, pero aún puedes emitirla.",
+      "Las facturas deben enviarse a más tardar el día 15 del mes siguiente a la entrega. Esta va tarde, pero aún puedes emitirla.",
     datedBeforeLast:
       "Tu último documento tiene una fecha posterior. El número y la fecha deberían avanzar juntos.",
   },
@@ -284,6 +291,8 @@ export const es: Dictionary = {
     prepaidText: (date) =>
       `Esta factura dice que te pagaron el ${date}, pero no hay ningún cobro registrado. Hasta que lo registres, el saldo sigue pendiente.`,
     recordPrepayment: "Registrar el anticipo",
+    omittedAdvance: (date) =>
+      `Te pagaron el ${date}, antes de la fecha de esta factura, y el documento no lo dice. Para corregirlo, elimina ese cobro y regístralo de nuevo: Shoco te guiará por los pasos.`,
     duplicate: "Duplicar",
     credit: "Crear nota de crédito",
     stopSharing: "Desactivar enlace público",
@@ -334,6 +343,11 @@ export const es: Dictionary = {
     toRefund: (amount) => `Quedan ${amount} por reembolsar`,
     tooMuch: "Es más que el saldo",
     invalid: "Escribe un importe, por ejemplo 1250,00",
+    omitted: (number, date) => `${number} no dice que te pagaron el ${date}`,
+    omittedText:
+      "Una factura debe mostrar la fecha de un pago anticipado, y una ya emitida no se puede editar. Para corregirlo, anúlala con una nota de crédito, emite una factura nueva con esa fecha y registra allí el cobro.",
+    omittedPaid: "Primero elimina los cobros registrados en esta.",
+    correct: "Corregir la factura",
     date: "Fecha del cobro",
     refundDate: "Fecha del reembolso",
     method: "Método",
