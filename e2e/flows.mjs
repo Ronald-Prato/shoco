@@ -53,9 +53,8 @@ export const flows = {
     await page.getByRole("dialog").waitFor({ state: "detached" });
     await button(page, "More actions").focus();
     await page.keyboard.press("Enter");
-    const option = (name) => page.getByRole("menuitem", { name });
-    await option("Duplicate").waitFor();
-    assert.equal(await option("Turn off public link").count(), 0);
+    await page.waitForFunction(() => document.activeElement?.textContent === "Duplicate");
+    assert.equal(await page.getByRole("menuitem", { name: "Turn off public link" }).count(), 0);
     await page.keyboard.press("ArrowDown");
     await page.waitForFunction(() => document.activeElement?.textContent === "Create credit note");
     await page.keyboard.press("Escape");
