@@ -30,7 +30,9 @@ module.exports = defineConfig([
   },
   {
     files: ["scripts/**", "e2e/**", "*.js"],
-    languageOptions: { globals: { process: "readonly", __dirname: "readonly", console: "readonly" } },
+    languageOptions: {
+      globals: { process: "readonly", __dirname: "readonly", console: "readonly" },
+    },
     rules: { "no-console": "off" },
   },
 ]);
