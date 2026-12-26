@@ -5,6 +5,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { api } from "@convex/_generated/api";
 import { formatDate } from "@shared/dates";
+import { dueDateFrom } from "@shared/invoice/compliance";
 import { formatNumber } from "@shared/invoice/totals";
 import { formatMoney } from "@shared/money";
 import { useCompany } from "@/features/company/CompanyContext";
@@ -18,8 +19,6 @@ import { useToast } from "@/ui/Toast";
 
 type Props = {
   invoice: NonNullable<FunctionReturnType<typeof api.invoices.get>>;
-  /** The earliest payment, counting the one below. */
-  paidOn: string;
   /** Typed, and not recorded yet. */
   payment?: FunctionArgs<typeof api.invoices.replace>["payment"];
   /** Closes it without changing anything. */
@@ -28,7 +27,7 @@ type Props = {
 };
 
 /** Says everything that correcting an issued invoice does, and does it all at once. */
-export function ReplaceDialog({ invoice, paidOn, payment, onClose, onDone }: Props) {
+export function ReplaceDialog({ invoice, payment, onClose, onDone }: Props) {
   const { t, locale } = useI18n();
   const r = t.replace;
   const router = useRouter();
@@ -39,8 +38,13 @@ export function ReplaceDialog({ invoice, paidOn, payment, onClose, onDone }: Pro
   const [keys] = useState(() => ({ creditKey: newKey(), invoiceKey: newKey() }));
   const number = invoice.number ?? "";
   const money = (cents: number) => formatMoney(cents, invoice.currency, locale);
+  // Both follow what other windows record while this is open.
+  const days = [invoice.firstPaidOn, payment?.date].filter((day) => typeof day === "string");
+  const paidOn = days.sort()[0] ?? "";
+  const paidCents = invoice.paidCents + (payment?.amountCents ?? 0);
   const [confirm, busy] = useTask(async () => {
-    const { id } = await replace({ id: invoice._id, ...keys, payment });
+    const expected = { paidOn, paidCents };
+    const { id } = await replace({ id: invoice._id, ...keys, payment, expected });
     onDone();
     notify(r.done(number));
     router.push({ pathname: "/invoices/[id]", params: { id, issued: "1" } });
@@ -51,8 +55,12 @@ export function ReplaceDialog({ invoice, paidOn, payment, onClose, onDone }: Pro
       formatNumber(invoicing.prefix, nextInvoice),
       paidOn < today ? formatDate(paidOn, locale) : null,
     ),
-    r.paid(money(invoice.paidCents + (payment?.amountCents ?? 0))),
+    r.paid(money(paidCents)),
   ];
+  const { dueDate } = invoice;
+  if (dueDate && dueDateFrom(today, dueDate) !== dueDate) {
+    steps.push(r.due(formatDate(today, locale), formatDate(dueDate, locale)));
+  }
   return (
     <ConfirmDialog
       visible

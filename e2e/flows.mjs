@@ -128,6 +128,12 @@ export const flows = {
 
     await page.getByRole("link", { name: "Corrects INV-00001" }).click();
     await page.getByText("To refund").first().waitFor();
+    const invoice = page.url();
+    await visit(page, "/invoices?status=refund");
+    await page.getByRole("link", { name: /INV-00001/ }).waitFor();
+    await visit(page, "/invoices?status=paid");
+    await page.getByText("No documents match").waitFor();
+    await page.goto(invoice);
     await recordPayment(page, undefined, "Record refund");
     await page.getByText("Refund due").waitFor({ state: "detached" });
     await visit(page, "/taxes");
@@ -315,6 +321,12 @@ export const flows = {
 
     await visit(page, "/editor/new");
     await addClient(page);
+    // How many was typed first, and an item does not say it.
+    await field(page, "Qty, line 1").fill("20");
+    await button(page, "Saved items").click();
+    await page.getByRole("dialog").getByText("Hosting").click();
+    assert.equal(await field(page, "Qty, line 1").inputValue(), "20");
+    await page.getByText("AWG 3,600.00").first().waitFor();
     await fillLine(page, 1, "Transport", "1", "179.25");
     await button(page, "Add another line").click();
     await fillLine(page, 2, "Labour", "8", "");
@@ -583,6 +595,11 @@ export const flows = {
     assert.equal(await field(dialog, "Amount").inputValue(), "300");
     await button(dialog, "Record payment").click();
     await dialog.waitFor({ state: "detached" });
+    await button(page, "Share").click();
+    await button(page, "Copy link").click();
+    await page.getByText("Link copied").waitFor();
+    const link = await page.evaluate(() => navigator.clipboard.readText());
+    await button(page, "Close").click();
     // It still says so once it is paid, and the payment comes along.
     await page.getByText("INV-00001 does not say that you were paid on 1 Dec 2026").waitFor();
     const old = page.url();
@@ -600,6 +617,9 @@ export const flows = {
     await visit(page, "/home");
     await page.getByText("1 open invoice").waitFor();
     await page.getByText("AWG 1,850.00").first().waitFor();
+    // Whoever has the old link learns that there is another one to pay.
+    await page.goto(link);
+    await page.getByText("Replaced by INV-00002").waitFor();
   },
 
   async "takes dates from the keyboard and warns before issuing"({ page }) {
@@ -647,6 +667,15 @@ export const flows = {
     assert.equal(await dueDate.inputValue(), "2025-12-24");
     await typeYear("Invoice date", "2026");
     assert.equal(await dueDate.inputValue(), "2026-12-24");
+    // Not even reloading with half of it typed.
+    await button(page, "14 days").click();
+    await issueDate.focus();
+    await page.keyboard.press("Delete");
+    await page.getByText("Not saved · Complete this date or clear it").waitFor();
+    await page.reload();
+    await issueDate.fill("2026-12-05");
+    assert.equal(await dueDate.inputValue(), "2026-12-19");
+    await issueDate.fill("2026-12-10");
     // Half a date is never taken for none.
     await dueDate.focus();
     await page.keyboard.press("Delete");
@@ -715,7 +744,17 @@ export const flows = {
     await firstInvoice(page);
     await page.waitForTimeout(1500);
     await visit(page, "/settings?section=account");
+    // Somebody records a payment while the files are on their way.
+    const other = await page.context().newPage();
+    await visit(other, "/invoices");
+    await other.getByRole("link", { name: /INV-00001/ }).click();
+    let paid;
+    await page.route("**/api/storage/**", async (route) => {
+      await (paid ??= recordPayment(other, "40"));
+      await route.continue();
+    });
     const zip = await downloadFrom(page, () => button(page, "Download my records").click());
+    assert.ok(paid);
     const files = unzipSync(zip.bytes);
     assert.deepEqual(Object.keys(files).sort(), [
       "data/clients.json",
@@ -729,6 +768,11 @@ export const flows = {
     assert.match(strFromU8(files["invoices.csv"]), /INV-00001,invoice,open/);
     const [saved] = JSON.parse(strFromU8(files["data/invoices.json"]));
     assert.equal(saved.totals.totalCents, 215_000);
+    const payments = JSON.parse(strFromU8(files["data/payments.json"]));
+    assert.equal(
+      saved.paidCents,
+      payments.reduce((sum, { amountCents }) => sum + amountCents, 0),
+    );
 
     await button(page, "Delete account").click();
     const dialog = page.getByRole("dialog");

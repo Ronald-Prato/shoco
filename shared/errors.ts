@@ -17,6 +17,7 @@ export const APP_ERROR_CODES = [
   "refundedPayment",
   "refundTooEarly",
   "tooManyPayments",
+  "paymentsChanged",
   "numberTaken",
   "linkChanged",
   "invalidImage",

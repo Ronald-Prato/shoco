@@ -36,6 +36,8 @@ export const get = publicQuery({
         ? `${env.CONVEX_SITE_URL}${SHARED_PDF_PATH}?token=${encodeURIComponent(token)}`
         : null,
       status: invoice.status,
+      /** Only its number. Its own link is what opens it. */
+      replacedBy: invoice.replacedBy?.number ?? null,
       paidCents,
       creditedCents,
       balanceCents:

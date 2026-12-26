@@ -156,7 +156,7 @@ export const en = {
     paid: "Paid",
     credited: "Credited",
     issued: "Credit note",
-    refundDue: "Refund due",
+    refund: "Refund due",
   },
   invoices: {
     title: "Invoices",
@@ -368,6 +368,8 @@ export const en = {
         ? `Invoice ${number}, the same but dated today, says that you were paid on ${paidOn}.`
         : `Invoice ${number}, the same but dated today, mentions no advance payment.`,
     paid: (amount: string) => `What you were paid, ${amount}, counts for the new invoice.`,
+    due: (today: string, before: string) =>
+      `It is due today, ${today}: an invoice cannot be due before its date, and the old one was on ${before}.`,
     final: "Both documents get their number and cannot be edited or undone.",
     confirm: "Replace the invoice",
     done: (number: string) => `${number} was replaced`,
@@ -411,6 +413,7 @@ export const en = {
     paid: "Paid",
     credited: "Credited",
     toRefund: "To be refunded to you",
+    askForNew: (issuer: string) => `Ask ${issuer} for the new invoice before you pay.`,
     goneTitle: "This link is not active",
     goneText: "Ask the business that sent it to you for a new one.",
     madeWith: "Made with Shoco",
@@ -636,6 +639,7 @@ export const en = {
     refundedPayment: "Part of this payment was refunded. Remove the refund first.",
     refundTooEarly: "On that date, the customer had not paid that much yet. Check the date.",
     tooManyPayments: "This invoice has reached 500 payments, the most it can have.",
+    paymentsChanged: "The payments just changed. Check the details again before you confirm.",
     numberTaken: "That number is already in use. Change the prefix in settings.",
     linkChanged: "Another window just changed the link. Try again.",
     invalidImage: "Use a PNG or JPG image under 1 MB.",

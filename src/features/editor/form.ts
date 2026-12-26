@@ -41,6 +41,8 @@ export type LineForm = {
 export type EditorForm = {
   clientId: Id<"clients"> | undefined;
   issueDate: string;
+  /** The last complete one: the days to pay count from it while another is typed. */
+  lastIssueDate: string;
   supplyDate: string;
   dueDate: string;
   /** Null if nothing was paid before the invoice date. Empty until the day is known. */
@@ -66,6 +68,7 @@ export function newForm(company: Company, today: string, clientId?: Id<"clients"
   return {
     clientId,
     issueDate: today,
+    lastIssueDate: today,
     supplyDate: today,
     dueDate: addDays(today, invoicing.termsDays),
     prepaidDate: null,
@@ -85,6 +88,7 @@ export function formFromDraft(draft: DraftInput, locale: NumberLocale): EditorFo
   return {
     clientId: draft.clientId,
     issueDate: draft.issueDate,
+    lastIssueDate: draft.issueDate,
     supplyDate: draft.supplyDate,
     dueDate: draft.dueDate ?? "",
     prepaidDate: draft.prepaidDate ?? null,

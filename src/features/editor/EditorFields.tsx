@@ -79,20 +79,20 @@ export function EditorFields({
     id: controlId(field),
     error: problems.find((problem) => problem.field === field)?.text,
   });
-  // Until another one is complete, the last date still counts for the ones next to it.
-  const [lastIssueDate, setLastIssueDate] = useState(form.issueDate);
-  const issueDate = form.issueDate === UNFINISHED_DATE ? lastIssueDate : form.issueDate;
+  const issueDate = form.issueDate === UNFINISHED_DATE ? form.lastIssueDate : form.issueDate;
   // Moving the invoice date keeps the days the customer has to pay.
-  const setIssueDate = (issueDate: string) => {
-    const dates = [lastIssueDate, form.dueDate, issueDate];
-    const days = dates.every(isIsoDate) ? daysBetween(lastIssueDate, form.dueDate) : null;
-    if (isIsoDate(issueDate)) setLastIssueDate(issueDate);
-    onChange((before) => ({
-      ...before,
-      issueDate,
-      dueDate: days !== null ? addDays(issueDate, days) : before.dueDate,
-    }));
-  };
+  const setIssueDate = (issueDate: string) =>
+    onChange((before) => {
+      if (!isIsoDate(issueDate)) return { ...before, issueDate };
+      const { lastIssueDate, dueDate } = before;
+      const moves = isIsoDate(lastIssueDate) && isIsoDate(dueDate);
+      return {
+        ...before,
+        issueDate,
+        lastIssueDate: issueDate,
+        dueDate: moves ? addDays(issueDate, daysBetween(lastIssueDate, dueDate)) : dueDate,
+      };
+    });
   return (
     <>
       <ClientField

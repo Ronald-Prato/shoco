@@ -174,7 +174,6 @@ function IssuedInvoice({ invoice }: { invoice: Detail }) {
       {open === "replace" && misstatedOn ? (
         <ReplaceDialog
           invoice={invoice}
-          paidOn={misstatedOn}
           onClose={() => setOpen(null)}
           onDone={() => setOpen(null)}
         />
@@ -229,7 +228,7 @@ function Money({
   if (invoice.kind === "credit") {
     return (
       <View style={styles.block}>
-        <StatusTag status={invoice.status} balanceCents={0} />
+        <StatusTag status={invoice.status} />
         <Headline>{money(-totalCents)}</Headline>
         {invoice.creditOf ? (
           <TextLink
@@ -244,7 +243,7 @@ function Money({
   const settled = balanceCents === 0;
   return (
     <View style={styles.block}>
-      <StatusTag status={invoice.status} dueDate={dueDate} balanceCents={balanceCents} />
+      <StatusTag status={invoice.status} dueDate={dueDate} />
       <View>
         <Text tone="muted">
           {balanceCents > 0

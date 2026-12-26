@@ -49,9 +49,10 @@ export function LinesEditor(props: Props) {
   const roomy = width - taken >= DESCRIPTION_WIDTH;
   const update = (index: number, change: Partial<LineForm>) =>
     onChange(lines.map((line, position) => (position === index ? { ...line, ...change } : line)));
-  // A picked item takes the place of an empty last line.
+  // A picked item completes a last line that says nothing yet, except maybe how many.
   const last = lines.at(-1);
-  const kept = last && !last.description && !last.price ? lines.slice(0, -1) : lines;
+  const started = last && !last.description && !last.price ? last : null;
+  const kept = started ? lines.slice(0, -1) : lines;
   const full = lines.length >= LIMITS.lines;
   const insert = (line: LineForm) => {
     if (kept.length < LIMITS.lines) onChange([...kept, line]);
@@ -119,6 +120,7 @@ export function LinesEditor(props: Props) {
           onPick={(item) =>
             insert({
               ...emptyLine(),
+              ...(started?.quantity.trim() ? { quantity: started.quantity } : {}),
               description: item.description,
               price: centsToInput(
                 convert(item.unitPriceCents, item.currency, currency, usdRate),

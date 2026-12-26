@@ -81,7 +81,6 @@ export function PaymentDialog({ invoice, receivedOn, onClose }: Props) {
     return (
       <ReplaceDialog
         invoice={invoice}
-        paidOn={date}
         payment={received}
         onClose={() => setReplacing(false)}
         onDone={onClose}

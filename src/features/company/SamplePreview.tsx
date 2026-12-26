@@ -3,7 +3,7 @@ import { addDays } from "@shared/dates";
 import { sampleDocument } from "@shared/invoice/fixture";
 import { awgRateOf } from "@shared/invoice/model";
 import { formatNumber } from "@shared/invoice/totals";
-import { InvoicePreview } from "@/features/invoices/InvoicePreview";
+import { EnlargeablePreview, InvoicePreview } from "@/features/invoices/InvoicePreview";
 import { useI18n } from "@/i18n";
 import { useToday } from "@/lib/hooks";
 import { useCompany } from "./CompanyContext";
@@ -12,8 +12,11 @@ import type { Design } from "./useDesign";
 /** An invented sale on the real letterhead of the business. */
 export function SamplePreview({
   design: { branding, logo },
+  cropped = false,
 }: {
   design: Pick<Design, "branding" | "logo">;
+  /** Only its top is in sight, as an illustration. */
+  cropped?: boolean;
 }) {
   const { t } = useI18n();
   const today = useToday();
@@ -35,5 +38,6 @@ export function SamplePreview({
       }),
     [issuer, branding, invoicing, nextInvoice, today],
   );
-  return <InvoicePreview document={document} logo={logo} label={t.editor.preview} />;
+  const Preview = cropped ? InvoicePreview : EnlargeablePreview;
+  return <Preview document={document} logo={logo} label={t.editor.preview} />;
 }

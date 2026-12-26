@@ -20,6 +20,8 @@ export const vInvoiceStatus = v.union(
   v.literal("open"),
   v.literal("paid"),
   v.literal("credited"),
+  /** The business owes money to the customer. */
+  v.literal("refund"),
   /** Only for credit notes: they are never paid or credited themselves. */
   v.literal("issued"),
 );
