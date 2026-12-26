@@ -139,9 +139,12 @@ export function InvoicingSettings() {
               hint={s.rateHint}
               value={value.usdRate}
               onBlur={() =>
-                set("usdRate")(
-                  tidy(value.usdRate, parseRate, (rate) => toInput(rate, RATE_SCALE, locale)),
-                )
+                form.setValue((typed) => ({
+                  ...typed,
+                  usdRate: tidy(typed.usdRate, parseRate, (rate) =>
+                    toInput(rate, RATE_SCALE, locale),
+                  ),
+                }))
               }
               onChangeText={set("usdRate")}
               inputMode="decimal"

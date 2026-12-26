@@ -57,7 +57,9 @@ export function CurrencyDialog({
         hint={e.rateHint}
         value={text}
         onChangeText={setText}
-        onBlur={() => setText(tidy(text, parseRate, (rate) => toInput(rate, RATE_SCALE, locale)))}
+        onBlur={() =>
+          setText((typed) => tidy(typed, parseRate, (rate) => toInput(rate, RATE_SCALE, locale)))
+        }
         inputMode="decimal"
         error={rate === null ? e.invalidRate : undefined}
       />

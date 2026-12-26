@@ -201,7 +201,7 @@ export function EditorFields({
         <LinesEditor
           lines={form.lines}
           locale={form.locale}
-          onChange={set("lines")}
+          onChange={(update) => onChange((before) => ({ ...before, lines: update(before.lines) }))}
           problems={problems}
           showExempt={showExempt}
           currency={currency}
@@ -212,7 +212,12 @@ export function EditorFields({
             {...at("discount")}
             value={form.discount}
             onChange={set("discount")}
-            onBlur={() => set("discount")(tidyDiscount(form.discount, form.locale))}
+            onBlur={() =>
+              onChange((before) => ({
+                ...before,
+                discount: tidyDiscount(before.discount, before.locale),
+              }))
+            }
           />
           <View style={styles.sums}>
             {totals.discountCents > 0 ? (

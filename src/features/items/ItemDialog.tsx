@@ -94,7 +94,12 @@ export function ItemDialog({ item, onClose }: { item?: Doc<"items">; onClose: ()
         prefix={currency}
         value={price}
         onChangeText={set("price")}
-        onBlur={() => set("price")(tidy(price, parseMoney, (cents) => centsToInput(cents, locale)))}
+        onBlur={() =>
+          form.setValue((typed) => ({
+            ...typed,
+            price: tidy(typed.price, parseMoney, (cents) => centsToInput(cents, locale)),
+          }))
+        }
         error={attempted && unitPriceCents === null ? t.payment.invalid : undefined}
         hint={t.items.priceHint}
         inputMode="decimal"

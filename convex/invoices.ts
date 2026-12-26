@@ -500,11 +500,16 @@ async function applyCredit(
   };
 }
 
-function wasReviewed(document: InvoiceDocument, reviewed: Reviewed): boolean {
+function wasReviewed(
+  document: InvoiceDocument,
+  logo: Doc<"companies">["logo"],
+  reviewed: Reviewed,
+): boolean {
   const { number, footer = "" } = document;
   return (
     number === reviewed.number &&
     footer === (reviewed.footer ?? "") &&
+    (logo?.storageId ?? null) === reviewed.logoId &&
     sameFields(document.issuer, reviewed.issuer) &&
     sameFields(document.client, reviewed.client) &&
     sameFields(document.branding, reviewed.branding)
@@ -530,7 +535,7 @@ async function issueDraft(
     }),
   );
   if (problems.length > 0) fail("incomplete", problems.map(({ code }) => code).join(","));
-  if (reviewed && !wasReviewed(document, reviewed)) fail("detailsChanged");
+  if (reviewed && !wasReviewed(document, company.logo, reviewed)) fail("detailsChanged");
 
   await takeNumber(ctx, invoice);
   const numberKey = number.toLowerCase();

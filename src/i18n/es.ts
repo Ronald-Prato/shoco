@@ -642,7 +642,7 @@ export const es: Dictionary = {
     tooManyPayments: "Esta factura llegó a 500 cobros, el máximo que admite.",
     paymentsChanged: "Los cobros acaban de cambiar. Revisa los datos antes de confirmar.",
     detailsChanged:
-      "El número, tus datos o los del cliente acaban de cambiar. Revisa otra vez el documento antes de emitirlo.",
+      "El número, tus datos, el diseño o el cliente acaban de cambiar. Revisa otra vez el documento antes de emitirlo.",
     numberTaken: "Ese número ya está en uso. Cambia el prefijo en los ajustes.",
     linkChanged: "Otra ventana acaba de cambiar el enlace. Prueba otra vez.",
     invalidImage: "Usa una imagen PNG o JPG de menos de 1 MB.",

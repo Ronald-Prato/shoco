@@ -43,6 +43,7 @@ export const get = companyQuery({
       lastInvoiceDate: company.lastInvoiceDate ?? null,
       lastCreditDate: company.lastCreditDate ?? null,
       logo: await logoView(ctx, company.logo),
+      logoId: company.logo?.storageId ?? null,
     };
   },
 });

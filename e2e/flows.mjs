@@ -471,7 +471,7 @@ export const flows = {
     await button(other, "Save").click();
     await other.getByRole("dialog").waitFor({ state: "detached" });
     await button(dialog, "Issue invoice").click();
-    await page.getByText("those of the client just changed").waitFor();
+    await page.getByText("the design or the client just changed").waitFor();
     await dialog.waitFor({ state: "detached" });
     await button(page, "Issue invoice").click();
     await dialog.getByText(/Other business NV/).waitFor();

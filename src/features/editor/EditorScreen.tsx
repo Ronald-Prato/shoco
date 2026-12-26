@@ -234,7 +234,7 @@ function Editor(props: EditorProps) {
       const { issuer, client, branding, footer } = document;
       const { name, address, email, phone, taxId } = client;
       const to = { name, address, email, phone, taxId };
-      setReviewed({ number, issuer, client: to, branding, footer });
+      setReviewed({ number, issuer, client: to, branding, footer, logoId: company.logoId });
       return;
     }
     setTab("details");

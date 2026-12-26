@@ -124,6 +124,8 @@ export const vReviewed = v.object({
   issuer: vIssuer,
   client: vClientSnapshot,
   branding: vBranding,
+  /** Of the stored file, or null without a logo. */
+  logoId: v.union(v.string(), v.null()),
   footer: v.optional(v.string()),
 });
 export type Reviewed = Infer<typeof vReviewed>;

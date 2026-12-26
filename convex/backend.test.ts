@@ -130,6 +130,7 @@ async function send(
       issuer,
       branding,
       footer: invoicing.footer,
+      logoId: company.logoId,
       client: { name, address, email, phone, taxId },
       ...reviewed,
     },
@@ -305,6 +306,8 @@ describe("issuing", () => {
       { issuer: { ...ISSUER, address: "Noord" } },
       { number: "INV-00002" },
       { footer: "Thanks" },
+      { branding: { ...DEFAULT_BRANDING, accent: "#1F5FBF" } },
+      { logoId: "another" },
     ]) {
       await expect(send(user, args, seen)).rejects.toThrow("detailsChanged");
     }

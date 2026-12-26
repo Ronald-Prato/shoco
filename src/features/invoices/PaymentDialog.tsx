@@ -130,7 +130,9 @@ export function PaymentDialog({ invoice, receivedOn, onClose }: Props) {
         value={amount}
         onChangeText={setAmount}
         inputMode="decimal"
-        onBlur={() => setAmount(tidy(amount, parseMoney, (cents) => centsToInput(cents, locale)))}
+        onBlur={() =>
+          setAmount((typed) => tidy(typed, parseMoney, (cents) => centsToInput(cents, locale)))
+        }
         error={busy || settled ? undefined : error}
         hint={settled ? undefined : refund ? p.toRefund(left) : p.left(left)}
         onSubmitEditing={save}

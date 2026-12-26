@@ -645,7 +645,7 @@ export const en = {
     tooManyPayments: "This invoice has reached 500 payments, the most it can have.",
     paymentsChanged: "The payments just changed. Check the details again before you confirm.",
     detailsChanged:
-      "The number, your details or those of the client just changed. Check the document again before you issue it.",
+      "The number, your details, the design or the client just changed. Check the document again before you issue it.",
     numberTaken: "That number is already in use. Change the prefix in settings.",
     linkChanged: "Another window just changed the link. Try again.",
     invalidImage: "Use a PNG or JPG image under 1 MB.",

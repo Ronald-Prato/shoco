@@ -18,7 +18,8 @@ type Props = {
   lines: LineForm[];
   /** That the numbers are typed in. */
   locale: NumberLocale;
-  onChange: (lines: LineForm[]) => void;
+  /** Takes a function, so leaving a field never undoes what was typed in another. */
+  onChange: (update: (lines: LineForm[]) => LineForm[]) => void;
   /** To show next to the fields. */
   problems: readonly Problem[];
   /** Offers to exempt each line from the turnover taxes. */
@@ -50,15 +51,15 @@ export function LinesEditor(props: Props) {
   const amountWidth = Math.max(88, longest * DIGIT_WIDTH);
   const taken = COLUMNS.quantity + COLUMNS.price + amountWidth + COLUMNS.remove + 4 * space.sm;
   const roomy = width - taken >= DESCRIPTION_WIDTH;
-  const update = (index: number, change: Partial<LineForm>) =>
-    onChange(lines.map((line, position) => (position === index ? { ...line, ...change } : line)));
+  const update = (id: string, change: (line: LineForm) => LineForm) =>
+    onChange((before) => before.map((line) => (line.id === id ? change(line) : line)));
   // A picked item completes a last line that says nothing yet, except maybe how many.
   const last = lines.at(-1);
   const started = last && !last.description && !last.price ? last : null;
   const kept = started ? lines.slice(0, -1) : lines;
   const full = lines.length >= LIMITS.lines;
   const insert = (line: LineForm) => {
-    if (kept.length < LIMITS.lines) onChange([...kept, line]);
+    if (kept.length < LIMITS.lines) onChange(() => [...kept, line]);
   };
   return (
     <View style={styles.stack}>
@@ -90,8 +91,8 @@ export function LinesEditor(props: Props) {
           showExempt={showExempt}
           canRemove={lines.length > 1}
           problems={problems.filter((problem) => problem.line === index)}
-          onChange={(change) => update(index, change)}
-          onRemove={() => onChange(lines.filter((_, position) => position !== index))}
+          onChange={(change) => update(line.id, change)}
+          onRemove={() => onChange((before) => before.filter(({ id }) => id !== line.id))}
         />
       ))}
       <View style={styles.actions}>
@@ -101,7 +102,7 @@ export function LinesEditor(props: Props) {
           icon="plus"
           label={e.addLine}
           disabled={full}
-          onPress={() => onChange([...lines, emptyLine()])}
+          onPress={() => onChange((before) => [...before, emptyLine()])}
         />
         <Button
           small
@@ -159,7 +160,7 @@ function LineRow({
   showExempt: boolean;
   canRemove: boolean;
   problems: readonly Problem[];
-  onChange: (change: Partial<LineForm>) => void;
+  onChange: (change: (line: LineForm) => LineForm) => void;
   onRemove: () => void;
 }) {
   const { t } = useI18n();
@@ -168,7 +169,8 @@ function LineRow({
   const name = (field: string) => `${field}, ${e.line(position)}`;
   const { quantityMilli, unitPriceCents } = toLine(line, locale);
   // On leaving a number, it shows how it was read: 1.000 may be one or a thousand.
-  const onBlur = () => onChange(tidyLine(line, locale));
+  const onBlur = () => onChange((before) => tidyLine(before, locale));
+  const set = (change: Partial<LineForm>) => onChange((before) => ({ ...before, ...change }));
   const at = (field: ProblemField) => ({
     id: controlId(field, position - 1),
     invalid: problems.some((problem) => problem.field === field),
@@ -179,7 +181,7 @@ function LineRow({
       aria-label={name(e.description)}
       placeholder={e.description}
       value={line.description}
-      onChangeText={(text) => onChange({ description: text })}
+      onChangeText={(text) => set({ description: text })}
       {...at("description")}
       multiline
       growing
@@ -191,7 +193,7 @@ function LineRow({
     <BareInput
       aria-label={name(e.quantity)}
       value={line.quantity}
-      onChangeText={(text) => onChange({ quantity: text })}
+      onChangeText={(text) => set({ quantity: text })}
       onBlur={onBlur}
       {...at("quantity")}
       inputMode="decimal"
@@ -204,7 +206,7 @@ function LineRow({
       aria-label={name(e.unitPrice)}
       placeholder={centsToInput(0, locale)}
       value={line.price}
-      onChangeText={(text) => onChange({ price: text })}
+      onChangeText={(text) => set({ price: text })}
       onBlur={onBlur}
       {...at("unitPrice")}
       inputMode="decimal"
@@ -224,7 +226,7 @@ function LineRow({
     <Checkbox
       label={e.exempt}
       checked={line.exempt}
-      onChange={(checked) => onChange({ exempt: checked })}
+      onChange={(checked) => set({ exempt: checked })}
     >
       <Text variant="small" tone="muted">
         {e.exempt}
