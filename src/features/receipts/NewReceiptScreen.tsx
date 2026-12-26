@@ -13,7 +13,6 @@ import { useTask } from "@/lib/hooks";
 import { useMutation } from "@/lib/online";
 import { Button, IconButton } from "@/ui/Button";
 import { Segmented } from "@/ui/Choice";
-import { Icon } from "@/ui/Icon";
 import { Page, PageDock } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { color, font, radius, space } from "@/ui/theme";
@@ -50,7 +49,7 @@ export function NewReceiptScreen() {
     form.lines.length === 1 && isUntouched(form.lines[0]!) ? form.lines[0]!.id : "",
   );
   // After a voice note, what it did not say is what is missing.
-  const [attempted, setAttempted] = useState(form.heard !== undefined);
+  const [attempted, setAttempted] = useState(form.spoken ?? false);
   const [picking, setPicking] = useState(false);
   const { lines, customer, badCustomer, totalCents, errors, problem, valid } = readForm(form);
 
@@ -61,20 +60,15 @@ export function NewReceiptScreen() {
     setForm(next);
     store.write(next);
   };
-  const update = (change: Partial<ReceiptForm>) => {
-    const { heard, ...rest } = latest.current;
-    // Undoing the note would undo this too, so that is over.
-    show({ ...rest, ...change, heard: heard && { transcript: heard.transcript } });
-  };
+  const update = (change: Partial<ReceiptForm>) => show({ ...latest.current, ...change });
   const voice = useVoiceNote({
     sale: () => toSale(latest.current),
-    onHeard: (changes, transcript) => {
-      show(applyNote(latest.current, changes, transcript));
+    onHeard: (changes) => {
+      show(applyNote(latest.current, changes));
       setAdded("");
       setAttempted(true);
     },
   });
-  const undo = form.heard?.before;
   const updateLines = (change: (lines: LineForm[]) => LineForm[]) =>
     update({ lines: change(latest.current.lines) });
   const changeLine = (id: string, change: Partial<LineForm>) =>
@@ -107,29 +101,6 @@ export function NewReceiptScreen() {
   return (
     <Page title={r.new} text={r.newText}>
       <Desk>
-        {form.heard ? (
-          <View style={styles.heard}>
-            <Icon name="mic" size={18} tint={color.sea} />
-            <View style={styles.transcript}>
-              <Text variant="label" tone="sea">
-                {t.voice.heard}
-              </Text>
-              <Text live>{`“${form.heard.transcript}”`}</Text>
-            </View>
-            {undo ? (
-              <Button
-                small
-                kind="ghost"
-                icon="undo-2"
-                label={t.voice.undo}
-                onPress={() => {
-                  show(undo);
-                  setAttempted(false);
-                }}
-              />
-            ) : null}
-          </View>
-        ) : null}
         <Paper>
           <View style={styles.paper}>
             <View style={styles.header}>
@@ -300,18 +271,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: space.lg,
   },
-  heard: {
-    width: "100%",
-    maxWidth: PAPER_WIDTH,
-    alignSelf: "center",
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: space.sm,
-    padding: space.md,
-    borderRadius: radius.md,
-    backgroundColor: color.seaSoft,
-  },
-  transcript: { flex: 1, minWidth: 0 },
   dock: { width: "100%", maxWidth: PAPER_WIDTH, alignSelf: "center", gap: space.sm },
   hidden: { display: "none" },
   buttons: { flexDirection: "row", alignItems: "center", gap: space.sm },

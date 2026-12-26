@@ -196,8 +196,6 @@ export const en = {
     send: "Send",
     cancel: "Cancel voice note",
     working: "Filling in the receipt",
-    heard: "From your voice note",
-    undo: "Undo",
     nothing: (text: string) => `We heard “${text}”, but nothing for a receipt.`,
     silence: "We could not hear anything. Try again, closer to the microphone.",
     blocked: "Allow the microphone for this site in your browser, and try again.",

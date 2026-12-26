@@ -29,14 +29,11 @@ export function ReceiptsScreen() {
   const router = useRouter();
   const { _id: companyId, invoicing } = useCompany();
   const blank = () => newForm(invoicing.currency, locale);
-  // A note from here is about another sale. One left halfway comes back with Undo.
+  // A note from here is about a new sale, so it does not mix with one left halfway.
   const voice = useVoiceNote({
     sale: () => toSale(blank()),
-    onHeard: (changes, transcript) => {
-      const store = saleStore(companyId);
-      const form = applyNote(blank(), changes, transcript);
-      const { heard: _, ...before } = store.read(locale) ?? blank();
-      store.write({ ...form, heard: { transcript, before } });
+    onHeard: (changes) => {
+      saleStore(companyId).write(applyNote(blank(), changes));
       router.push("/receipts/new");
     },
   });

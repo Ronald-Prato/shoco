@@ -196,8 +196,6 @@ export const es: Dictionary = {
     send: "Enviar",
     cancel: "Cancelar nota de voz",
     working: "Completando el recibo",
-    heard: "De tu nota de voz",
-    undo: "Deshacer",
     nothing: (text) => `Oímos «${text}», pero nada para un recibo.`,
     silence: "No oímos nada. Inténtalo de nuevo, más cerca del micrófono.",
     blocked: "Permite el micrófono para este sitio en tu navegador e inténtalo de nuevo.",

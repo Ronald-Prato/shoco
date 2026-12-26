@@ -58,8 +58,7 @@ export const flows = {
     await button(page, "Cancel voice note").click();
     await button(page, "Send").waitFor({ state: "detached" });
 
-    const said = "A receipt for Jon Doe, a haircut for 30 florins, and a shampoo";
-    await willHear(said, {
+    await willHear("A receipt for Jon Doe, a haircut for 30 florins, and a shampoo", {
       customer: "Jon Doe",
       method: "card",
       add: [{ description: "Haircut", price: 30 }, { description: "Shampoo" }],
@@ -67,7 +66,6 @@ export const flows = {
     await speak(page, "Voice note");
     // The receipt is on screen with what was said, and asks for what was not.
     await page.getByRole("heading", { name: "New receipt", level: 1 }).waitFor();
-    await page.getByText(`“${said}”`).waitFor();
     assert.equal(await field(page, "Customer").inputValue(), "Jon Doe");
     assert.equal(await field(page, "Description, line 1").inputValue(), "Haircut");
     assert.equal(await field(page, "Price, line 1").inputValue(), "30.00");
@@ -84,12 +82,7 @@ export const flows = {
     await speak(page, "Say what to change");
     await button(page, "Make receipt · AWG 52.50").waitFor();
     assert.equal(await field(page, "Price, line 2").inputValue(), "12.50");
-    await button(page, "Undo").click();
-    await button(page, "Make receipt · AWG 42.50").waitFor();
-    await willHear("Without the shampoo, and the haircut was 40", {
-      change: [{ line: 1, price: 40 }],
-      remove: [2],
-    });
+    await willHear("Without the shampoo", { remove: [2] });
     await speak(page, "Say what to change");
     // Nothing was made until now.
     await button(page, "Make receipt · AWG 40.00").click();
@@ -97,7 +90,7 @@ export const flows = {
     await page.getByText("CUSTOMER: Jon Doe", { exact: true }).waitFor();
     await page.getByText("CARD", { exact: true }).waitFor();
 
-    // A note about another sale does not mix with one left halfway, which Undo brings back.
+    // A note about another sale does not mix with one left halfway.
     await visit(page, "/receipts/new");
     await fillLine(page, 1, "Half a sale", "1", "5");
     await page.getByRole("link", { name: "Receipts" }).click();
@@ -105,8 +98,8 @@ export const flows = {
     await willHear("A beard trim, 15", { add: [{ description: "Beard trim", price: 15 }] });
     await speak(page, "Voice note");
     await button(page, "Make receipt · AWG 15.00").waitFor();
-    await button(page, "Undo").click();
-    assert.equal(await field(page, "Description, line 1").inputValue(), "Half a sale");
+    assert.equal(await field(page, "Description, line 1").inputValue(), "Beard trim");
+    assert.equal(await field(page, "Description, line 2").count(), 0);
   },
 
   async "makes a receipt that the customer opens with the QR code"({ browser, page }) {

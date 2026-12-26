@@ -32,8 +32,8 @@ export type ReceiptForm = {
   customer: string;
   currency: Currency;
   method: PaymentMethod;
-  /** The last voice note, and how to go back to what was there before it. */
-  heard?: { transcript: string; before?: ReceiptForm };
+  /** A voice note filled it in, so what is missing shows at once. */
+  spoken?: boolean;
 };
 
 export const newLine = (line: Partial<LineForm> = {}): LineForm => ({
@@ -120,9 +120,7 @@ export const toSale = ({ customer, currency, method, lines, locale }: ReceiptFor
 export function applyNote(
   form: ReceiptForm,
   { customer, currency, method, set, add, remove }: NoteChanges,
-  transcript: string,
 ): ReceiptForm {
-  const { heard: _, ...before } = form;
   const typed = ({ description, quantityMilli, unitPriceCents }: LineContent) => ({
     ...(description === undefined ? {} : { description }),
     ...(quantityMilli === undefined
@@ -135,12 +133,12 @@ export function applyNote(
     .map((line) => ({ ...line, ...typed(set.find(({ id }) => id === line.id) ?? {}) }));
   const lines = [...kept, ...add.map((content) => newLine(typed(content)))].slice(0, LIMITS.lines);
   return {
-    ...before,
+    ...form,
     customer: customer ?? form.customer,
     currency: currency ?? form.currency,
     method: method ?? form.method,
     lines: lines.length > 0 ? lines : [newLine()],
-    heard: { transcript, before },
+    spoken: true,
   };
 }
 
