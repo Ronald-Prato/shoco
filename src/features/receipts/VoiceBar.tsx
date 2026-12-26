@@ -1,0 +1,106 @@
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { useI18n } from "@/i18n";
+import { IconButton } from "@/ui/Button";
+import { Icon } from "@/ui/Icon";
+import { Text } from "@/ui/Text";
+import { color, radius, space } from "@/ui/theme";
+import { PAPER_WIDTH } from "./Paper";
+import type { VoiceNote } from "./useVoiceNote";
+
+const BARS = 28;
+const STEP = 90;
+
+/** Takes the place of the buttons while a note is recorded and read. */
+export function VoiceBar({ voice, hint }: { voice: VoiceNote; hint: string }) {
+  const { t } = useI18n();
+  const v = t.voice;
+  const { phase } = voice;
+  return (
+    <View style={styles.frame}>
+      <View style={styles.bar} role="group" aria-label={v.button}>
+        <IconButton icon="x" label={v.cancel} tint={color.surface} onPress={voice.cancel} dark />
+        {phase === "recording" ? (
+          <Waves level={voice.level} />
+        ) : (
+          <View style={styles.status}>
+            <ActivityIndicator size="small" color={color.sun} />
+            <Text variant="strong" tone="inverse" live>
+              {phase === "working" ? v.working : v.starting}
+            </Text>
+          </View>
+        )}
+        {phase === "recording" ? (
+          <Pressable role="button" aria-label={v.send} onPress={voice.send} style={styles.send}>
+            <Icon name="arrow-up" size={22} />
+          </Pressable>
+        ) : null}
+      </View>
+      <Text variant="small" tone="muted" align="center">
+        {phase === "working" ? v.privacy : `${hint} ${v.privacy}`}
+      </Text>
+    </View>
+  );
+}
+
+/** How loud it was, moving to the left, and for how long it has been recording. */
+function Waves({ level }: { level: () => number }) {
+  const [levels, setLevels] = useState<readonly number[]>(() => Array(BARS).fill(0));
+  const [steps, setSteps] = useState(0);
+  useEffect(() => {
+    const started = Date.now();
+    const timer = setInterval(() => {
+      setLevels((before) => [...before.slice(1), level()]);
+      setSteps(Math.floor((Date.now() - started) / 1000));
+    }, STEP);
+    return () => clearInterval(timer);
+  }, [level]);
+  const time = `${Math.floor(steps / 60)}:${String(steps % 60).padStart(2, "0")}`;
+  return (
+    <>
+      <View style={styles.dot} />
+      <Text variant="strong" tone="inverse" style={styles.time}>
+        {time}
+      </Text>
+      <View style={styles.waves} aria-hidden>
+        {levels.map((value, index) => (
+          <View key={index} style={[styles.wave, { height: 3 + value * 25 }]} />
+        ))}
+      </View>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  frame: { width: "100%", maxWidth: PAPER_WIDTH, alignSelf: "center", gap: space.sm },
+  bar: {
+    minHeight: 60,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    paddingHorizontal: space.sm,
+    borderRadius: radius.pill,
+    backgroundColor: color.ink,
+  },
+  status: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.sm },
+  dot: { width: 9, height: 9, borderRadius: radius.pill, backgroundColor: "#FF6B5E" },
+  time: { minWidth: 36, fontVariant: ["tabular-nums"] },
+  waves: {
+    flex: 1,
+    minWidth: 0,
+    height: 30,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    overflow: "hidden",
+  },
+  wave: { width: 3, borderRadius: radius.pill, backgroundColor: color.sun },
+  send: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.sun,
+  },
+});

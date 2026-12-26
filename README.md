@@ -1,7 +1,8 @@
 # Shoco
 
 Receipts for businesses in Aruba. Type what you sold right on the paper, and the
-receipt gets a consecutive number and a QR code the customer opens on a phone.
+receipt gets a consecutive number and a QR code the customer opens on a phone. Or say it:
+a voice note in English or Spanish fills in the receipt, and you approve it.
 
 Shoco also writes invoices, tracks payments and estimates the monthly BBO, BAVP and
 BAZV. That part is put away for now: see "Receipts first" below.
@@ -27,9 +28,16 @@ bunx convex env set AUTH_GOOGLE_CLIENT_SECRET <secret>
 bunx convex env set SITE_URL http://localhost:8081,https://<your-domain>
 ```
 
+Voice notes need an OpenAI key. Without it in the environment, the backend does not deploy:
+
+```sh
+bunx convex env set OPENAI_API_KEY   # asks for the value, so it stays out of the history
+```
+
 To try everything without accounts or Google, `node e2e/stack.mjs` starts a local
 backend and the production build at http://localhost:4173, with a test sign-in.
-`E2E_PORT` and `E2E_CONVEX_PORT` move it to other ports.
+`E2E_PORT` and `E2E_CONVEX_PORT` move it to other ports. Its OpenAI is not real: it says
+what the tests tell it to (`e2e/openai.mjs`).
 
 ## Check it
 
@@ -64,6 +72,11 @@ backend and the production build at http://localhost:4173, with a test sign-in.
 - **One layout for the preview and the PDF.** `layoutInvoice` turns a document into
   drawing operations. The preview draws them as SVG and `renderInvoicePdf` as PDF, so
   they cannot differ.
+- **A voice note proposes, a person approves.** `convex/voice.ts` turns the recording into text
+  and an agent with one tool turns the text into changes (`lib/noteAgent.ts`). It returns only
+  what the note says, by line, so what was typed by hand stays. The amounts are worked out in
+  code, not by the model. Nothing is stored until “Make receipt”, and each business has a limit
+  of notes per hour (`lib/limits.ts`).
 - **Issued means frozen.** Issuing checks the document, takes the next number and
   copies the business, client and design in one transaction. Corrections are credit
   notes. The original PDF is archived by the backend.
@@ -92,7 +105,7 @@ backend and the production build at http://localhost:4173, with a test sign-in.
   turns it into the message under the field and the entry of the list (`editor/problems.ts`).
 - **Every company function goes through `companyQuery` or `companyMutation`.** They load
   the business of the signed-in user. ESLint forbids the raw builders.
-- **Web first.** The browser-only code is in `src/lib/browser.ts`, `Select`, `DateField` and
+- **Web first.** The browser-only code is in `src/lib/browser.ts`, `src/lib/recorder.ts`, `Select`, `DateField` and
   `ColorInput`. A native app needs a `.native` version of those files.
 
 ## Rules it follows

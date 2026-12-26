@@ -1,6 +1,6 @@
 /**
  * The whole app on this machine: a local Convex backend that needs no account,
- * and the production web build in front of it. Everything lives in .e2e/.
+ * the production web build in front of it, and an OpenAI that is not real. Everything lives in .e2e/.
  *
  *   node e2e/stack.mjs          keeps it running, to click through by hand
  *   node e2e/stack.mjs --keep   the same, without rebuilding the web app
@@ -12,6 +12,7 @@ import { cp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { OPENAI_URL, startOpenAI } from "./openai.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const WORK = join(ROOT, ".e2e");
@@ -26,6 +27,8 @@ const CONVEX = join(ROOT, "node_modules/.bin/convex");
 const BACKEND_ENV = {
   AUTH_GOOGLE_CLIENT_ID: "not-used-in-tests",
   AUTH_GOOGLE_CLIENT_SECRET: "not-used-in-tests",
+  OPENAI_API_KEY: "not-used-in-tests",
+  OPENAI_BASE_URL: OPENAI_URL,
   SITE_URL: APP_URL,
   TEST_SIGN_IN: "enabled",
 };
@@ -152,12 +155,18 @@ function serveWeb() {
 }
 
 export async function startStack({ rebuild = true } = {}) {
-  const [backend] = await Promise.all([startBackend(), rebuild ? buildWeb() : undefined]);
+  const [backend, , openAI] = await Promise.all([
+    startBackend(),
+    rebuild ? buildWeb() : undefined,
+    startOpenAI(),
+  ]);
   const server = await serveWeb();
   return {
     stop() {
       server.close();
       server.closeAllConnections();
+      openAI.close();
+      openAI.closeAllConnections();
       backend.stop();
     },
   };

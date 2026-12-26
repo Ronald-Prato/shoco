@@ -9,7 +9,7 @@ import { color, font, space } from "@/ui/theme";
 import { amountOf, type LineField, type LineForm, tidyLine } from "./form";
 
 /** A blank to fill in on the paper. */
-function Blank({
+export function Blank({
   invalid,
   style,
   onLeave,

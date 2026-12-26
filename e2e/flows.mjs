@@ -20,6 +20,7 @@ import {
   signIn,
   visit,
 } from "./helpers.mjs";
+import { willHear } from "./openai.mjs";
 import { APP_URL } from "./stack.mjs";
 
 /** A red square: the smallest useful logo. */
@@ -28,7 +29,86 @@ const LOGO = Buffer.from(
   "base64",
 );
 
+/** Records for a moment, as a person would, and sends it. */
+async function speak(page, name) {
+  await button(page, name).first().click();
+  await page.getByText("Say ").first().waitFor();
+  await page.waitForTimeout(900);
+  await button(page, "Send").click();
+}
+
 export const flows = {
+  async "makes a receipt from a voice note, and only when it is approved"({ page }) {
+    await page.setViewportSize(PHONE);
+    await signIn(page);
+    await setUpBusiness(page);
+    // Without permission, it says what to do.
+    await button(page, "Voice note").click();
+    await page.getByText(/^Allow the microphone for this site/).waitFor();
+    await page
+      .context()
+      .grantPermissions(["microphone", "clipboard-read", "clipboard-write"], { origin: APP_URL });
+
+    // Nothing for a receipt: it stays where it was.
+    await willHear("Hello, testing");
+    await speak(page, "Voice note");
+    await page.getByText("We heard “Hello, testing”, but nothing for a receipt.").waitFor();
+    // Cancelled: nothing is sent.
+    await button(page, "Voice note").click();
+    await button(page, "Cancel voice note").click();
+    await button(page, "Send").waitFor({ state: "detached" });
+
+    const said = "A receipt for Jon Doe, a haircut for 30 florins, and a shampoo";
+    await willHear(said, {
+      customer: "Jon Doe",
+      method: "card",
+      add: [{ description: "Haircut", price: 30 }, { description: "Shampoo" }],
+    });
+    await speak(page, "Voice note");
+    // The receipt is on screen with what was said, and asks for what was not.
+    await page.getByRole("heading", { name: "New receipt", level: 1 }).waitFor();
+    await page.getByText(`“${said}”`).waitFor();
+    assert.equal(await field(page, "Customer").inputValue(), "Jon Doe");
+    assert.equal(await field(page, "Description, line 1").inputValue(), "Haircut");
+    assert.equal(await field(page, "Price, line 1").inputValue(), "30.00");
+    assert.equal(await field(page, "Price, line 2").getAttribute("aria-invalid"), "true");
+    await page.getByText("Complete the highlighted fields").waitFor();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    assert.ok(overflow <= 0, `The page is ${overflow}px too wide`);
+
+    // By hand first, and then by voice: neither undoes the other.
+    await field(page, "Price, line 2").fill("12.5");
+    await willHear("Sorry, the haircut was 40", { change: [{ line: 1, price: 40 }] });
+    await speak(page, "Say what to change");
+    await button(page, "Make receipt · AWG 52.50").waitFor();
+    assert.equal(await field(page, "Price, line 2").inputValue(), "12.50");
+    await button(page, "Undo").click();
+    await button(page, "Make receipt · AWG 42.50").waitFor();
+    await willHear("Without the shampoo, and the haircut was 40", {
+      change: [{ line: 1, price: 40 }],
+      remove: [2],
+    });
+    await speak(page, "Say what to change");
+    // Nothing was made until now.
+    await button(page, "Make receipt · AWG 40.00").click();
+    await page.getByRole("heading", { name: "R-00001", level: 1 }).waitFor();
+    await page.getByText("CUSTOMER: Jon Doe", { exact: true }).waitFor();
+    await page.getByText("CARD", { exact: true }).waitFor();
+
+    // A note about another sale does not mix with one left halfway, which Undo brings back.
+    await visit(page, "/receipts/new");
+    await fillLine(page, 1, "Half a sale", "1", "5");
+    await page.getByRole("link", { name: "Receipts" }).click();
+    await page.getByRole("link", { name: /Jon Doe/ }).waitFor();
+    await willHear("A beard trim, 15", { add: [{ description: "Beard trim", price: 15 }] });
+    await speak(page, "Voice note");
+    await button(page, "Make receipt · AWG 15.00").waitFor();
+    await button(page, "Undo").click();
+    assert.equal(await field(page, "Description, line 1").inputValue(), "Half a sale");
+  },
+
   async "makes a receipt that the customer opens with the QR code"({ browser, page }) {
     await page.setViewportSize(PHONE);
     await signIn(page);

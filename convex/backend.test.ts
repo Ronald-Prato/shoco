@@ -1325,3 +1325,127 @@ describe("receipts", () => {
     expect(await t.run((ctx) => ctx.db.query("receipts").collect())).toEqual([]);
   });
 });
+
+describe("voice notes", () => {
+  const SALE = {
+    customer: "",
+    currency: "AWG" as const,
+    method: "cash" as const,
+    lines: [{ id: "a", description: "Haircut", quantityMilli: 1000, unitPriceCents: 3000 }],
+  };
+  const note = (overrides: Record<string, unknown> = {}) => ({
+    bytes: new Uint8Array([1, 2, 3]).buffer,
+    type: "audio/webm",
+    sale: SALE,
+    ...overrides,
+  });
+  type Call = { name: string; arguments: object };
+  /** OpenAI, saying what it is told: the text of the note, and one call for each turn. */
+  function openAI(text: string, calls: Call[] = []) {
+    const requests: string[] = [];
+    vi.stubEnv("OPENAI_API_KEY", "test");
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      // The client looks at what an answer is made of before it sends a file.
+      if (url.startsWith("data:")) return new Response("");
+      if (url.endsWith("/audio/transcriptions")) return Response.json({ text });
+      requests.push(String(init?.body));
+      const call = calls.shift();
+      if (!call) return Response.json({ error: { message: "No more" } }, { status: 400 });
+      return Response.json({
+        id: "resp_1",
+        object: "response",
+        status: "completed",
+        output: [
+          {
+            type: "function_call",
+            id: `fc_${requests.length}`,
+            call_id: `call_${requests.length}`,
+            name: call.name,
+            arguments: JSON.stringify(call.arguments),
+            status: "completed",
+          },
+        ],
+        usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+      });
+    });
+    return requests;
+  }
+  const change = (line: number) => ({
+    name: "update_receipt",
+    arguments: {
+      customer: null,
+      currency: null,
+      method: "card",
+      add: [],
+      change: [
+        {
+          line,
+          description: null,
+          quantity: null,
+          price: 40,
+          price_is_for: "each",
+          saved_item: null,
+        },
+      ],
+      remove: [],
+    },
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("says what changes, and makes no receipt", async () => {
+    const { user } = await business(backend());
+    const requests = openAI("Sorry, the haircut was 40, by card", [change(7), change(1)]);
+    expect(await user.action(api.voice.listen, note())).toEqual({
+      transcript: "Sorry, the haircut was 40, by card",
+      changes: { set: [{ id: "a", unitPriceCents: 4000 }], add: [], remove: [], method: "card" },
+    });
+    // It corrected itself after the line that does not exist.
+    expect(requests).toHaveLength(2);
+    expect(requests[0]).toContain("Haircut");
+    expect(JSON.parse(requests[0]!)).toMatchObject({ store: false });
+    const { page } = await user.query(api.receipts.list, {
+      paginationOpts: { numItems: 5, cursor: null },
+    });
+    expect(page).toEqual([]);
+  });
+
+  it("changes nothing when nothing was said", async () => {
+    const { user } = await business(backend());
+    openAI("Hello", [{ name: "nothing_to_do", arguments: {} }]);
+    expect(await user.action(api.voice.listen, note())).toEqual({
+      transcript: "Hello",
+      changes: null,
+    });
+    expect(openAI("  ")).toEqual([]);
+    expect(await user.action(api.voice.listen, note())).toEqual({ transcript: "", changes: null });
+  });
+
+  it("refuses strangers, other files and too many notes, before they cost anything", async () => {
+    const t = backend();
+    const { user } = await business(t);
+    const requests = openAI("");
+    await expect(t.action(api.voice.listen, note())).rejects.toThrow(/signedOut/);
+    for (const wrong of [
+      { type: "text/html" },
+      { bytes: new ArrayBuffer(0) },
+      { bytes: new ArrayBuffer(3_000_001) },
+    ]) {
+      await expect(user.action(api.voice.listen, note(wrong))).rejects.toThrow(/invalidInput/);
+    }
+    for (let sent = 0; sent < 20; sent++) await user.action(api.voice.listen, note());
+    await expect(user.action(api.voice.listen, note())).rejects.toThrow(/tooFast/);
+    expect(requests).toEqual([]);
+  });
+
+  it("fails with a message of its own", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { user } = await business(backend());
+    openAI("A haircut", []);
+    await expect(user.action(api.voice.listen, note())).rejects.toThrow(/voiceFailed/);
+    vi.restoreAllMocks();
+  });
+});

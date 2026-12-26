@@ -17,7 +17,11 @@ const FAILURES = join(import.meta.dirname, "../.e2e/failures");
 
 const stack = process.argv.includes("--running") ? null : await startStack();
 // The Chrome of the machine, unless a downloaded Chromium is asked for.
-const browser = await chromium.launch({ channel: process.env.E2E_BROWSER ?? "chrome" });
+const browser = await chromium.launch({
+  channel: process.env.E2E_BROWSER ?? "chrome",
+  // A microphone that beeps, on machines that may have none.
+  args: ["--use-fake-device-for-media-stream"],
+});
 
 async function runFlow([name, flow]) {
   const started = Date.now();

@@ -197,6 +197,8 @@ export default defineSchema({
     currency: vCurrency,
     language: vDocumentLanguage,
     method: vPaymentMethod,
+    /** Only a name, if the business wants it on the receipt. */
+    customer: v.optional(v.string()),
     lines: v.array(vReceiptLine),
     totalCents: v.number(),
     issuer: vIssuer,

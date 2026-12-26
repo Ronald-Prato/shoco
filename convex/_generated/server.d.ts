@@ -32,6 +32,8 @@ type Env = {
   readonly CONVEX_SITE_URL: string;
   readonly AUTH_GOOGLE_CLIENT_ID: string;
   readonly AUTH_GOOGLE_CLIENT_SECRET: string;
+  readonly OPENAI_API_KEY: string;
+  readonly OPENAI_BASE_URL: string | undefined;
   readonly SITE_URL: string | undefined;
   readonly TEST_SIGN_IN: string | undefined;
 };

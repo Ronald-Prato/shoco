@@ -11,12 +11,14 @@ import { useI18n } from "@/i18n";
 import { focusFirstError } from "@/lib/browser";
 import { useTask } from "@/lib/hooks";
 import { useMutation } from "@/lib/online";
-import { Button } from "@/ui/Button";
+import { Button, IconButton } from "@/ui/Button";
 import { Segmented } from "@/ui/Choice";
+import { Icon } from "@/ui/Icon";
 import { Page, PageDock } from "@/ui/Page";
 import { Text } from "@/ui/Text";
-import { color, font, space } from "@/ui/theme";
+import { color, font, radius, space } from "@/ui/theme";
 import {
+  applyNote,
   isUntouched,
   type LineForm,
   newForm,
@@ -24,10 +26,13 @@ import {
   type ReceiptForm,
   readForm,
   saleStore,
+  toSale,
 } from "./form";
 import { Desk } from "./Desk";
 import { Paper, PAPER_WIDTH } from "./Paper";
-import { PaperLine } from "./PaperLine";
+import { Blank, PaperLine } from "./PaperLine";
+import { useVoiceNote } from "./useVoiceNote";
+import { VoiceBar } from "./VoiceBar";
 
 const METHODS: readonly PaymentMethod[] = ["cash", "card", "bank"];
 
@@ -41,18 +46,35 @@ export function NewReceiptScreen() {
   const store = saleStore(companyId);
   const [form, setForm] = useState(() => store.read(locale) ?? newForm(invoicing.currency, locale));
   /** The line that takes the cursor when it appears. */
-  const [added, setAdded] = useState(form.lines.length === 1 ? form.lines[0]!.id : "");
-  const [attempted, setAttempted] = useState(false);
+  const [added, setAdded] = useState(
+    form.lines.length === 1 && isUntouched(form.lines[0]!) ? form.lines[0]!.id : "",
+  );
+  // After a voice note, what it did not say is what is missing.
+  const [attempted, setAttempted] = useState(form.heard !== undefined);
   const [picking, setPicking] = useState(false);
-  const { lines, totalCents, errors, problem, valid } = readForm(form);
+  const { lines, customer, badCustomer, totalCents, errors, problem, valid } = readForm(form);
 
   // Leaving a field and what comes next may be one gesture: neither undoes the other.
   const latest = useRef(form);
-  const update = (change: Partial<ReceiptForm>) => {
-    latest.current = { ...latest.current, ...change };
-    setForm(latest.current);
-    store.write(latest.current);
+  const show = (next: ReceiptForm) => {
+    latest.current = next;
+    setForm(next);
+    store.write(next);
   };
+  const update = (change: Partial<ReceiptForm>) => {
+    const { heard, ...rest } = latest.current;
+    // Undoing the note would undo this too, so that is over.
+    show({ ...rest, ...change, heard: heard && { transcript: heard.transcript } });
+  };
+  const voice = useVoiceNote({
+    sale: () => toSale(latest.current),
+    onHeard: (changes, transcript) => {
+      show(applyNote(latest.current, changes, transcript));
+      setAdded("");
+      setAttempted(true);
+    },
+  });
+  const undo = form.heard?.before;
   const updateLines = (change: (lines: LineForm[]) => LineForm[]) =>
     update({ lines: change(latest.current.lines) });
   const changeLine = (id: string, change: Partial<LineForm>) =>
@@ -68,14 +90,14 @@ export function NewReceiptScreen() {
     setAttempted(true);
     if (!valid) return focusFirstError();
     const { key, token, currency, method } = form;
-    const id = await create({ key, token, currency, method, lines });
+    const id = await create({ key, token, currency, method, customer, lines });
     store.clear();
     router.replace({ pathname: "/receipts/[id]", params: { id, new: "1" } });
   });
   const total = formatMoney(totalCents, form.currency, locale);
   const message = !attempted
     ? undefined
-    : errors.size > 0
+    : errors.size > 0 || badCustomer
       ? r.missing
       : problem === "zero"
         ? t.findings.zeroTotal
@@ -85,6 +107,29 @@ export function NewReceiptScreen() {
   return (
     <Page title={r.new} text={r.newText}>
       <Desk>
+        {form.heard ? (
+          <View style={styles.heard}>
+            <Icon name="mic" size={18} tint={color.sea} />
+            <View style={styles.transcript}>
+              <Text variant="label" tone="sea">
+                {t.voice.heard}
+              </Text>
+              <Text live>{`“${form.heard.transcript}”`}</Text>
+            </View>
+            {undo ? (
+              <Button
+                small
+                kind="ghost"
+                icon="undo-2"
+                label={t.voice.undo}
+                onPress={() => {
+                  show(undo);
+                  setAttempted(false);
+                }}
+              />
+            ) : null}
+          </View>
+        ) : null}
         <Paper>
           <View style={styles.paper}>
             <View style={styles.header}>
@@ -93,6 +138,18 @@ export function NewReceiptScreen() {
               {issuer.phone ? <Mono>{issuer.phone}</Mono> : null}
             </View>
             <Rule />
+            <View style={styles.customer}>
+              <Text style={styles.mono}>{`${r.customer}:`}</Text>
+              <Blank
+                aria-label={r.customer}
+                placeholder={r.customerPlaceholder}
+                value={form.customer}
+                onChangeText={(customer) => update({ customer })}
+                invalid={attempted && badCustomer}
+                maxLength={LIMITS.name}
+                style={styles.customerName}
+              />
+            </View>
             <View style={styles.lines}>
               {form.lines.map((line, index) => (
                 <PaperLine
@@ -156,20 +213,35 @@ export function NewReceiptScreen() {
         </View>
       </Desk>
       <PageDock>
-        <View style={styles.dock}>
+        {voice.phase === "off" ? null : <VoiceBar voice={voice} hint={t.voice.changeHint} />}
+        <View style={[styles.dock, voice.phase !== "off" && styles.hidden]}>
           {message ? (
             <Text variant="small" tone="danger" align="center" live>
               {message}
             </Text>
           ) : null}
-          <Button
-            kind="brand"
-            icon="receipt"
-            label={r.create(total)}
-            onPress={submit}
-            loading={busy}
-            stretch
-          />
+          <View style={styles.buttons}>
+            <View style={styles.mic}>
+              <IconButton
+                icon="mic"
+                label={form.lines.every(isUntouched) ? t.voice.button : t.voice.change}
+                tint={color.surface}
+                onPress={voice.start}
+                disabled={busy}
+                dark
+              />
+            </View>
+            <View style={styles.create}>
+              <Button
+                kind="brand"
+                icon="receipt"
+                label={r.create(total)}
+                onPress={submit}
+                loading={busy}
+                stretch
+              />
+            </View>
+          </View>
         </View>
       </PageDock>
       {picking ? (
@@ -208,6 +280,8 @@ const styles = StyleSheet.create({
   name: { fontFamily: font.monoBold, fontSize: 21, lineHeight: 28 },
   mono: { fontFamily: font.monoRegular, fontSize: 13, lineHeight: 19 },
   rule: { borderTopWidth: 1, borderStyle: "dashed", borderColor: color.ink },
+  customer: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  customerName: { flex: 1 },
   lines: { gap: space.lg },
   adders: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -space.md },
   total: {
@@ -226,5 +300,28 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: space.lg,
   },
+  heard: {
+    width: "100%",
+    maxWidth: PAPER_WIDTH,
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: space.sm,
+    padding: space.md,
+    borderRadius: radius.md,
+    backgroundColor: color.seaSoft,
+  },
+  transcript: { flex: 1, minWidth: 0 },
   dock: { width: "100%", maxWidth: PAPER_WIDTH, alignSelf: "center", gap: space.sm },
+  hidden: { display: "none" },
+  buttons: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  create: { flex: 1, minWidth: 0 },
+  mic: {
+    width: 48,
+    height: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.pill,
+    backgroundColor: color.ink,
+  },
 });

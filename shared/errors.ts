@@ -24,6 +24,7 @@ export const APP_ERROR_CODES = [
   "invalidImage",
   "tooFast",
   "offline",
+  "voiceFailed",
   "testSignInDisabled",
 ] as const;
 
