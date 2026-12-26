@@ -1,5 +1,18 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
+## How changes ship
+
+The owner reviews changes on the live site, https://shoco-three.vercel.app. When a requested change is done, commit it and deploy it without asking.
+
+- Work on `main`, commit there and push. Do not open a pull request or a branch for one unless the owner asks for it.
+- Vercel publishes every push to `main` in about a minute. Nothing stands between a push and the live site, so check first:
+  1. `bun run typecheck`, `bun run lint`, `bun run format:check` and `bun run test`, in parallel.
+  2. `bun run test:e2e` on its own, because it times out next to other work. Skip it when only docs change.
+- If the change touches the backend (`convex/`, or code in `shared/` that it imports), run `bunx convex dev --once` before the push. Vercel does not deploy Convex, and the live site uses the deployment in `.env.local`.
+- Commit only your own files, one commit per change. If the push is rejected, `git pull --rebase` and push again. Never force-push.
+- After the push, wait for Vercel to finish and check on the live site that the change is there. CI runs on `main` too: if it fails, fix it with another commit.
+- Still ask before anything that deletes stored data or cannot be undone.
+
 ## Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo SDK, Expo Services, or React Native API:
