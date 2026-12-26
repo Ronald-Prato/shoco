@@ -140,6 +140,7 @@ export const listByMonth = companyQuery({
             invoiceId: payment.invoiceId,
             kind: payment.kind,
             date: payment.date,
+            taxDate: payment.date,
             number: invoice?.number ?? "",
             clientName: invoice?.client?.name ?? "",
             currency: invoice?.currency ?? "AWG",

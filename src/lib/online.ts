@@ -14,7 +14,7 @@ import {
 } from "convex/react";
 import type { FunctionReference, FunctionReturnType, OptionalRestArgs } from "convex/server";
 import { ConvexError } from "convex/values";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 export { useQueuedMutation };
 
@@ -39,6 +39,25 @@ export function useRequireConnection(): () => Promise<void> {
   return useCallback(() => requireConnection(convex), [convex]);
 }
 
+/** What was sent and has no answer, and whether something on screen already tells so. */
+const waits = { sent: 0, told: 0 };
+const listeners = new Set<() => void>();
+function count(kind: keyof typeof waits, change: 1 | -1) {
+  waits[kind] += change;
+  for (const listener of listeners) listener();
+}
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+
+/** An answer is late and nothing else says so: maybe the person left that page. */
+export function useUntoldWait(): boolean {
+  const sent = useSyncExternalStore(subscribe, () => waits.sent > 0);
+  const told = useSyncExternalStore(subscribe, () => waits.told > 0);
+  return useSlow(sent) && !told;
+}
+
 /** Without a connection it fails at once, and nothing is sent later. */
 export function useMutation<Mutation extends FunctionReference<"mutation">>(mutation: Mutation) {
   const convex = useConvex();
@@ -46,14 +65,28 @@ export function useMutation<Mutation extends FunctionReference<"mutation">>(muta
   return useCallback(
     async (...args: OptionalRestArgs<Mutation>): Promise<FunctionReturnType<Mutation>> => {
       await requireConnection(convex);
-      return await send(...args);
+      count("sent", 1);
+      try {
+        return await send(...args);
+      } finally {
+        count("sent", -1);
+      }
     },
     [convex, send],
   );
 }
 
-/** While `waiting` for an answer: whether it is late, or cannot arrive now. */
+/** While `waiting` for an answer: whether to tell that it is late, or cannot arrive now. */
 export function useLate(waiting: boolean): boolean {
+  useEffect(() => {
+    if (!waiting) return;
+    count("told", 1);
+    return () => count("told", -1);
+  }, [waiting]);
+  return useSlow(waiting);
+}
+
+function useSlow(waiting: boolean): boolean {
   const { isWebSocketConnected } = useConvexConnectionState();
   const [late, setLate] = useState(false);
   useEffect(() => {

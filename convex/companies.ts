@@ -38,6 +38,7 @@ export const get = companyQuery({
       branding,
       invoicing,
       tax,
+      taxHistory: company.taxHistory,
       nextInvoice,
       nextCredit,
       lastInvoiceDate: company.lastInvoiceDate ?? null,
@@ -164,6 +165,8 @@ async function releaseLogo(ctx: MutationCtx, storageId: Id<"_storage">) {
   if (!used) await ctx.storage.delete(storageId);
 }
 
+/** Of the logo that was there when the person chose another one. */
+const vLogoId = v.union(v.string(), v.null());
 const vBrandingChange = { before: vBranding, after: vBranding };
 
 /** The logo and the rest of the look are saved together, or none of it is. */
@@ -171,21 +174,27 @@ async function saveDesign(
   ctx: MutationCtx,
   company: Doc<"companies">,
   change: Change<Branding>,
-  /** Null takes it away, and absent leaves the one that there is. */
-  logo: Infer<typeof vLogo> | null | undefined,
+  /** `next` is null to take it away. Absent leaves the one that there is. */
+  logo?: { before: string | null; next: Infer<typeof vLogo> | null },
 ) {
   const branding = input.branding(input.changed(company.branding, change));
   await ctx.db.patch("companies", company._id, { branding });
-  if (logo === undefined) return;
-  await ctx.db.patch("companies", company._id, { logo: logo ?? undefined });
+  if (!logo) return;
+  if ((company.logo?.storageId ?? null) !== logo.before) fail("changedElsewhere", "logo");
+  await ctx.db.patch("companies", company._id, { logo: logo.next ?? undefined });
   if (company.logo) await releaseLogo(ctx, company.logo.storageId);
 }
 
 export const updateDesign = companyMutation({
-  args: { ...vBrandingChange, removeLogo: v.boolean() },
+  args: {
+    ...vBrandingChange,
+    /** Of the logo to take away. */
+    removedLogo: v.optional(v.string()),
+  },
   returns: v.null(),
-  handler: async (ctx, { removeLogo, ...change }) => {
-    await saveDesign(ctx, ctx.company, change, removeLogo ? null : undefined);
+  handler: async (ctx, { removedLogo, ...change }) => {
+    const logo = removedLogo === undefined ? undefined : { before: removedLogo, next: null };
+    await saveDesign(ctx, ctx.company, change, logo);
     return null;
   },
 });
@@ -195,7 +204,7 @@ export const updateDesign = companyMutation({
  * before it is checked.
  */
 export const updateDesignWithLogo = action({
-  args: { ...vBrandingChange, bytes: v.bytes() },
+  args: { ...vBrandingChange, bytes: v.bytes(), replacedLogo: vLogoId },
   returns: v.null(),
   handler: async (ctx, { bytes, ...change }) => {
     const companyId = await ctx.runMutation(internal.companies.allowLogoUpload, {});
@@ -229,11 +238,16 @@ export const allowLogoUpload = internalMutation({
 });
 
 export const applyDesign = internalMutation({
-  args: { ...vBrandingChange, companyId: v.id("companies"), logo: vLogo },
+  args: {
+    ...vBrandingChange,
+    companyId: v.id("companies"),
+    replacedLogo: vLogoId,
+    logo: vLogo,
+  },
   returns: v.null(),
-  handler: async (ctx, { companyId, logo, ...change }) => {
+  handler: async (ctx, { companyId, replacedLogo, logo, ...change }) => {
     const company = (await ctx.db.get("companies", companyId)) ?? fail("noCompany");
-    await saveDesign(ctx, company, change, logo);
+    await saveDesign(ctx, company, change, { before: replacedLogo, next: logo });
     return null;
   },
 });

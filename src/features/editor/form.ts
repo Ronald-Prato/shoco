@@ -120,6 +120,18 @@ export function formFromDraft(draft: DraftInput, locale: NumberLocale): EditorFo
   };
 }
 
+/** The same form for someone who writes numbers another way: they still say the same. */
+export function inLocale(form: EditorForm, locale: NumberLocale): EditorForm {
+  const { locale: from, lines, discount } = form;
+  if (from === locale) return form;
+  return {
+    ...form,
+    locale,
+    lines: lines.map((line) => tidyLine(line, from, locale)),
+    discount: tidyDiscount(discount, locale),
+  };
+}
+
 /** The same form in another currency, with its prices converted. */
 export function convertPrices(form: EditorForm, to: Currency, awgRate: number): EditorForm {
   const { locale } = form;
@@ -191,15 +203,19 @@ export function toLine(line: LineForm, locale: NumberLocale): Line {
 }
 
 /** The numbers of a line, written the way they were understood. */
-export function tidyLine({ quantity, price, ...line }: LineForm, locale: NumberLocale): LineForm {
+export function tidyLine(
+  { quantity, price, ...line }: LineForm,
+  from: NumberLocale,
+  to = from,
+): LineForm {
   return {
     ...line,
     quantity: tidy(
       quantity,
-      (text) => parseQuantity(text, locale),
-      (milli) => toInput(milli, QUANTITY_SCALE, locale),
+      (text) => parseQuantity(text, from),
+      (milli) => toInput(milli, QUANTITY_SCALE, to),
     ),
-    price: tidy(price, parseMoney, (cents) => centsToInput(cents, locale)),
+    price: tidy(price, parseMoney, (cents) => centsToInput(cents, to)),
   };
 }
 

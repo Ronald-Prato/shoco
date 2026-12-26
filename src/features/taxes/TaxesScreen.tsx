@@ -63,6 +63,7 @@ export function TaxesScreen() {
           entry.amountCents / 100,
           entry.awgCents / 100,
           entry.awgTaxableCents / 100,
+          entry.taxDate,
         ]);
         parts.push(csvLines(rows));
       }
@@ -141,6 +142,9 @@ export function TaxesScreen() {
                       entry.number,
                       formatDate(entry.date, locale),
                       entry.awgCents === 0 ? t.taxes.adjustment : null,
+                      entry.taxDate < entry.date
+                        ? t.taxes.late(formatDate(entry.taxDate, locale))
+                        : null,
                     ]
                       .filter(Boolean)
                       .join(" · ")}

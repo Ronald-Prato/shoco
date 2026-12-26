@@ -178,6 +178,8 @@ export const en = {
     noResultsText: "Try another word or another filter.",
   },
   editor: {
+    lateTax: (month: string) =>
+      `Its taxes count in ${month}, when it had to be invoiced. If you already filed that return, correct it with DIMP.`,
     newInvoice: "New invoice",
     editInvoice: "Invoice draft",
     creditFor: (number: string) => `Credit note for ${number}`,
@@ -469,7 +471,9 @@ export const en = {
     taxable: "Taxable",
     exempt: "Exempt",
     cashBasis: "Counted when you were paid (cash basis).",
-    invoiceBasis: "Counted when you invoiced (invoice basis).",
+    invoiceBasis:
+      "Counted when you invoiced, or on the last day to do it if you were late (invoice basis).",
+    late: (date: string) => `late, counts on ${date}`,
     otherBasis: "Sales invoiced before you changed the basis still count the way they did then.",
     changeBasis: "Change",
     smallTitle: "Small business exemption",
@@ -485,7 +489,16 @@ export const en = {
     noRatesText: "The taxes and their rates were different then. Ask DIMP what applied.",
     disclaimer:
       "An estimate from what is recorded in Shoco. It leaves out import tax you may deduct and holidays that move the date. Check it before you file.",
-    csv: ["Date", "Number", "Client", "Currency", "Amount", "Amount AWG", "Taxable AWG"],
+    csv: [
+      "Date",
+      "Number",
+      "Client",
+      "Currency",
+      "Amount",
+      "Amount AWG",
+      "Taxable AWG",
+      "Counts on",
+    ],
   },
   settings: {
     title: "Settings",

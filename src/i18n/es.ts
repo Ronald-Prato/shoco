@@ -178,6 +178,8 @@ export const es: Dictionary = {
     noResultsText: "Prueba con otra palabra o con otro filtro.",
   },
   editor: {
+    lateTax: (month) =>
+      `Sus impuestos cuentan en ${month}, cuando había que facturarla. Si ya presentaste esa declaración, corrígela con DIMP.`,
     newInvoice: "Nueva factura",
     editInvoice: "Borrador de factura",
     creditFor: (number) => `Nota de crédito de ${number}`,
@@ -467,7 +469,9 @@ export const es: Dictionary = {
     taxable: "Gravadas",
     exempt: "Exentas",
     cashBasis: "Cuentan cuando las cobraste (base de caja).",
-    invoiceBasis: "Cuentan cuando las facturaste (base de factura).",
+    invoiceBasis:
+      "Cuentan cuando las facturaste, o el último día para hacerlo si ibas tarde (base de factura).",
+    late: (date) => `tardía, cuenta el ${date}`,
     otherBasis: "Las ventas facturadas antes de cambiar la base siguen contando como entonces.",
     changeBasis: "Cambiar",
     smallTitle: "Exención para pequeños negocios",
@@ -483,7 +487,16 @@ export const es: Dictionary = {
     noRatesText: "Los impuestos y sus tarifas eran otros. Pregunta al DIMP cuáles se aplicaban.",
     disclaimer:
       "Es un cálculo con lo que registraste en Shoco. No incluye el impuesto de importación que puedas deducir ni los festivos que mueven la fecha. Compruébalo antes de declarar.",
-    csv: ["Fecha", "Número", "Cliente", "Moneda", "Importe", "Importe AWG", "Gravado AWG"],
+    csv: [
+      "Fecha",
+      "Número",
+      "Cliente",
+      "Moneda",
+      "Importe",
+      "Importe AWG",
+      "Gravado AWG",
+      "Cuenta el",
+    ],
   },
   settings: {
     title: "Ajustes",

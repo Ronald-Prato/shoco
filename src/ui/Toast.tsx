@@ -9,6 +9,8 @@ import {
 } from "react";
 import { StyleSheet, View } from "react-native";
 import { errorText, useI18n } from "@/i18n";
+import { useUntoldWait } from "@/lib/online";
+import { Notice } from "./Feedback";
 import { Icon } from "./Icon";
 import { Text } from "./Text";
 import { color, radius, space } from "./theme";
@@ -25,6 +27,7 @@ const ToastContext = createContext<ToastApi | null>(null);
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n();
   const [toast, setToast] = useState<Toast | null>(null);
+  const waiting = useUntoldWait();
   const show = useCallback(
     (text: string, tone: Toast["tone"]) => setToast({ id: Date.now(), text, tone }),
     [],
@@ -48,6 +51,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
+      {waiting ? (
+        <View style={styles.waiting}>
+          <Notice tone="warning">
+            <Text live>{t.common.late}</Text>
+          </Notice>
+        </View>
+      ) : null}
       <View style={styles.area} pointerEvents="none" role="status" aria-live="polite">
         {toast ? (
           <View style={styles.toast}>
@@ -72,6 +82,17 @@ export function useToast(): ToastApi {
 }
 
 const styles = StyleSheet.create({
+  waiting: {
+    position: "fixed" as "absolute",
+    top: space.md,
+    left: space.md,
+    right: space.md,
+    maxWidth: 520,
+    marginHorizontal: "auto",
+    borderRadius: radius.md,
+    boxShadow: "0 12px 32px rgba(19, 33, 30, 0.24)",
+    zIndex: 10_000,
+  },
   area: {
     position: "fixed" as "absolute",
     left: space.lg,

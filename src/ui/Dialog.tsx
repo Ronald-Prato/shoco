@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ComponentRef, type ReactNode, useEffect, useRef } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useI18n } from "@/i18n";
 import { useLate } from "@/lib/online";
@@ -26,6 +26,17 @@ export function Dialog({ title, visible, onClose, busy = false, children, action
   const { t } = useI18n();
   const late = useLate(busy);
   const close = busy ? undefined : onClose;
+  const fields = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    const element = fields.current as unknown as HTMLElement | null;
+    if (!busy || !element) return;
+    const focused = document.activeElement;
+    element.inert = true;
+    return () => {
+      element.inert = false;
+      if (focused instanceof HTMLElement && element.contains(focused)) focused.focus();
+    };
+  }, [busy]);
   return (
     // On the web, Modal already is the element with the dialog role: it only needs a name.
     <Modal
@@ -44,7 +55,10 @@ export function Dialog({ title, visible, onClose, busy = false, children, action
             <IconButton icon="x" label={t.common.close} onPress={close} disabled={busy} />
           </View>
           <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-            {children}
+            {/* What was sent stays as it was: later changes would be lost without a word. */}
+            <View ref={fields} style={[styles.fields, busy && styles.frozen]}>
+              {children}
+            </View>
           </ScrollView>
           {late ? (
             <View style={styles.late}>
@@ -138,8 +152,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xl,
     paddingTop: space.sm,
     paddingBottom: space.xl,
-    gap: space.lg,
   },
+  fields: { gap: space.lg },
+  frozen: { opacity: 0.6 },
   late: { paddingHorizontal: space.xl, paddingBottom: space.lg },
   actions: {
     flexDirection: "row",

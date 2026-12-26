@@ -73,6 +73,8 @@ backend and the production build at http://localhost:4173, with a test sign-in.
 - **A sale is reported once.** It keeps the basis its business had in the month it was
   invoiced, so changing between the cash and the invoice basis neither loses nor repeats it.
   See `saleMonthsOn` in `shared/tax.ts`.
+- **A late invoice does not move the tax.** An invoice sent after the 15th of the month that
+  follows the delivery counts on that 15th, when it had to be sent (`taxDateOf`).
 - **Money is whole cents.** Quantities are thousandths and rates ten-thousandths.
 - **There are two rates for the dollar.** Documents and tax reports always use the 1.79 of the
   tax office (`awgRateOf`). The one in the settings only converts prices.

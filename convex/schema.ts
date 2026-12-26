@@ -145,6 +145,8 @@ export default defineSchema({
     /** The number in lower case, to find it however it is typed and to never repeat it. */
     numberKey: v.optional(v.string()),
     issuedAt: v.optional(v.number()),
+    /** The day it counts on the invoice basis. See shared/tax.ts, taxDateOf. */
+    taxDate: v.optional(v.string()),
     /** The month of the sale. For a credit note, the month of the invoice it corrects. */
     saleMonth: v.optional(v.string()),
     /** What issuing it added to the florins invoiced, and to their taxable part. */
@@ -169,6 +171,7 @@ export default defineSchema({
     .index("by_company_number", ["companyId", "numberKey"])
     .index("by_company_status_due", ["companyId", "status", "dueDate"])
     .index("by_company_issue_date", ["companyId", "issueDate"])
+    .index("by_company_tax_date", ["companyId", "taxDate"])
     .index("by_client", ["clientId"])
     .index("by_client_status", ["clientId", "status"])
     .index("by_credited_invoice", ["creditOf.invoiceId"])

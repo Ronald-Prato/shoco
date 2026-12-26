@@ -7,8 +7,8 @@ import type { PreviewLogo } from "@/features/invoices/InvoicePreview";
 import { useMutation, useRequireConnection } from "@/lib/online";
 import { useCompany } from "./CompanyContext";
 
-/** With `bytes` while it is only chosen and not saved. */
-export type DesignLogo = PreviewLogo & { bytes?: ArrayBuffer };
+/** With an `id` once it is saved, and with `bytes` while it is only chosen. */
+export type DesignLogo = PreviewLogo & { id?: string; bytes?: ArrayBuffer };
 export type Design = {
   branding: Branding;
   logo: DesignLogo | null;
@@ -22,7 +22,7 @@ export function designComplete({ accentText }: Design): boolean {
 
 /** The look of the documents: what is saved, and how to save a new one. */
 export function useDesign() {
-  const { branding, logo } = useCompany();
+  const { branding, logo, logoId } = useCompany();
   const update = useMutation(api.companies.updateDesign);
   const updateWithLogo = useAction(api.companies.updateDesignWithLogo);
   const requireConnection = useRequireConnection();
@@ -31,9 +31,13 @@ export function useDesign() {
     const bytes = after.logo?.bytes;
     if (bytes) {
       await requireConnection();
-      await updateWithLogo({ ...change, bytes });
-    } else await update({ ...change, removeLogo: Boolean(before.logo && !after.logo) });
+      await updateWithLogo({ ...change, bytes, replacedLogo: before.logo?.id ?? null });
+    } else await update({ ...change, removedLogo: after.logo ? undefined : before.logo?.id });
   };
-  const saved: Design = { branding, logo, accentText: branding.accent };
+  const saved: Design = {
+    branding,
+    logo: logo && { ...logo, id: logoId ?? undefined },
+    accentText: branding.accent,
+  };
   return { saved, save };
 }

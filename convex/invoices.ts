@@ -20,6 +20,7 @@ import {
   vInvoiceStatus,
   vLine,
   vReviewed,
+  vReviewedReplacement,
 } from "../shared/invoice/model";
 import {
   balanceOf,
@@ -30,7 +31,7 @@ import {
   formatNumber,
 } from "../shared/invoice/totals";
 import { toAwg } from "../shared/money";
-import { saleMonthsOn } from "../shared/tax";
+import { saleMonthsOn, taxDateOf } from "../shared/tax";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
@@ -516,11 +517,15 @@ function wasReviewed(
   );
 }
 
-/** Turns a draft into a legal document: checks it, numbers it and freezes it. */
+/**
+ * Turns a draft into a legal document: checks it, numbers it and freezes it. `resold`
+ * is for one that takes the place of another: the sale already counted in its own
+ * month, so the new document and the credit note have to cancel out in this one.
+ */
 async function issueDraft(
   ctx: CompanyMutationCtx,
   id: Id<"invoices">,
-  reviewed?: Reviewed,
+  { reviewed, resold = false }: { reviewed?: Reviewed; resold?: boolean } = {},
 ): Promise<string> {
   const { company } = ctx;
   const invoice = (await ctx.db.get("invoices", id)) ?? fail("notFound");
@@ -548,12 +553,14 @@ async function issueDraft(
   if (taken) fail("numberTaken");
 
   const status: InvoiceStatus = original ? "issued" : "open";
-  const month = monthOf(invoice.issueDate);
-  const saleMonth = original ? monthOf(original.issueDate) : month;
+  const taxDate = original || resold ? invoice.issueDate : taxDateOf(invoice);
+  const month = monthOf(taxDate);
+  const saleMonth = original?.saleMonth ?? month;
   await ctx.db.patch("invoices", id, {
     status,
     number,
     numberKey,
+    taxDate,
     saleMonth,
     issuedAt: now,
     issuer: document.issuer,
@@ -601,7 +608,7 @@ export const issue = companyMutation({
     if (existing?.number) return { id: existing._id, number: existing.number };
     await limit(ctx, "issue", ctx.company._id);
     const { _id: id } = await writeDraft(ctx, args);
-    return { id, number: await issueDraft(ctx, id, reviewed) };
+    return { id, number: await issueDraft(ctx, id, { reviewed }) };
   },
 });
 
@@ -688,9 +695,10 @@ export const replace = companyMutation({
     payment: v.optional(vReceived),
     /** What the person agreed to: the day of the first payment, and all that was paid. */
     expected: v.object({ paidOn: v.string(), paidCents: v.number() }),
+    reviewed: vReviewedReplacement,
   },
   returns: vIssued,
-  handler: async (ctx, { id, creditKey, invoiceKey, payment, expected }) => {
+  handler: async (ctx, { id, creditKey, invoiceKey, payment, expected, reviewed }) => {
     const done = await findByKey(ctx, input.clientKey(invoiceKey));
     if (done?.number) return { id: done._id, number: done.number };
     const source = await getCredited(ctx, id);
@@ -718,7 +726,9 @@ export const replace = companyMutation({
       creditReason: DOCUMENT_LABELS[source.language].advanceCorrected,
       ...fromCredited(source),
     });
-    await issueDraft(ctx, creditId);
+    const { creditNumber, ...common } = reviewed;
+    const seen = { ...common, client: source.client };
+    await issueDraft(ctx, creditId, { reviewed: { ...seen, number: creditNumber } });
     const newId = await copyLines(ctx, source, {
       key: invoiceKey,
       kind: "invoice",
@@ -729,7 +739,7 @@ export const replace = companyMutation({
       reference: source.reference,
       notes: source.notes,
     });
-    const number = await issueDraft(ctx, newId);
+    const number = await issueDraft(ctx, newId, { reviewed: seen, resold: true });
 
     const replacement = (await ctx.db.get("invoices", newId)) ?? fail("notFound");
     const moved = recorded.map(({ requestId, kind, date, amountCents, method, reference }) => ({
@@ -824,7 +834,7 @@ export const recordHandoff = companyMutation({
   },
 });
 
-/** Documents issued in a month for sales on the invoice basis. */
+/** Documents that count in a month, for sales on the invoice basis. */
 export const listByMonth = companyQuery({
   args: { month: v.string(), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { month, paginationOpts }) => {
@@ -833,11 +843,11 @@ export const listByMonth = companyQuery({
     if (sales.length === 0) return { page: [], isDone: true, continueCursor: "" };
     const page = await ctx.db
       .query("invoices")
-      .withIndex("by_company_issue_date", (q) =>
+      .withIndex("by_company_tax_date", (q) =>
         q
           .eq("companyId", companyId)
-          .gte("issueDate", `${monthOf(month)}-01`)
-          .lte("issueDate", `${monthOf(month)}-31`),
+          .gte("taxDate", `${monthOf(month)}-01`)
+          .lte("taxDate", `${monthOf(month)}-31`),
       )
       .filter((q) =>
         q.and(
@@ -859,6 +869,7 @@ export const listByMonth = companyQuery({
           invoiceId: invoice._id,
           kind: invoice.kind,
           date: invoice.issueDate,
+          taxDate: invoice.taxDate ?? invoice.issueDate,
           number: invoice.number ?? "",
           clientName: invoice.client?.name ?? "",
           currency: invoice.currency,
