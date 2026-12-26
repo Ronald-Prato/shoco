@@ -86,7 +86,7 @@ function Receipt({ receipt }: { receipt: Detail }) {
       }
       actions={
         <>
-          <Button kind="brand" icon="plus" label={t.nav.newReceipt} href="/receipts/new" />
+          <Button kind="brand" icon="receipt" label={t.nav.newReceipt} href="/receipts/new" />
           <Menu label={t.common.more} items={menu} />
         </>
       }

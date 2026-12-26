@@ -46,7 +46,7 @@ export const en = {
     items: "Items",
     taxes: "Taxes",
     settings: "Settings",
-    newReceipt: "New receipt",
+    newReceipt: "Make receipt",
     newInvoice: "New invoice",
     main: "Main menu",
     menu: "Menu",

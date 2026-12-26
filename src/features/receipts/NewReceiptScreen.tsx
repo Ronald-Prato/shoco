@@ -69,6 +69,7 @@ export function NewReceiptScreen() {
       setAttempted(true);
     },
   });
+  const blank = form.lines.every(isUntouched);
   const updateLines = (change: (lines: LineForm[]) => LineForm[]) =>
     update({ lines: change(latest.current.lines) });
   const changeLine = (id: string, change: Partial<LineForm>) =>
@@ -184,7 +185,9 @@ export function NewReceiptScreen() {
         </View>
       </Desk>
       <PageDock>
-        {voice.phase === "off" ? null : <VoiceBar voice={voice} hint={t.voice.changeHint} />}
+        {voice.phase === "off" ? null : (
+          <VoiceBar voice={voice} hint={blank ? t.voice.hint : t.voice.changeHint} />
+        )}
         <View style={[styles.dock, voice.phase !== "off" && styles.hidden]}>
           {message ? (
             <Text variant="small" tone="danger" align="center" live>
@@ -195,7 +198,7 @@ export function NewReceiptScreen() {
             <View style={styles.mic}>
               <IconButton
                 icon="mic"
-                label={form.lines.every(isUntouched) ? t.voice.button : t.voice.change}
+                label={blank ? t.voice.button : t.voice.change}
                 tint={color.surface}
                 onPress={voice.start}
                 disabled={busy}

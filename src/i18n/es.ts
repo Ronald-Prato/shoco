@@ -46,7 +46,7 @@ export const es: Dictionary = {
     items: "Productos",
     taxes: "Impuestos",
     settings: "Ajustes",
-    newReceipt: "Nuevo recibo",
+    newReceipt: "Crear recibo",
     newInvoice: "Nueva factura",
     main: "Menú principal",
     menu: "Menú",

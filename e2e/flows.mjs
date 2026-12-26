@@ -42,6 +42,12 @@ export const flows = {
     await page.setViewportSize(PHONE);
     await signIn(page);
     await setUpBusiness(page);
+    // One way in: the microphone is next to the receipt, not in the list.
+    const main = page.getByRole("main");
+    await main.getByRole("link", { name: "Make receipt" }).waitFor();
+    assert.equal(await button(page, "Voice note").count(), 0);
+    await main.getByRole("link", { name: "Make receipt" }).click();
+    await page.getByRole("heading", { name: "New receipt", level: 1 }).waitFor();
     // Without permission, it says what to do.
     await button(page, "Voice note").click();
     await page.getByText(/^Allow the microphone for this site/).waitFor();
@@ -64,8 +70,8 @@ export const flows = {
       add: [{ description: "Haircut", price: 30 }, { description: "Shampoo" }],
     });
     await speak(page, "Voice note");
-    // The receipt is on screen with what was said, and asks for what was not.
-    await page.getByRole("heading", { name: "New receipt", level: 1 }).waitFor();
+    // The paper has what was said, and asks for what was not.
+    await button(page, "Say what to change").waitFor();
     assert.equal(await field(page, "Customer").inputValue(), "Jon Doe");
     assert.equal(await field(page, "Description, line 1").inputValue(), "Haircut");
     assert.equal(await field(page, "Price, line 1").inputValue(), "30.00");
@@ -89,17 +95,6 @@ export const flows = {
     await page.getByRole("heading", { name: "R-00001", level: 1 }).waitFor();
     await page.getByText("CUSTOMER: Jon Doe", { exact: true }).waitFor();
     await page.getByText("CARD", { exact: true }).waitFor();
-
-    // A note about another sale does not mix with one left halfway.
-    await visit(page, "/receipts/new");
-    await fillLine(page, 1, "Half a sale", "1", "5");
-    await page.getByRole("link", { name: "Receipts" }).click();
-    await page.getByRole("link", { name: /Jon Doe/ }).waitFor();
-    await willHear("A beard trim, 15", { add: [{ description: "Beard trim", price: 15 }] });
-    await speak(page, "Voice note");
-    await button(page, "Make receipt · AWG 15.00").waitFor();
-    assert.equal(await field(page, "Description, line 1").inputValue(), "Beard trim");
-    assert.equal(await field(page, "Description, line 2").count(), 0);
   },
 
   async "makes a receipt that the customer opens with the QR code"({ browser, page }) {
@@ -114,7 +109,7 @@ export const flows = {
       "Settings",
       "",
     ]);
-    await menu.getByRole("link", { name: "New receipt" }).click();
+    await menu.getByRole("link", { name: "Make receipt" }).click();
 
     // What is missing gets the focus.
     await button(page, /^Make receipt/).click();

@@ -1,21 +1,15 @@
 import { usePaginatedQuery } from "convex/react";
-import { useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { api } from "@convex/_generated/api";
 import { formatDate, timeInAruba, todayInAruba } from "@shared/dates";
 import { formatMoney } from "@shared/money";
-import { useCompany } from "@/features/company/CompanyContext";
 import { useI18n } from "@/i18n";
 import { Button } from "@/ui/Button";
 import { EmptyState, Loading } from "@/ui/Feedback";
 import { List, ListRow } from "@/ui/List";
 import { LoadMore, PAGE_SIZE } from "@/ui/LoadMore";
-import { Page, PageDock } from "@/ui/Page";
+import { Page } from "@/ui/Page";
 import { Text } from "@/ui/Text";
-import { space } from "@/ui/theme";
-import { applyNote, newForm, saleStore, toSale } from "./form";
-import { useVoiceNote } from "./useVoiceNote";
-import { VoiceBar } from "./VoiceBar";
 
 /** Where the app starts: every sale, newest first. */
 export function ReceiptsScreen() {
@@ -26,28 +20,8 @@ export function ReceiptsScreen() {
     {},
     { initialNumItems: PAGE_SIZE },
   );
-  const router = useRouter();
-  const { _id: companyId, invoicing } = useCompany();
-  const blank = () => newForm(invoicing.currency, locale);
-  // A note from here is about a new sale, so it does not mix with one left halfway.
-  const voice = useVoiceNote({
-    sale: () => toSale(blank()),
-    onHeard: (changes) => {
-      saleStore(companyId).write(applyNote(blank(), changes));
-      router.push("/receipts/new");
-    },
-  });
   const create = (
-    <View style={styles.create}>
-      <Button
-        kind="secondary"
-        icon="mic"
-        label={t.voice.button}
-        onPress={voice.start}
-        disabled={voice.phase !== "off"}
-      />
-      <Button kind="brand" icon="plus" label={t.nav.newReceipt} href="/receipts/new" />
-    </View>
+    <Button kind="brand" icon="receipt" label={t.nav.newReceipt} href="/receipts/new" />
   );
   const empty = status !== "LoadingFirstPage" && results.length === 0;
   return (
@@ -93,17 +67,11 @@ export function ReceiptsScreen() {
           <LoadMore status={status} loadMore={loadMore} />
         </View>
       )}
-      {voice.phase === "off" ? null : (
-        <PageDock>
-          <VoiceBar voice={voice} hint={t.voice.hint} />
-        </PageDock>
-      )}
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  create: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: space.sm },
   main: { flex: 1, minWidth: 0 },
   end: { alignItems: "flex-end" },
   voided: { textDecorationLine: "line-through" },

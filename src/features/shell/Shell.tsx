@@ -46,7 +46,7 @@ function Sidebar() {
       <View style={styles.brand}>
         <Logo />
       </View>
-      <Button kind="brand" icon="plus" label={t.nav.newReceipt} href="/receipts/new" stretch />
+      <Button kind="brand" icon="receipt" label={t.nav.newReceipt} href="/receipts/new" stretch />
       <View role="navigation" aria-label={t.nav.main} style={styles.nav}>
         {DESTINATIONS.map(({ name, href, icon }) => {
           const active = isActive(href);
