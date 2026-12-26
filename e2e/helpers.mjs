@@ -40,6 +40,12 @@ export const button = (page, name) =>
   page.getByRole("button", { name, exact: typeof name === "string" });
 export const field = (page, name) => page.getByLabel(name, { exact: true });
 
+/** The button says which language is in use, so it is found by any of them. */
+export async function chooseLanguage(page, name) {
+  await button(page, /: (English|Español|Papiamento)$/).click();
+  await page.getByRole("menuitemradio", { name }).click();
+}
+
 export async function signIn(page, username = `user${randomUUID().slice(0, 8)}`) {
   await page.goto(APP_URL);
   await field(page, "Test user").fill(username);

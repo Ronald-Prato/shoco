@@ -1,15 +1,18 @@
 import { type Href, Link } from "expo-router";
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
-import { IconButton, type WebState } from "./Button";
+import { Button, IconButton, type WebState } from "./Button";
 import { Icon, type IconName } from "./Icon";
-import { fade, MotionView, press, TIME, useFarewell } from "./motion";
+import { fade, MotionView, TIME, useFarewell } from "./motion";
 import { Text } from "./Text";
 import { color, radius, space } from "./theme";
 
-export type MenuItem = { label: string; icon: IconName; danger?: boolean } & (
-  { onPress: () => void; href?: undefined } | { href: Href; onPress?: undefined }
-);
+export type MenuItem = { label: string; danger?: boolean } & (
+  | { icon: IconName; selected?: undefined }
+  /** One of several to choose from. A check marks the chosen one. */
+  | { selected: boolean; icon?: undefined }
+) &
+  ({ onPress: () => void; href?: undefined } | { href: Href; onPress?: undefined });
 
 const WIDTH = 248;
 
@@ -17,7 +20,7 @@ type MenuProps = {
   label: string;
   items: readonly MenuItem[];
   /** What the button shows instead of "…". */
-  trigger?: ReactNode;
+  trigger?: { icon: IconName; label: string };
 };
 
 export function Menu({ label, items, trigger }: MenuProps) {
@@ -38,16 +41,14 @@ export function Menu({ label, items, trigger }: MenuProps) {
   return (
     <View ref={anchor} collapsable={false}>
       {trigger ? (
-        <Pressable
-          {...press()}
-          role="button"
-          aria-label={label}
-          aria-expanded={position !== null}
+        <Button
+          small
+          kind="ghost"
+          {...trigger}
+          spoken={`${label}: ${trigger.label}`}
           onPress={open}
-          style={styles.trigger}
-        >
-          {trigger}
-        </Pressable>
+          expanded={position !== null}
+        />
       ) : (
         <IconButton icon="ellipsis" label={label} onPress={open} expanded={position !== null} />
       )}
@@ -58,7 +59,9 @@ export function Menu({ label, items, trigger }: MenuProps) {
             const row = (
               <Pressable
                 key={item.label}
-                role="menuitem"
+                {...(item.selected === undefined
+                  ? { role: "menuitem" }
+                  : ({ role: "menuitemradio", "aria-checked": item.selected } as object))}
                 onPress={() => {
                   close();
                   item.onPress?.();
@@ -68,7 +71,13 @@ export function Menu({ label, items, trigger }: MenuProps) {
                 {(state: WebState) => (
                   <>
                     <View style={[styles.hover, state.hovered && styles.hovered]} />
-                    <Icon name={item.icon} tint={item.danger ? color.danger : color.muted} />
+                    {item.icon ? (
+                      <Icon name={item.icon} tint={item.danger ? color.danger : color.muted} />
+                    ) : (
+                      <View style={!item.selected && styles.unselected}>
+                        <Icon name="check" tint={color.sea} />
+                      </View>
+                    )}
                     <Text tone={item.danger ? "danger" : "ink"}>{item.label}</Text>
                   </>
                 )}
@@ -109,7 +118,7 @@ function MenuList({
   useFarewell(list);
   const items = () => {
     const element = list.current as unknown as HTMLElement | null;
-    return [...(element?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    return [...(element?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])];
   };
   useEffect(() => {
     // A frame later, once the modal has noted where to return the focus when it closes.
@@ -140,7 +149,6 @@ function MenuList({
 }
 
 const styles = StyleSheet.create({
-  trigger: { minHeight: 60, alignItems: "center", justifyContent: "center", gap: 2 },
   menu: {
     position: "absolute",
     // It grows from the button.
@@ -170,4 +178,6 @@ const styles = StyleSheet.create({
     ...fade,
   },
   hovered: { opacity: 1 },
+  /** It keeps its place, so the names line up. */
+  unselected: { opacity: 0 },
 });

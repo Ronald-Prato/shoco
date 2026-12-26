@@ -5,7 +5,7 @@ import { StyleSheet, View } from "react-native";
 import { api } from "@convex/_generated/api";
 import { csvLines, toCsv } from "@shared/csv";
 import { addMonths, formatDate, formatMonth, isIsoMonth, monthOf } from "@shared/dates";
-import { BPS_SCALE, formatMoney } from "@shared/money";
+import { BPS_SCALE, formatMoney, toInput } from "@shared/money";
 import { FIRST_TAX_MONTH } from "@shared/tax";
 import { useI18n } from "@/i18n";
 import { openLink, saveFile } from "@/lib/browser";
@@ -184,7 +184,7 @@ function Due({ report }: { report: Report }) {
   const { t, locale } = useI18n();
   const wide = useWide();
   const money = (cents: number) => formatMoney(cents, "AWG", locale);
-  const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 });
+  const percent = (bps: number) => `${toInput(bps, BPS_SCALE / 100, locale)}%`;
   const { tax, rates } = report;
   return (
     <View style={wide ? styles.columns : styles.stack}>
@@ -200,8 +200,7 @@ function Due({ report }: { report: Report }) {
               {(["bbo", "bavp", "bazv"] as const).map((name) => (
                 <View key={name} style={styles.part}>
                   <Text>
-                    {name.toUpperCase()}{" "}
-                    <Text tone="muted">{percent.format(rates[name] / BPS_SCALE)}</Text>
+                    {name.toUpperCase()} <Text tone="muted">{percent(rates[name])}</Text>
                   </Text>
                   <Text variant="strong">{money(tax[name])}</Text>
                 </View>

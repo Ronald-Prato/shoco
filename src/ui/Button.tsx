@@ -40,6 +40,10 @@ type ButtonProps = {
   disabled?: boolean;
   small?: boolean;
   stretch?: boolean;
+  /** For screen readers, when the label alone does not say what it does. */
+  spoken?: string;
+  /** Of what it opens, such as a menu. */
+  expanded?: boolean;
 };
 
 /** What a Pressable reports in a browser. */
@@ -56,6 +60,8 @@ export function Button({
   disabled = false,
   small = false,
   stretch = false,
+  spoken,
+  expanded,
 }: ButtonProps) {
   const look = LOOKS[kind];
   const off = disabled || loading;
@@ -64,6 +70,8 @@ export function Button({
       {...press()}
       id={id}
       role={href ? "link" : "button"}
+      aria-label={spoken}
+      aria-expanded={expanded}
       aria-busy={loading}
       disabled={off}
       onPress={onPress}

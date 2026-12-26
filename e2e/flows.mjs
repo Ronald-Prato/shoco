@@ -5,6 +5,7 @@ import { PDFDocument } from "pdf-lib";
 import {
   addClient,
   button,
+  chooseLanguage,
   DESKTOP,
   downloadFrom,
   editClient,
@@ -1249,7 +1250,7 @@ export const flows = {
   async "works on a phone and in Spanish"({ page }) {
     await page.setViewportSize(PHONE);
     await page.goto(APP_URL);
-    await button(page, "Español").click();
+    await chooseLanguage(page, "Español");
     await page.getByRole("heading", { name: /Recibos para Aruba/ }).waitFor();
     // A copy of the legal texts says what it is, and that it is not final.
     for (const [path, name] of [
@@ -1262,11 +1263,11 @@ export const flows = {
       assert.match(copy.bytes.toString("utf8"), /Documento base\. Debe revisarlo un abogado/);
     }
     await visit(page, "/");
-    await button(page, "English").click();
+    await chooseLanguage(page, "English");
     await firstInvoice(page);
     // The same text means something else in each language, so it shows how it was read.
     await visit(page, "/settings?section=account");
-    await button(page, "Español").click();
+    await chooseLanguage(page, "Español");
     await visit(page, "/editor/new");
     await field(page, "Cant., línea 1").fill("1.000");
     await field(page, "Precio, línea 1").fill("1.000");
@@ -1291,7 +1292,7 @@ export const flows = {
     await page.getByText("5,000.00").first().waitFor();
     await page.evaluate(() => localStorage.setItem("shoco.locale", "es"));
     await visit(page, "/settings?section=account");
-    await button(page, "English").click();
+    await chooseLanguage(page, "English");
     await visit(page, "/home");
     await page.getByText("AWG 2,150.00").first().waitFor();
     await visit(page, "/taxes");
@@ -1304,5 +1305,50 @@ export const flows = {
       () => document.documentElement.scrollWidth - window.innerWidth,
     );
     assert.ok(overflow <= 0, `The page is ${overflow}px too wide`);
+  },
+
+  async "works in Papiamento, from the first page to the receipt"({ page }) {
+    await page.setViewportSize(PHONE);
+    await page.goto(APP_URL);
+    await chooseLanguage(page, "Papiamento");
+    await page.getByRole("heading", { name: /Recibo pa Aruba/ }).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.lang), "pap");
+    await visit(page, "/terms");
+    const copy = await downloadFrom(page, () => button(page, "Warda un copia").click());
+    assert.match(copy.name, /^shoco-terms-.*-pap\.txt$/);
+    await visit(page, "/");
+    await chooseLanguage(page, "English");
+    await signIn(page);
+    await setUpBusiness(page);
+    await visit(page, "/settings?section=account");
+    await chooseLanguage(page, "Papiamento");
+    // The choice is kept, and the open menu says which one it is.
+    await page.reload();
+    await button(page, "Idioma di e app: Papiamento").click();
+    const chosen = page.getByRole("menuitemradio", { name: "Papiamento" });
+    assert.equal(await chosen.getAttribute("aria-checked"), "true");
+    await page.keyboard.press("Escape");
+    await visit(page, "/receipts/new");
+    await field(page, "Descripcion, liña 1").fill("Pan bati");
+    await field(page, "Prijs, liña 1").fill("3,50");
+    await field(page, "Cant., liña 1").fill("2");
+    await button(page, "Traha recibo · AWG 7,00").click();
+    await page.getByRole("heading", { name: "R-00001", level: 1 }).waitFor();
+    for (const [path, title] of [
+      ["/receipts", "Recibonan"],
+      ["/dashboard", "Dashboard"],
+      ["/items", "Productonan"],
+      ["/settings", "Ahuste"],
+      ["/invoices", "Facturanan"],
+      ["/clients", "Clientenan"],
+      ["/taxes", "Impuesto"],
+    ]) {
+      await visit(page, path);
+      await page.getByRole("heading", { name: title, level: 1 }).waitFor();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      assert.ok(overflow <= 0, `${path} is ${overflow}px too wide`);
+    }
   },
 };

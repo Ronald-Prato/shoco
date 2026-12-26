@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { sampleReceipt } from "@shared/receipt/fixture";
 import { ReceiptPaper } from "@/features/receipts/ReceiptPaper";
@@ -74,8 +74,12 @@ export function Landing() {
 
 /** A real receipt from the real engine. */
 function Showcase({ wide }: { wide: boolean }) {
-  const { t } = useI18n();
-  const [document] = useState(() => sampleReceipt({ url: window.location.origin }));
+  const { t, locale } = useI18n();
+  const document = useMemo(
+    // Receipts are not written in Spanish: the law asks for Dutch, Papiamento or English.
+    () => sampleReceipt({ url: window.location.origin, language: locale === "pap" ? "pap" : "en" }),
+    [locale],
+  );
   return (
     <View style={[styles.showcase, wide && styles.showcaseWide]}>
       <ReceiptPaper document={document} label={t.receipts.sample} printing />

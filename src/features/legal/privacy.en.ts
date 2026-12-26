@@ -108,7 +108,7 @@ export const privacyEn: LegalText = {
       title: "12. Changes",
       body: [
         "We can update this policy. The date at the top shows the current version. We will tell you in the app about important changes before they apply.",
-        "This policy exists in English and Spanish. The English version prevails if they differ, unless mandatory law says otherwise.",
+        "This policy exists in English, Spanish and Papiamento. The English version prevails if they differ, unless mandatory law says otherwise.",
       ],
     },
   ],

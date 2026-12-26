@@ -2,8 +2,8 @@
 
 Receipts for businesses in Aruba. Type what you sold right on the paper, and the
 receipt gets a consecutive number and a QR code the customer opens on a phone. Or say it:
-a voice note in English or Spanish fills in the receipt, and you approve it. The dashboard
-shows what those receipts add up to, and downloads their history for Excel or as CSV.
+a voice note in Papiamento, Spanish or English fills in the receipt, and you approve it. The
+dashboard shows what those receipts add up to, and downloads their history for Excel or as CSV.
 
 Shoco also writes invoices, tracks payments and estimates the monthly BBO, BAVP and
 BAZV. That part is put away for now: see "Receipts first" below.
@@ -62,7 +62,7 @@ they say what the tests tell them to (`e2e/openai.mjs`).
 | `src/app/`      | Routes, one line each                                                         |
 | `src/features/` | Screens, grouped by subject                                                   |
 | `src/ui/`       | Design system. Tokens are in `theme.ts`                                       |
-| `src/i18n/`     | English and Spanish texts. The compiler checks that none is missing           |
+| `src/i18n/`     | English, Spanish and Papiamento texts. The compiler checks none is missing    |
 | `e2e/`          | Local stack and journeys                                                      |
 
 ## Decisions worth knowing

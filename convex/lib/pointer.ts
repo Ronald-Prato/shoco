@@ -81,7 +81,7 @@ export async function pointAt(
       model: MODEL,
       state: {
         about:
-          "The owner of a shop is saying a voice note, in Spanish or English, to fill in or correct the receipt on screen. The note is not finished.",
+          "The owner of a shop is saying a voice note, in Papiamento, Spanish or English, to fill in or correct the receipt on screen. The note is not finished.",
         receipt: { customer, currency, method, lines },
         voice_note: transcript,
       },

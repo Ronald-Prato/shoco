@@ -142,7 +142,7 @@ export const termsEs: LegalText = {
       title: "16. Otras disposiciones",
       body: [
         "Si una disposición resulta inválida, las demás siguen vigentes y la sustituiremos por una válida lo más cercana posible a su finalidad. Podemos transferir este acuerdo junto con el servicio a otra parte, que deberá respetarlo; en ese caso puedes terminar el acuerdo.",
-        "Estos términos existen en inglés y español. La versión en inglés prevalece si difieren, salvo que la ley imperativa disponga otra cosa.",
+        "Estos términos existen en inglés, español y papiamento. La versión en inglés prevalece si difieren, salvo que la ley imperativa disponga otra cosa.",
       ],
     },
   ],

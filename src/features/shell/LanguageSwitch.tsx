@@ -1,22 +1,20 @@
-import { type Locale, useI18n } from "@/i18n";
-import { Button } from "@/ui/Button";
+import { LANGUAGES, type Locale, useI18n } from "@/i18n";
+import { Menu } from "@/ui/Menu";
 
-const NEXT: Record<Locale, { locale: Locale; name: string }> = {
-  en: { locale: "es", name: "Español" },
-  es: { locale: "en", name: "English" },
-};
+const LOCALES = Object.keys(LANGUAGES) as Locale[];
 
-/** With two languages, one button naming the other is all it takes. */
+/** The button names the language in use, and opens the others. */
 export function LanguageSwitch() {
-  const { locale, setLocale } = useI18n();
-  const next = NEXT[locale];
+  const { t, locale, setLocale } = useI18n();
   return (
-    <Button
-      small
-      kind="ghost"
-      icon="languages"
-      label={next.name}
-      onPress={() => setLocale(next.locale)}
+    <Menu
+      label={t.common.language}
+      trigger={{ icon: "languages", label: LANGUAGES[locale] }}
+      items={LOCALES.map((option) => ({
+        label: LANGUAGES[option],
+        selected: option === locale,
+        onPress: () => setLocale(option),
+      }))}
     />
   );
 }

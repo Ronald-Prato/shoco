@@ -142,7 +142,7 @@ export const termsEn: LegalText = {
       title: "16. Other provisions",
       body: [
         "If a provision turns out to be invalid, the others remain in force and we will replace it with a valid one that is as close as possible to its purpose. We may transfer this agreement together with the service to another party, who must then respect it; you may end the agreement if that happens.",
-        "These terms exist in English and Spanish. The English version prevails if they differ, unless mandatory law says otherwise.",
+        "These terms exist in English, Spanish and Papiamento. The English version prevails if they differ, unless mandatory law says otherwise.",
       ],
     },
   ],

@@ -4,20 +4,25 @@ import { APP_ERROR_CODES, type AppErrorCode } from "@shared/errors";
 import { readPreference, writePreference } from "@/lib/storage";
 import { en } from "./en";
 import { es } from "./es";
+import { pap } from "./pap";
 
-export type Locale = "en" | "es";
+/** The languages of the app, each by its own name. */
+export const LANGUAGES = { en: "English", es: "Español", pap: "Papiamento" } as const;
+export type Locale = keyof typeof LANGUAGES;
 export type Dictionary = typeof en;
 
-const DICTIONARIES: Record<Locale, Dictionary> = { en, es };
+const DICTIONARIES: Record<Locale, Dictionary> = { en, es, pap };
 const PREFERENCE = "shoco.locale";
 
 type I18n = { t: Dictionary; locale: Locale; setLocale: (locale: Locale) => void };
 const I18nContext = createContext<I18n | null>(null);
 
 function initialLocale(): Locale {
+  const known = (code?: string | null): code is Locale => !!code && Object.hasOwn(LANGUAGES, code);
   const saved = readPreference(PREFERENCE);
-  if (saved === "en" || saved === "es") return saved;
-  return globalThis.navigator?.language?.startsWith("es") ? "es" : "en";
+  if (known(saved)) return saved;
+  const device = globalThis.navigator?.language?.split("-")[0];
+  return known(device) ? device : "en";
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {

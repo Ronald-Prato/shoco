@@ -5,7 +5,7 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { formatDate } from "@shared/dates";
+import { formatDate, formatDay, timeInAruba, todayInAruba } from "@shared/dates";
 import { misstatesAdvance } from "@shared/invoice/compliance";
 import { pdfFileName } from "@shared/invoice/fileName";
 import { formatMoney } from "@shared/money";
@@ -380,13 +380,6 @@ function History({ invoice }: { invoice: Detail }) {
     { id: invoice._id },
     HISTORY_PAGE,
   );
-  const when = new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "America/Aruba",
-  });
   const channels: Partial<Record<string, string>> = t.invoice.channels;
   return (
     <View style={styles.block}>
@@ -406,7 +399,7 @@ function History({ invoice }: { invoice: Detail }) {
                   : ""}
               </Text>
               <Text variant="small" tone="faint">
-                {when.format(event.at)}
+                {`${formatDay(todayInAruba(event.at), locale)}, ${timeInAruba(event.at)}`}
               </Text>
             </View>
           );

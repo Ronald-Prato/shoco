@@ -14,12 +14,14 @@ import { TextLink } from "@/ui/TextLink";
 import { space } from "@/ui/theme";
 import { privacyEn } from "./privacy.en";
 import { privacyEs } from "./privacy.es";
+import { privacyPap } from "./privacy.pap";
 import { termsEn } from "./terms.en";
 import { termsEs } from "./terms.es";
+import { termsPap } from "./terms.pap";
 import type { LegalText } from "./types";
 
-const TERMS: Record<Locale, LegalText> = { en: termsEn, es: termsEs };
-const PRIVACY: Record<Locale, LegalText> = { en: privacyEn, es: privacyEs };
+const TERMS: Record<Locale, LegalText> = { en: termsEn, es: termsEs, pap: termsPap };
+const PRIVACY: Record<Locale, LegalText> = { en: privacyEn, es: privacyEs, pap: privacyPap };
 
 export function TermsScreen() {
   const { t, locale } = useI18n();
