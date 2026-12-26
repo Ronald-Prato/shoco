@@ -83,7 +83,7 @@ export function TopCustomers({
           {top.map(({ key, name, cents, count }) => (
             <View key={key} role="listitem" style={styles.customer}>
               <View style={styles.face} aria-hidden>
-                <Text variant="label" tone="inverse">
+                <Text variant="label" tone="onDark">
                   {initials(name)}
                 </Text>
               </View>

@@ -1,14 +1,17 @@
 import { useLocalSearchParams } from "expo-router";
 import type { ComponentType } from "react";
+import { StyleSheet, View } from "react-native";
 import { useI18n } from "@/i18n";
 import { SectionLinks } from "@/ui/Choice";
 import { Page } from "@/ui/Page";
+import { space } from "@/ui/theme";
 import { AccountSettings } from "./AccountSettings";
 import { BusinessSettings } from "./BusinessSettings";
 import { DesignSettings } from "./DesignSettings";
 import { InvoicingSettings } from "./InvoicingSettings";
 import { ReceiptSettings } from "./ReceiptSettings";
 import { TaxSettings } from "./TaxSettings";
+import { ThemeSwitch } from "./ThemeSwitch";
 
 const SECTIONS = {
   business: BusinessSettings,
@@ -30,15 +33,27 @@ export function SettingsScreen() {
   const Section = SECTIONS[section];
   return (
     <Page title={t.settings.title}>
-      <SectionLinks
-        label={t.settings.title}
-        sections={LISTED.map((name) => ({
-          label: t.settings.sections[name],
-          href: { pathname: "/settings", params: { section: name } },
-          current: name === section,
-        }))}
-      />
+      <View style={styles.top}>
+        <SectionLinks
+          label={t.settings.title}
+          sections={LISTED.map((name) => ({
+            label: t.settings.sections[name],
+            href: { pathname: "/settings", params: { section: name } },
+            current: name === section,
+          }))}
+        />
+        <ThemeSwitch />
+      </View>
       <Section />
     </Page>
   );
 }
+
+const styles = StyleSheet.create({
+  top: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space.md,
+  },
+});

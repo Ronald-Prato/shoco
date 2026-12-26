@@ -218,7 +218,7 @@ export function NewReceiptScreen() {
               <IconButton
                 icon="mic"
                 label={blank ? t.voice.button : t.voice.change}
-                tint={color.surface}
+                tint={color.onDark}
                 onPress={voice.start}
                 disabled={busy}
                 dark
@@ -308,6 +308,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radius.pill,
-    backgroundColor: color.ink,
+    backgroundColor: color.panel,
   },
 });

@@ -9,8 +9,8 @@ type Kind = "brand" | "primary" | "secondary" | "ghost" | "danger";
 type Look = { background: string; hover: string; border: string; text: string };
 const LOOKS: Record<Kind, Look> = {
   /** For “New invoice”, always at hand, and for the main action on a dark surface. */
-  brand: { background: color.sun, hover: "#F7B916", border: color.sun, text: color.ink },
-  primary: { background: color.ink, hover: "#2A3B37", border: color.ink, text: color.surface },
+  brand: { background: color.sun, hover: color.sunHover, border: color.sun, text: color.onSun },
+  primary: { background: color.ink, hover: color.inkHover, border: color.ink, text: color.surface },
   secondary: {
     background: color.surface,
     hover: color.canvas,
@@ -18,7 +18,12 @@ const LOOKS: Record<Kind, Look> = {
     text: color.ink,
   },
   ghost: { background: "transparent", hover: color.sunken, border: "transparent", text: color.ink },
-  danger: { background: color.danger, hover: "#93201A", border: color.danger, text: color.surface },
+  danger: {
+    background: color.danger,
+    hover: color.dangerHover,
+    border: color.danger,
+    text: color.surface,
+  },
 };
 
 type ButtonProps = {
@@ -123,7 +128,7 @@ export function IconButton({
       {...{ title: label }}
       style={(state: WebState) => [
         styles.iconButton,
-        state.hovered && { backgroundColor: dark ? "#2A3B37" : color.sunken },
+        state.hovered && { backgroundColor: dark ? color.panelHover : color.sunken },
         disabled && styles.disabled,
       ]}
     >

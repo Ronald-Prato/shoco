@@ -8,7 +8,7 @@ import { useI18n } from "@/i18n";
 import { useWide } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
 import { DocumentViewer } from "@/ui/DocumentViewer";
-import { color, font, radius, space } from "@/ui/theme";
+import { alwaysLight, color, font, radius, space } from "@/ui/theme";
 import { InvoiceText } from "./InvoiceText";
 
 export type PreviewLogo = { url: string; width: number; height: number };
@@ -35,7 +35,11 @@ export function InvoicePreview({ document, logo, label }: Props) {
   return (
     <View role="img" aria-label={label} style={styles.pages}>
       {layout.pages.map((page, index) => (
-        <View key={index} style={[styles.paper, { aspectRatio: layout.width / layout.height }]}>
+        <View
+          key={index}
+          {...alwaysLight}
+          style={[styles.paper, { aspectRatio: layout.width / layout.height }]}
+        >
           <LayoutPage layout={layout} page={page} logoUrl={logo?.url} hidden />
         </View>
       ))}

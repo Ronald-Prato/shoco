@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md + 2,
     borderWidth: 1,
     borderColor: color.line,
-    backgroundColor: color.surface,
+    backgroundColor: color.raised,
     boxShadow: "0 12px 32px rgba(19, 33, 30, 0.16)",
   },
   item: {

@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", height: CELL },
   slot: { flex: 1, padding: 1.5 },
   cell: { flex: 1, borderRadius: 7 },
-  cellShown: { boxShadow: `0 0 0 2px ${color.mistCard}, 0 0 0 3.5px ${color.night}` },
+  cellShown: { boxShadow: `0 0 0 2px ${color.mistCard}, 0 0 0 3.5px ${color.ink}` },
   clock: { flexDirection: "row", paddingLeft: NAMES, paddingTop: space.xs },
   hour: { flex: 1 },
   scale: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 3 },

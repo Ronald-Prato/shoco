@@ -14,7 +14,7 @@ export function Headline({
 }: {
   children: string;
   variant?: "display" | "title";
-  tone?: "ink" | "inverse";
+  tone?: "ink" | "onDark";
 }) {
   const [room, setRoom] = useState<number | null>(null);
   const { fontSize, lineHeight, letterSpacing } = type[variant];

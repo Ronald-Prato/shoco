@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { color, radius } from "@/ui/theme";
+import { alwaysLight, color, radius } from "@/ui/theme";
 import { Aura, type Glow, Shimmer } from "./Neon";
 
 /** As wide as a receipt looks natural on a screen. */
@@ -40,7 +40,7 @@ export function Paper({
         <View style={styles.mouth} />
       </View>
       <View style={styles.exit}>
-        <View style={[styles.paper, printing && (styles.printing as object)]}>
+        <View {...alwaysLight} style={[styles.paper, printing && (styles.printing as object)]}>
           <View style={styles.sheet}>{children}</View>
           <Svg
             width="100%"
@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 12,
     borderRadius: radius.pill,
-    backgroundColor: color.ink,
+    backgroundColor: color.panel,
   },
   mouth: { height: 6, borderRadius: radius.pill, backgroundColor: "#000000" },
   /** Starts at the mouth, so the paper is hidden until it is out. global.css lights it from behind. */

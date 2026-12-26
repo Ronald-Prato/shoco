@@ -1,49 +1,76 @@
 /** Design tokens. Screens use these names, never raw values. */
 import { StyleSheet } from "react-native";
 
+/** Their values, for the light and the dark theme, are in colors.css. */
 export const color = {
-  surface: "#FFFFFF",
-  canvas: "#F3F6F5",
-  sunken: "#E9EEEC",
-  ink: "#13211E",
-  muted: "#586763",
-  faint: "#64726E",
-  line: "#E1E7E5",
-  lineStrong: "#C6D0CD",
-  /** Edges of controls. At least 3:1 on white, so everyone can find them. */
-  outline: "#84928D",
-  sea: "#0B6E69",
-  seaSoft: "#E3F1EF",
-  sun: "#FFC93C",
-  sunSoft: "#FFF4D6",
-  sunText: "#7A5200",
-  danger: "#B3261E",
-  dangerSoft: "#FCEBE9",
+  surface: "var(--surface)",
+  canvas: "var(--canvas)",
+  sunken: "var(--sunken)",
+  /** Above the page: dialogs and menus. */
+  raised: "var(--raised)",
+  /** What is chosen, on a sunken track. */
+  thumb: "var(--thumb)",
+  ink: "var(--ink)",
+  inkHover: "var(--ink-hover)",
+  muted: "var(--muted)",
+  faint: "var(--faint)",
+  line: "var(--line)",
+  lineStrong: "var(--line-strong)",
+  /** Edges of controls. At least 3:1 on the surface, so everyone can find them. */
+  outline: "var(--outline)",
+  sea: "var(--sea)",
+  seaSoft: "var(--sea-soft)",
+  sun: "var(--sun)",
+  sunHover: "var(--sun-hover)",
+  onSun: "var(--on-sun)",
+  sunSoft: "var(--sun-soft)",
+  sunText: "var(--sun-text)",
+  danger: "var(--danger)",
+  dangerHover: "var(--danger-hover)",
+  dangerSoft: "var(--danger-soft)",
+  /** Dark in both themes: messages, the bar for saving and the one for the voice. */
+  panel: "var(--panel)",
+  panelHover: "var(--panel-hover)",
+  panelLine: "var(--panel-line)",
+  panelMuted: "var(--panel-muted)",
+  /** On a panel, the night or any other colour that is dark in both themes. */
+  onDark: "var(--on-dark)",
   /** The mark of the current page, on the glass of the floating menu. */
-  lens: "rgba(19, 33, 30, 0.09)",
-  scrim: "rgba(19, 33, 30, 0.45)",
+  lens: "var(--lens)",
+  scrim: "var(--scrim)",
 
   /** The dashboard: a night above, with glass on it, and a sheet of mist below. */
-  night: "#0A1D33",
-  nightRaised: "#17395A",
-  nightSky:
-    "radial-gradient(120% 70% at 85% 0%, #1F5F86 0%, rgba(31, 95, 134, 0) 60%), linear-gradient(168deg, #0D2744 0%, #0A1D33 45%, #12395A 100%)",
-  nightMuted: "#A9C1D6",
-  nightFaint: "#6F93B3",
-  nightUp: "#7FE3B0",
-  nightDown: "#FFB4A8",
-  glass: "rgba(255, 255, 255, 0.08)",
-  glassLine: "rgba(255, 255, 255, 0.14)",
-  mist: "#E3EBF4",
-  mistCard: "#F7FAFD",
-  /** Told apart by people who do not see every colour. Checked as a set: keep them together. */
-  chartBlue: "#2F6BE0",
-  chartTeal: "#0E9F8E",
-  chartAmber: "#F0A400",
-  chartGray: "#8596A8",
+  night: "var(--night)",
+  nightRaised: "var(--night-raised)",
+  nightSky: "var(--night-sky)",
+  nightMuted: "var(--night-muted)",
+  nightFaint: "var(--night-faint)",
+  nightUp: "var(--night-up)",
+  nightDown: "var(--night-down)",
+  glass: "var(--glass)",
+  glassLine: "var(--glass-line)",
+  mist: "var(--mist)",
+  mistCard: "var(--mist-card)",
+  /** The light on the upper edge of a card. */
+  mistShine: "var(--mist-shine)",
+  /** Between the night and the mist. */
+  mistEdge: "var(--mist-edge)",
+  chartBlue: "var(--chart-blue)",
+  chartTeal: "var(--chart-teal)",
+  chartAmber: "var(--chart-amber)",
+  chartGray: "var(--chart-gray)",
   /** From a little to a lot. */
-  chartRamp: ["#B9D3F5", "#8AB4EE", "#5B92E8", "#2F6BE0", "#1B469E"],
+  chartRamp: [
+    "var(--chart-ramp-1)",
+    "var(--chart-ramp-2)",
+    "var(--chart-ramp-3)",
+    "var(--chart-ramp-4)",
+    "var(--chart-ramp-5)",
+  ],
 } as const;
+
+/** For a View whose content keeps the light colours: paper is white in both themes. */
+export const alwaysLight = { dataSet: { theme: "light" } } as object;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
 export const radius = { sm: 6, md: 10, lg: 16, xl: 24, pill: 999 } as const;

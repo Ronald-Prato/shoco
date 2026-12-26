@@ -132,7 +132,7 @@ function TabBar() {
         <Pressable role="link" aria-label={t.nav.newReceipt} style={styles.tab}>
           {({ pressed }) => (
             <View style={[styles.tabIcon, styles.add, pressed && styles.pressed]}>
-              <Icon name="plus" size={22} />
+              <Icon name="plus" size={22} tint={color.onSun} />
             </View>
           )}
         </Pressable>
@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     borderRadius: radius.md,
   },
-  linkActive: { backgroundColor: color.surface, boxShadow: "0 1px 2px rgba(19, 33, 30, 0.10)" },
+  linkActive: { backgroundColor: color.thumb, boxShadow: "0 1px 2px rgba(19, 33, 30, 0.10)" },
   account: { gap: space.sm, borderTopWidth: 1, borderTopColor: color.line, paddingTop: space.lg },
   company: { paddingHorizontal: space.md },
   accountActions: { alignItems: "flex-start" },

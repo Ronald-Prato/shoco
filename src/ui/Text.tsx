@@ -2,14 +2,16 @@ import type { ReactNode } from "react";
 import { Text as NativeText, type StyleProp, type TextStyle } from "react-native";
 import { color, type } from "./theme";
 
-type Tone = "ink" | "muted" | "faint" | "danger" | "sea" | "inverse";
+type Tone = "ink" | "muted" | "faint" | "danger" | "sea" | "inverse" | "onDark";
 const TONES: Record<Tone, string> = {
   ink: color.ink,
   muted: color.muted,
   faint: color.faint,
   danger: color.danger,
   sea: color.sea,
+  /** On ink, which is light in the dark theme. */
   inverse: color.surface,
+  onDark: color.onDark,
 };
 
 type Props = {

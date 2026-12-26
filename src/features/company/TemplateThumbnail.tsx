@@ -1,7 +1,7 @@
 import { View } from "react-native";
 import Svg, { Rect } from "react-native-svg";
 import type { Branding } from "@shared/invoice/model";
-import { color } from "@/ui/theme";
+import { alwaysLight, color } from "@/ui/theme";
 
 /** A sketch of each template, coloured with the accent of the business. */
 export function TemplateThumbnail({
@@ -19,7 +19,7 @@ export function TemplateThumbnail({
     fill: string = color.lineStrong,
   ) => <Rect x={x} y={y} width={width} height={height} rx={1} fill={fill} />;
   return (
-    <View style={{ width: "100%", aspectRatio: 84 / 108 }}>
+    <View {...alwaysLight} style={{ width: "100%", aspectRatio: 84 / 108 }}>
       <Svg width="100%" height="100%" viewBox="0 0 84 108" aria-hidden>
         <Rect
           x={0.5}

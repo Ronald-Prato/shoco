@@ -238,7 +238,7 @@ export function AccentPicker({
             onPress={() => onChange(accent)}
             style={[styles.swatch, { backgroundColor: accent }, selected && styles.swatchSelected]}
           >
-            {selected ? <Icon name="check" size={16} tint={color.surface} /> : null}
+            {selected ? <Icon name="check" size={16} tint={color.onDark} /> : null}
           </Pressable>
         );
       })}

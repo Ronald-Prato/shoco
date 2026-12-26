@@ -635,6 +635,8 @@ export const en = {
   },
   settings: {
     title: "Settings",
+    theme: "Appearance",
+    themes: { light: "Light mode", dark: "Dark mode" },
     sections: {
       business: "Business",
       receipts: "Receipts",

@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
     maxWidth: 480,
     maxHeight: "92%",
     borderRadius: radius.lg,
-    backgroundColor: color.surface,
+    backgroundColor: color.raised,
     boxShadow: "0 24px 64px rgba(19, 33, 30, 0.24)",
   },
   header: {

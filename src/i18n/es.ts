@@ -632,6 +632,8 @@ export const es: Dictionary = {
   },
   settings: {
     title: "Ajustes",
+    theme: "Apariencia",
+    themes: { light: "Modo claro", dark: "Modo oscuro" },
     sections: {
       business: "Negocio",
       receipts: "Recibos",

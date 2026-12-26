@@ -289,6 +289,39 @@ export const flows = {
     }
   },
 
+  async "turns dark and light again, and the paper stays white"({ page }) {
+    await page.setViewportSize(PHONE);
+    await signIn(page);
+    await setUpBusiness(page);
+    await visit(page, "/settings");
+    const background = (locator) =>
+      locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+    const option = (name) => page.getByRole("radio", { name });
+    const light = "rgb(255, 255, 255)";
+    const dark = "rgb(15, 23, 22)";
+    assert.equal(await background(page.locator("body")), light);
+    // On the same line as the sections.
+    const middle = async (locator) => {
+      const { y, height } = await locator.boundingBox();
+      return y + height / 2;
+    };
+    const section = page.getByRole("link", { name: "Business", exact: true });
+    assert.ok(Math.abs((await middle(option("Dark mode"))) - (await middle(section))) < 1);
+    await option("Dark mode").click();
+    assert.equal(await option("Dark mode").getAttribute("aria-checked"), "true");
+    assert.equal(await background(page.locator("body")), dark);
+    // It is remembered, and there before the app starts.
+    await visit(page, "/receipts/new");
+    assert.equal(await background(page.locator("body")), dark);
+    await field(page, "Customer").waitFor();
+    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute("content"), "#0f1716");
+    const paper = page.locator('[data-theme="light"] > div').first();
+    assert.equal(await background(paper), light);
+    await visit(page, "/settings");
+    await option("Light mode").click();
+    assert.equal(await background(page.locator("body")), light);
+  },
+
   async "issues an invoice, shares it and gets paid"({ browser, page }) {
     await firstInvoice(page);
     await page.getByRole("heading", { name: "INV-00001", level: 1 }).waitFor();

@@ -19,20 +19,20 @@ export function VoiceBar({ voice, hint }: { voice: VoiceNote; hint: string }) {
   return (
     <View style={styles.frame}>
       <View style={styles.bar} role="group" aria-label={v.button}>
-        <IconButton icon="x" label={v.cancel} tint={color.surface} onPress={voice.cancel} dark />
+        <IconButton icon="x" label={v.cancel} tint={color.onDark} onPress={voice.cancel} dark />
         {phase === "recording" ? (
           <Waves level={voice.level} />
         ) : (
           <View style={styles.status}>
             <ActivityIndicator size="small" color={color.sun} />
-            <Text variant="strong" tone="inverse" live>
+            <Text variant="strong" tone="onDark" live>
               {phase === "working" ? v.working : v.starting}
             </Text>
           </View>
         )}
         {phase === "recording" ? (
           <Pressable role="button" aria-label={v.send} onPress={voice.send} style={styles.send}>
-            <Icon name="arrow-up" size={22} />
+            <Icon name="arrow-up" size={22} tint={color.onSun} />
           </Pressable>
         ) : null}
       </View>
@@ -59,7 +59,7 @@ function Waves({ level }: { level: () => number }) {
   return (
     <>
       <View style={styles.dot} />
-      <Text variant="strong" tone="inverse" style={styles.time}>
+      <Text variant="strong" tone="onDark" style={styles.time}>
         {time}
       </Text>
       <View style={styles.waves} aria-hidden>
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
     paddingHorizontal: space.sm,
     borderRadius: radius.pill,
-    backgroundColor: color.ink,
+    backgroundColor: color.panel,
   },
   status: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.sm },
   dot: { width: 9, height: 9, borderRadius: radius.pill, backgroundColor: "#FF6B5E" },

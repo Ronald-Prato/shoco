@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
   pairs: { alignSelf: "stretch" },
   half: { flexGrow: 1, flexBasis: "45%", alignItems: "center" },
   segmentSelected: {
-    backgroundColor: color.surface,
+    backgroundColor: color.thumb,
     boxShadow: "0 1px 2px rgba(19, 33, 30, 0.12)",
   },
   chips: { flexDirection: "row", flexWrap: "wrap", flexShrink: 1, gap: 5 },

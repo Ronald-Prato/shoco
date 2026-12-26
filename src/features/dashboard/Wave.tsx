@@ -19,7 +19,7 @@ export function Wave() {
       <Path
         d={EDGE}
         fill="none"
-        stroke={color.surface}
+        stroke={color.mistEdge}
         strokeWidth={3}
         vectorEffect="non-scaling-stroke"
       />

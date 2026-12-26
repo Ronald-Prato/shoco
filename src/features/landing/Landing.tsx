@@ -43,7 +43,7 @@ export function Landing() {
             {t.landing.points.map((point) => (
               <View key={point.title} style={styles.point}>
                 <View style={styles.check}>
-                  <Icon name="check" size={14} />
+                  <Icon name="check" size={14} tint={color.onSun} />
                 </View>
                 <View style={styles.pointText}>
                   <Text variant="strong">{point.title}</Text>

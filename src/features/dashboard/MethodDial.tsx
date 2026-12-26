@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: radius.pill,
     backgroundColor: color.mistCard,
-    boxShadow: "inset 0 1px 0 #FFFFFF, 0 8px 20px rgba(20, 52, 86, 0.16)",
+    boxShadow: `inset 0 1px 0 ${color.mistShine}, 0 8px 20px rgba(20, 52, 86, 0.16)`,
   },
   share: { fontFamily: font.bold, fontSize: 32, lineHeight: 38, letterSpacing: -0.6 },
   legend: { flexGrow: 1, flexShrink: 1, flexBasis: 290, minWidth: 0 },

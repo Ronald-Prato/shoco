@@ -43,7 +43,7 @@ export function SaveBar<Value extends object>({
         <ConflictNotice form={form} names={names} />
       ) : (
         <View style={styles.bar}>
-          <Text variant="strong" tone="inverse" style={styles.text} live>
+          <Text variant="strong" tone="onDark" style={styles.text} live>
             {late ? t.common.late : s.unsaved}
           </Text>
           <View style={styles.actions}>
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
     padding: space.md,
     paddingLeft: space.lg,
     borderRadius: radius.md + 2,
-    backgroundColor: color.ink,
+    backgroundColor: color.panel,
   },
   text: { flexShrink: 1 },
   actions: { flexDirection: "row", gap: space.sm, marginLeft: "auto" },

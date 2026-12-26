@@ -53,7 +53,7 @@ export function DashboardScreen() {
                 <Text style={styles.quiet} lines={1}>
                   {issuer.tradeName ?? issuer.legalName}
                 </Text>
-                <Text variant="title" level={1} tone="inverse">
+                <Text variant="title" level={1} tone="onDark">
                   {d.title}
                 </Text>
               </View>
@@ -62,8 +62,8 @@ export function DashboardScreen() {
                   {(state: WebState) => (
                     <>
                       {state.hovered ? <View style={styles.hover} /> : null}
-                      <Icon name="download" tint={color.surface} />
-                      <Text variant="label" tone="inverse">
+                      <Icon name="download" tint={color.onDark} />
+                      <Text variant="label" tone="onDark">
                         {t.history.open}
                       </Text>
                     </>
@@ -73,7 +73,7 @@ export function DashboardScreen() {
             </View>
             {none ? (
               <View style={styles.empty}>
-                <Text variant="heading" tone="inverse" align="center" level={2}>
+                <Text variant="heading" tone="onDark" align="center" level={2}>
                   {d.emptyTitle}
                 </Text>
                 <Text align="center" style={[styles.quiet, styles.emptyText]}>
@@ -106,7 +106,7 @@ export function DashboardScreen() {
               </>
             ) : (
               <View style={styles.loading} role="status" aria-label={t.common.loading}>
-                <ActivityIndicator color={color.surface} />
+                <ActivityIndicator color={color.onDark} />
               </View>
             )}
           </View>
@@ -171,7 +171,7 @@ function Overview({ sales }: { sales: Sales }) {
     <>
       <View>
         <Text style={styles.quiet}>{d.sold}</Text>
-        <Headline tone="inverse">{money(total.cents)}</Headline>
+        <Headline tone="onDark">{money(total.cents)}</Headline>
         <View style={styles.comparison}>
           <Change now={total.cents} before={earlier.cents} />
           <Text variant="small" style={styles.quiet}>
@@ -192,12 +192,12 @@ function Overview({ sales }: { sales: Sales }) {
             <Text variant="small" style={styles.quiet}>
               {d.bestDay}
             </Text>
-            <Text variant="strong" tone="inverse" lines={1}>
+            <Text variant="strong" tone="onDark" lines={1}>
               {best ? dayName(best.day) : "–"}
             </Text>
           </View>
           <View style={styles.divider} />
-          <Text variant="heading" tone="inverse">
+          <Text variant="heading" tone="onDark">
             {money(best?.cents ?? 0)}
           </Text>
         </View>
@@ -217,7 +217,7 @@ function Tile({ label, change, children }: { label: string; change: ReactNode; c
       <Text variant="small" style={styles.quiet} lines={1}>
         {label}
       </Text>
-      <Headline variant="title" tone="inverse">
+      <Headline variant="title" tone="onDark">
         {children}
       </Headline>
       {change}
@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     borderRadius: radius.pill,
   },
-  periodChosen: { backgroundColor: color.surface },
+  periodChosen: { backgroundColor: color.onDark },
   overview: { gap: space.lg },
   stale: { opacity: 0.55 },
   comparison: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space.sm },

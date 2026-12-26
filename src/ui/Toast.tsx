@@ -65,7 +65,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               name={toast.tone === "ok" ? "circle-check" : "circle-alert"}
               tint={toast.tone === "ok" ? color.sun : "#FFB4AB"}
             />
-            <Text variant="strong" tone="inverse" style={styles.text}>
+            <Text variant="strong" tone="onDark" style={styles.text}>
               {toast.text}
             </Text>
           </View>
@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.md,
     paddingHorizontal: space.lg,
     borderRadius: radius.md,
-    backgroundColor: color.ink,
+    backgroundColor: color.panel,
     boxShadow: "0 12px 32px rgba(19, 33, 30, 0.24)",
   },
   text: { flexShrink: 1 },

@@ -17,7 +17,7 @@ import { List, ListRow } from "@/ui/List";
 import { Page } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { TextLink } from "@/ui/TextLink";
-import { color, radius, space } from "@/ui/theme";
+import { alwaysLight, color, radius, space } from "@/ui/theme";
 
 import { CollectedChart } from "./CollectedChart";
 
@@ -63,13 +63,13 @@ function Summary({ overview }: { overview: Overview }) {
       <View style={[styles.outstanding, wide && styles.column]}>
         <View>
           <Text style={styles.onInk}>{t.home.outstanding}</Text>
-          <Headline tone="inverse">{money(overview.outstandingCents)}</Headline>
+          <Headline tone="onDark">{money(overview.outstandingCents)}</Headline>
           <Text style={styles.onInk}>
             {overview.openCount > 0 ? t.home.openInvoices(overview.openCount) : t.home.nothingOpen}
           </Text>
         </View>
         {overview.overdueCount > 0 ? (
-          <View style={styles.overdue}>
+          <View {...alwaysLight} style={styles.overdue}>
             <View style={styles.flex}>
               <Text variant="strong">{t.home.overdue(overview.overdueCount)}</Text>
               <Text variant="small">{money(overview.overdueCents)}</Text>
@@ -84,7 +84,7 @@ function Summary({ overview }: { overview: Overview }) {
         ) : null}
         <View style={styles.tax}>
           <View style={styles.flex}>
-            <Text variant="strong" tone="inverse">
+            <Text variant="strong" tone="onDark">
               {t.home.nextReturn(formatMonth(nextReturn.month, locale))}
             </Text>
             <Text variant="small" style={styles.onInk}>
@@ -186,9 +186,9 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     padding: space.xl,
     borderRadius: radius.lg,
-    backgroundColor: color.ink,
+    backgroundColor: color.panel,
   },
-  onInk: { color: "#B9C8C4" },
+  onInk: { color: color.panelMuted },
   overdue: {
     flexDirection: "row",
     alignItems: "center",
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
     gap: space.md,
     paddingTop: space.lg,
     borderTopWidth: 1,
-    borderTopColor: "#31423E",
+    borderTopColor: color.panelLine,
   },
   collected: {
     gap: space.lg,

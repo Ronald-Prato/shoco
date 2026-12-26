@@ -149,7 +149,7 @@ export function TrendChart({
                 aria-hidden
                 style={[styles.pill, { left: Math.min(Math.max(0, x - PILL / 2), width - PILL) }]}
               >
-                <Text variant="strong" tone="inverse" align="center" lines={1}>
+                <Text variant="strong" tone="onDark" align="center" lines={1}>
                   {money(chosen.cents)}
                 </Text>
                 <Text align="center" lines={1} style={styles.when}>
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   label: { ...small, position: "absolute", bottom: 0, width: 60, color: color.nightMuted },
-  labelShown: { color: color.surface, fontFamily: font.bold },
+  labelShown: { color: color.onDark, fontFamily: font.bold },
   pill: {
     position: "absolute",
     top: 0,

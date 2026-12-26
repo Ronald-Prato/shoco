@@ -1,9 +1,12 @@
+import "@/ui/colors.css";
 import "@/global.css";
 import { useFonts } from "expo-font";
 import { type ErrorBoundaryProps, Slot } from "expo-router";
+import { useEffect } from "react";
 import { View } from "react-native";
 import { ForgetUnsent } from "@/features/session/ForgetUnsent";
 import { I18nProvider, useI18n } from "@/i18n";
+import { paintBrowserBar } from "@/lib/appearance";
 import { BackendProvider } from "@/lib/convex";
 import { Button } from "@/ui/Button";
 import { EmptyState } from "@/ui/Feedback";
@@ -31,6 +34,7 @@ export default function RootLayout() {
     [font.monoMedium]: monoMedium,
     [font.monoBold]: monoBold,
   });
+  useEffect(paintBrowserBar, []);
   if (!loaded && !error) return null;
   return (
     <I18nProvider>

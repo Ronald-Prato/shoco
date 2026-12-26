@@ -40,6 +40,6 @@ const styles = StyleSheet.create({
     padding: space.xl - 4,
     borderRadius: radius.xl,
     backgroundColor: color.mistCard,
-    boxShadow: "inset 0 1px 0 #FFFFFF, 0 14px 34px rgba(20, 52, 86, 0.10)",
+    boxShadow: `inset 0 1px 0 ${color.mistShine}, 0 14px 34px rgba(20, 52, 86, 0.10)`,
   },
 });
