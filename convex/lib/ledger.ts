@@ -103,49 +103,60 @@ type NewEntry = Pick<
 > &
   Partial<Pick<Doc<"payments">, "creditedCents" | "creditedTaxableCents">>;
 
-/** Adds a payment, a refund or a credit note to an issued invoice. */
-export async function addEntry(
+/** Every entry of an invoice, oldest first. */
+export async function listEntries(
+  ctx: QueryCtx,
+  invoiceId: Id<"invoices">,
+): Promise<Doc<"payments">[]> {
+  const entries = await ctx.db
+    .query("payments")
+    .withIndex("by_invoice_date", (q) => q.eq("invoiceId", invoiceId))
+    .take(MAX_ENTRIES + 1);
+  if (entries.length > MAX_ENTRIES) fail("tooManyPayments");
+  return entries;
+}
+
+/** Adds payments, refunds or credit notes to an issued invoice. */
+export async function addEntries(
   ctx: MutationCtx,
   invoice: Doc<"invoices">,
-  entry: NewEntry,
+  entries: readonly NewEntry[],
 ): Promise<void> {
-  await ctx.db.insert("payments", {
-    creditedCents: 0,
-    creditedTaxableCents: 0,
-    ...entry,
-    companyId: invoice.companyId,
-    invoiceId: invoice._id,
-    saleMonth: monthOf(invoice.issueDate),
-    awgCents: 0,
-    awgTaxableCents: 0,
-  });
+  for (const entry of entries) {
+    await ctx.db.insert("payments", {
+      creditedCents: 0,
+      creditedTaxableCents: 0,
+      ...entry,
+      companyId: invoice.companyId,
+      invoiceId: invoice._id,
+      saleMonth: monthOf(invoice.issueDate),
+      awgCents: 0,
+      awgTaxableCents: 0,
+    });
+  }
   await settle(ctx, invoice);
 }
 
-export async function removeEntry(
+export async function removeEntries(
   ctx: MutationCtx,
   invoice: Doc<"invoices">,
-  entry: Doc<"payments">,
+  entries: readonly Doc<"payments">[],
 ): Promise<void> {
-  await ctx.db.delete("payments", entry._id);
-  await settle(ctx, invoice, entry);
+  for (const { _id } of entries) await ctx.db.delete("payments", _id);
+  await settle(ctx, invoice, entries);
 }
 
 /**
- * Brings an invoice, its entries and the months up to date after an entry came or
+ * Brings an invoice, its entries and the months up to date after entries came or
  * went. An entry with an old date also changes what the later ones collected.
  */
 async function settle(
   ctx: MutationCtx,
   invoice: Doc<"invoices">,
-  removed?: Doc<"payments">,
+  removed: readonly Doc<"payments">[] = [],
 ): Promise<void> {
-  const entries = await ctx.db
-    .query("payments")
-    .withIndex("by_invoice_date", (q) => q.eq("invoiceId", invoice._id))
-    .take(MAX_ENTRIES + 1);
-  if (entries.length > MAX_ENTRIES) fail("tooManyPayments");
-  if (hasEarlyRefund(entries)) fail(removed ? "refundedPayment" : "refundTooEarly");
+  const entries = await listEntries(ctx, invoice._id);
+  if (hasEarlyRefund(entries)) fail(removed.length > 0 ? "refundedPayment" : "refundTooEarly");
   const { totalCents, taxableCents } = invoice.totals;
   const { moves, ...settlement } = settleEntries(
     { totalCents, taxableCents, awgRate: invoice.awgRate },
@@ -160,7 +171,7 @@ async function settle(
       awgTaxableCents: sum.awgTaxableCents + awgTaxableCents,
     });
   };
-  if (removed) addMove(removed.date, -removed.awgCents, -removed.awgTaxableCents);
+  for (const entry of removed) addMove(entry.date, -entry.awgCents, -entry.awgTaxableCents);
   for (const [index, entry] of entries.entries()) {
     const move = moves[index]!;
     const awgCents = move.awgCents - entry.awgCents;

@@ -569,32 +569,36 @@ export const flows = {
     assert.equal(await button(page, "Record the prepayment").count(), 0);
   },
 
-  async "corrects an invoice that did not mention an advance payment"({ page }) {
+  async "replaces an invoice that is wrong about its advance payment"({ page }) {
     await firstInvoice(page);
-    await button(page, "Record payment").click();
     const dialog = page.getByRole("dialog");
+    await button(page, "Record payment").click();
     await field(dialog, "Amount").fill("300");
     await field(dialog, "Date received").fill("2026-12-01");
     await dialog.getByText("INV-00001 does not say that you were paid on 1 Dec 2026").waitFor();
     await button(dialog, "Correct the invoice").click();
-    await page.getByText("Step 1 of 2").waitFor();
-    // Only a part of it would leave the rest charged twice.
-    await field(page, "Price, line 1").fill("100");
-    await button(page, "Issue credit note").click();
-    await page.getByRole("alert").getByText("has to cancel all of it: AWG 2,150.00").waitFor();
-    await field(page, "Price, line 1").fill("1850");
-    await button(page, "Issue credit note").click();
-    await button(page.getByRole("dialog"), "Issue credit note").click();
-    await page.getByText("Step 2 of 2. CN-00001 is issued").waitFor();
-    await page.getByRole("heading", { name: "Invoice draft", level: 1 }).waitFor();
-    assert.equal(await field(page, "Prepayment date").inputValue(), "2026-12-01");
-    await issue(page);
-    await page.getByRole("heading", { name: "INV-00002", level: 1 }).waitFor();
-    await button(page, "Record the prepayment").click();
-    assert.equal(await field(dialog, "Date received").inputValue(), "2026-12-01");
-    assert.equal(await field(dialog, "Amount").inputValue(), "300.00");
-    assert.equal(await button(dialog, "Correct the invoice").count(), 0);
+    await dialog.getByText("Credit note CN-00001 cancels all of INV-00001").waitFor();
+    // Changing one's mind loses nothing that was typed.
+    await button(dialog, "Cancel").click();
+    assert.equal(await field(dialog, "Amount").inputValue(), "300");
     await button(dialog, "Record payment").click();
+    await dialog.waitFor({ state: "detached" });
+    // It still says so once it is paid, and the payment comes along.
+    await page.getByText("INV-00001 does not say that you were paid on 1 Dec 2026").waitFor();
+    const old = page.url();
+    await button(page, "Correct the invoice").click();
+    await dialog.getByText("says that you were paid on 1 Dec 2026").waitFor();
+    await button(dialog, "Replace the invoice").click();
+    await page.getByRole("heading", { name: "INV-00002", level: 1 }).waitFor();
+    await page.getByText("INV-00002 is ready").waitFor();
+    await page.getByText("AWG 1,850.00").first().waitFor();
+    assert.equal(await button(page, "Correct the invoice").count(), 0);
+    await page.goto(old);
+    await page.getByRole("link", { name: "Replaced by INV-00002" }).waitFor();
+    assert.equal(await page.getByText("INV-00001 is ready").count(), 0);
+    assert.equal(await button(page, "Record payment").count(), 0);
+    await visit(page, "/home");
+    await page.getByText("1 open invoice").waitFor();
     await page.getByText("AWG 1,850.00").first().waitFor();
   },
 
@@ -646,15 +650,20 @@ export const flows = {
     // Half a date is never taken for none.
     await dueDate.focus();
     await page.keyboard.press("Delete");
-    await button(page, "Issue invoice").click();
-    await page.getByText("Complete this date or clear it").waitFor();
-    assert.equal(await page.getByRole("dialog").count(), 0);
+    // Said at once, but not as an error while it is being typed.
+    await page.getByText("Not saved · Complete this date or clear it").waitFor();
+    const unfinished = page.getByText("Complete this date or clear it", { exact: true });
+    assert.equal(await unfinished.count(), 0);
+    assert.equal(await button(page, "14 days").count(), 1);
     // Not even after reloading, when the browser shows nothing of it.
     await page.reload();
-    await page.getByText("Complete this date or clear it").waitFor();
+    await unfinished.waitFor();
+    await button(page, "Issue invoice").click();
+    await page.getByRole("alert").waitFor();
+    assert.equal(await page.getByRole("dialog").count(), 0);
     await dueDate.focus();
     await dueDate.blur();
-    await page.getByText("Complete this date or clear it").waitFor({ state: "detached" });
+    await unfinished.waitFor({ state: "detached" });
     await dueDate.fill("2026-12-24");
 
     await field(page, "Delivery date").fill("2026-10-10");

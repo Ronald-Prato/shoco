@@ -3,27 +3,30 @@ import { v } from "convex/values";
 import { monthOf, todayInAruba } from "../shared/dates";
 import { vPaymentMethod } from "../shared/invoice/model";
 import { balanceOf } from "../shared/invoice/totals";
-import { LIMITS } from "../shared/limits";
-import { MAX_CENTS } from "../shared/money";
 import { saleMonthsOn } from "../shared/tax";
 import { fail } from "./lib/errors";
 import { companyMutation, companyQuery, getOwned } from "./lib/functions";
 import * as input from "./lib/input";
-import { addEntry, removeEntry } from "./lib/ledger";
+import { addEntries, removeEntries } from "./lib/ledger";
+
+/** What a person says about money that came or went. */
+export const vReceived = v.object({
+  requestId: v.string(),
+  amountCents: v.number(),
+  date: v.string(),
+  method: vPaymentMethod,
+  reference: v.optional(v.string()),
+});
 
 /** A payment lowers what the customer owes. A refund returns what was paid in excess. */
 export const record = companyMutation({
   args: {
+    ...vReceived.fields,
     invoiceId: v.id("invoices"),
-    requestId: v.string(),
     kind: v.union(v.literal("payment"), v.literal("refund")),
-    amountCents: v.number(),
-    date: v.string(),
-    method: vPaymentMethod,
-    reference: v.optional(v.string()),
   },
   returns: v.null(),
-  handler: async (ctx, args) => {
+  handler: async (ctx, { invoiceId, kind, ...args }) => {
     const companyId = ctx.company._id;
     const requestId = input.clientKey(args.requestId);
     const repeated = await ctx.db
@@ -32,32 +35,25 @@ export const record = companyMutation({
       .unique();
     if (repeated) return null;
 
-    const invoice = await getOwned(ctx, "invoices", args.invoiceId);
+    const invoice = await getOwned(ctx, "invoices", invoiceId);
     if (invoice.kind !== "invoice" || !invoice.number) fail("notIssued");
-    const amount = input.integer(args.amountCents, "amount", 1, MAX_CENTS);
-    if (input.date(args.date, "date") > todayInAruba(Date.now())) fail("invalidInput", "date");
-
     const balance = balanceOf({
       totalCents: invoice.totals.totalCents,
       paidCents: invoice.paidCents,
       creditedCents: invoice.creditedCents,
     });
-    if (amount > (args.kind === "refund" ? -balance : balance)) fail("paymentTooLarge");
-
-    await addEntry(ctx, invoice, {
-      requestId,
-      kind: args.kind,
-      date: args.date,
-      amountCents: args.kind === "refund" ? -amount : amount,
-      method: args.method,
-      reference: input.optional(args.reference, "reference", LIMITS.reference),
+    const sign = kind === "refund" ? -1 : 1;
+    const entry = input.payment(args, {
+      today: todayInAruba(Date.now()),
+      left: sign * balance,
     });
+    await addEntries(ctx, invoice, [{ ...entry, kind, amountCents: sign * entry.amountCents }]);
     await ctx.db.insert("events", {
       companyId,
       invoiceId: invoice._id,
       userId: ctx.userId,
-      type: args.kind,
-      amountCents: amount,
+      type: kind,
+      amountCents: entry.amountCents,
     });
     return null;
   },
@@ -71,7 +67,7 @@ export const remove = companyMutation({
     const payment = await getOwned(ctx, "payments", id);
     if (payment.kind === "credit") fail("invalidInput", "kind");
     const invoice = await getOwned(ctx, "invoices", payment.invoiceId);
-    await removeEntry(ctx, invoice, payment);
+    await removeEntries(ctx, invoice, [payment]);
     await ctx.db.insert("events", {
       companyId: ctx.company._id,
       invoiceId: invoice._id,

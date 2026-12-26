@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { addDays } from "@shared/dates";
 import { sampleDocument } from "@shared/invoice/fixture";
+import { awgRateOf } from "@shared/invoice/model";
 import { formatNumber } from "@shared/invoice/totals";
 import { InvoicePreview } from "@/features/invoices/InvoicePreview";
 import { useI18n } from "@/i18n";
@@ -27,6 +28,8 @@ export function SamplePreview({
         supplyDate: today,
         dueDate: addDays(today, invoicing.termsDays),
         language: invoicing.language,
+        currency: invoicing.currency,
+        awgRate: awgRateOf(invoicing.currency),
         paymentInstructions: invoicing.paymentInstructions,
         footer: invoicing.footer,
       }),

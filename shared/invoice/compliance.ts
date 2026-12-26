@@ -148,16 +148,14 @@ export function checkDocument(
 }
 
 /**
- * Whether money was received before the date of an issued invoice that does not say so.
- * There is room for one date: once that advance is recorded, more of them are fine.
+ * Whether an issued invoice is wrong about when it was first paid. One paid before its
+ * date has to show that day, and there is room for one: the earliest.
  */
-export function omitsAdvance(
-  invoice: Pick<InvoiceDocument, "issueDate" | "prepaidDate"> & { paidCents: number },
-  receivedOn: string,
+export function misstatesAdvance(
+  { issueDate, prepaidDate }: Pick<InvoiceDocument, "issueDate" | "prepaidDate">,
+  firstPaidOn: string,
 ): boolean {
-  const { issueDate, prepaidDate, paidCents } = invoice;
-  if (!isIsoDate(receivedOn) || receivedOn >= issueDate) return false;
-  return !prepaidDate || (paidCents === 0 && receivedOn !== prepaidDate);
+  return firstPaidOn !== prepaidDate && (Boolean(prepaidDate) || firstPaidOn < issueDate);
 }
 
 export function blockers(findings: readonly Finding[]): Finding[] {

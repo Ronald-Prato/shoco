@@ -90,7 +90,12 @@ function Summary({ overview }: { overview: Overview }) {
             <Text variant="small" style={styles.onInk}>
               {nextReturn.regime === "small"
                 ? t.home.exempt
-                : `${money(nextReturn.tax.total)} · ${t.home.dueBy(formatDate(nextReturn.deadline, locale))}`}
+                : [
+                    nextReturn.tax && money(nextReturn.tax.total),
+                    t.home.dueBy(formatDate(nextReturn.deadline, locale)),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
             </Text>
           </View>
           {nextReturn.regime === "small" ? null : (
@@ -118,58 +123,52 @@ function Summary({ overview }: { overview: Overview }) {
   );
 }
 
+/** Before the first invoice. Nothing else is needed to make it, so it comes first. */
+const PREPARE = [
+  { key: "startClients", icon: "users", href: "/clients" },
+  { key: "startItems", icon: "package", href: "/items" },
+  {
+    key: "startDesign",
+    icon: "settings",
+    href: { pathname: "/settings", params: { section: "design" } },
+  },
+] as const;
+
 function FirstSteps() {
   const { t } = useI18n();
   const wide = useWide();
   const { logo, branding } = useCompany();
-  const clients = useQuery(api.clients.list, {
-    search: "",
-    archived: false,
-    paginationOpts: { numItems: 1, cursor: null },
-  });
-  const steps = [
-    {
-      label: t.home.startDesign,
-      done: logo !== null,
-      href: { pathname: "/settings", params: { section: "design" } },
-    },
-    { label: t.home.startClient, done: Boolean(clients?.page.length), href: "/clients" },
-    { label: t.home.startInvoice, done: false, href: "/editor/new" },
-  ] as const;
-  const list = (
-    <View style={[styles.block, wide && styles.column]}>
-      <Text variant="heading" level={2}>
-        {t.home.startTitle}
-      </Text>
-      <List label={t.home.startTitle}>
-        {steps.map(({ label, done, href }, index) => (
-          <ListRow key={label} href={href}>
-            <View style={[styles.step, done && styles.stepDone]}>
-              {done ? (
-                <Icon name="check" size={16} tint={color.surface} />
-              ) : (
-                <Text variant="label">{index + 1}</Text>
-              )}
-            </View>
-            <Text variant="strong" tone={done ? "muted" : "ink"} style={styles.flex}>
-              {label}
-            </Text>
-            {done ? (
-              <Text variant="small" tone="muted">
-                {t.home.done}
-              </Text>
-            ) : (
+  const start = (
+    <View style={[styles.stack, wide && styles.column]}>
+      <View style={styles.first}>
+        <View style={styles.firstText}>
+          <Text variant="title" level={2}>
+            {t.home.startTitle}
+          </Text>
+          <Text>{t.home.startText}</Text>
+        </View>
+        <Button icon="plus" label={t.home.startInvoice} href="/editor/new" />
+      </View>
+      <View style={styles.block}>
+        <Text variant="label" tone="muted">
+          {t.home.startOther}
+        </Text>
+        <List label={t.home.startOther}>
+          {PREPARE.map(({ key, icon, href }) => (
+            <ListRow key={key} href={href}>
+              <Icon name={icon} tint={color.sea} />
+              <Text style={styles.flex}>{t.home[key]}</Text>
               <Icon name="chevron-right" tint={color.faint} />
-            )}
-          </ListRow>
-        ))}
-      </List>
+            </ListRow>
+          ))}
+        </List>
+      </View>
     </View>
   );
-  if (!wide) return list;
+  if (!wide) return start;
   return (
     <View style={styles.columns}>
-      {list}
+      {start}
       <View style={[styles.column, styles.sample]}>
         <SamplePreview design={{ branding, logo }} />
       </View>
@@ -224,13 +223,12 @@ const styles = StyleSheet.create({
   },
   block: { gap: space.md },
   blockHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  step: {
-    width: 30,
-    height: 30,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: color.sunSoft,
+  first: {
+    gap: space.xl,
+    alignItems: "flex-start",
+    padding: space.xl,
+    borderRadius: radius.lg,
+    backgroundColor: color.seaSoft,
   },
-  stepDone: { backgroundColor: color.sea },
+  firstText: { gap: space.xs },
 });

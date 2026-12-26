@@ -50,17 +50,21 @@ function Frame({
   text,
   step,
   actions,
+  aside,
   children,
 }: {
   title: string;
   text: string;
   step?: number;
-  /** Always in sight under the content: the way back and the way on. */
+  /** The way back and the way on: right under the content, or always in sight on a phone. */
   actions: React.ReactNode;
+  /** Next to the content, or under it on a phone. */
+  aside?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
+  const wide = useWide();
   return (
     <View style={styles.flex}>
       <ScrollView style={styles.flex} contentContainerStyle={styles.page}>
@@ -91,21 +95,35 @@ function Frame({
             </Text>
             <Text tone="muted">{text}</Text>
           </View>
-          {children}
+          <View style={wide && aside ? styles.columns : styles.stack}>
+            <View style={[styles.stack, wide && (aside ? styles.flex : styles.form)]}>
+              {children}
+              {wide ? <View style={styles.actions}>{actions}</View> : null}
+            </View>
+            {aside ? <View style={[styles.preview, wide && styles.flex]}>{aside}</View> : null}
+          </View>
         </View>
       </ScrollView>
-      <View style={[styles.footer, { paddingBottom: Math.max(space.md, insets.bottom) }]}>
-        <View style={styles.actions}>{actions}</View>
-      </View>
+      {wide ? null : (
+        <View
+          style={[
+            styles.actions,
+            styles.footer,
+            { paddingBottom: Math.max(space.md, insets.bottom) },
+          ]}
+        >
+          {actions}
+        </View>
+      )}
     </View>
   );
 }
 
-/** The button that goes on: on the right, or as wide as it can be on a phone. */
+/** The button that goes on, as wide as it can be on a phone. */
 function Forward(props: ComponentProps<typeof Button>) {
   const wide = useWide();
   return (
-    <View style={wide ? styles.forwardWide : styles.flex}>
+    <View style={wide ? styles.forward : styles.flex}>
       <Button {...props} />
     </View>
   );
@@ -212,30 +230,28 @@ function Question({
         </>
       }
     >
-      <View style={styles.form}>
-        <IssuerForm
-          value={issuer}
-          onChange={(issuer) => setAnswers({ issuer, accepted })}
-          showErrors={attempted}
-          fields={fields}
-          focusFirst={index > 0}
-          onSubmit={next}
-        />
-        {last ? (
-          <View style={styles.accept}>
-            <AcceptTerms
-              checked={accepted}
-              invalid={attempted && !accepted}
-              onChange={(accepted) => setAnswers({ issuer, accepted })}
-            />
-            {attempted && !accepted ? (
-              <Text variant="small" tone="danger" live>
-                {t.welcome.mustAccept}
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
-      </View>
+      <IssuerForm
+        value={issuer}
+        onChange={(issuer) => setAnswers({ issuer, accepted })}
+        showErrors={attempted}
+        fields={fields}
+        focusFirst={index > 0}
+        onSubmit={next}
+      />
+      {last ? (
+        <View style={styles.accept}>
+          <AcceptTerms
+            checked={accepted}
+            invalid={attempted && !accepted}
+            onChange={(accepted) => setAnswers({ issuer, accepted })}
+          />
+          {attempted && !accepted ? (
+            <Text variant="small" tone="danger" live>
+              {t.welcome.mustAccept}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
     </Frame>
   );
 }
@@ -265,7 +281,6 @@ function NewTerms() {
 function DesignStep() {
   const { t } = useI18n();
   const router = useRouter();
-  const wide = useWide();
   const { saved, save } = useDesign();
   const [design, setDesign] = useState(saved);
   const [finish, busy] = useTask(async () => {
@@ -279,7 +294,7 @@ function DesignStep() {
       step={STEPS}
       actions={
         <>
-          <Button kind="ghost" label={t.welcome.skip} href="/home" />
+          <Button kind="secondary" label={t.welcome.skip} href="/home" />
           <Forward
             label={t.welcome.finish}
             onPress={finish}
@@ -288,15 +303,9 @@ function DesignStep() {
           />
         </>
       }
+      aside={<SamplePreview design={design} />}
     >
-      <View style={wide ? styles.columns : styles.stack}>
-        <View style={wide ? styles.column : styles.stack}>
-          <LogoAndColor value={design} onChange={setDesign} />
-        </View>
-        <View style={[styles.preview, wide && styles.flex]}>
-          <SamplePreview design={design} />
-        </View>
-      </View>
+      <LogoAndColor value={design} onChange={setDesign} />
     </Frame>
   );
 }
@@ -311,7 +320,7 @@ const styles = StyleSheet.create({
   bars: { flexDirection: "row", gap: space.xs },
   bar: { flex: 1, height: 4, borderRadius: radius.pill, backgroundColor: color.sunken },
   barDone: { backgroundColor: color.sea },
-  form: { maxWidth: 640, gap: space.xl },
+  form: { maxWidth: 640 },
   accept: { gap: space.sm },
   footer: {
     paddingTop: space.md,
@@ -320,17 +329,10 @@ const styles = StyleSheet.create({
     borderTopColor: color.line,
     backgroundColor: color.surface,
   },
-  actions: {
-    flexDirection: "row",
-    gap: space.sm,
-    width: "100%",
-    maxWidth: 1120 - 2 * space.xl,
-    alignSelf: "center",
-  },
-  forwardWide: { marginLeft: "auto", minWidth: 160 },
+  actions: { flexDirection: "row", gap: space.sm },
+  forward: { minWidth: 160 },
   columns: { flexDirection: "row", gap: 56 },
   stack: { gap: space.xxl },
-  column: { flex: 1, gap: space.xxl },
   flex: { flex: 1 },
   preview: { padding: space.xl, backgroundColor: color.canvas, borderRadius: 16 },
 });
