@@ -18,10 +18,12 @@ export const APP_ERROR_CODES = [
   "refundTooEarly",
   "tooManyPayments",
   "paymentsChanged",
+  "detailsChanged",
   "numberTaken",
   "linkChanged",
   "invalidImage",
   "tooFast",
+  "offline",
   "testSignInDisabled",
 ] as const;
 

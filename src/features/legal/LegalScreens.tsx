@@ -2,7 +2,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { formatDate } from "@shared/dates";
 import { LEGAL_REVIEWED, TERMS_VERSION } from "@shared/legal";
 import { LanguageSwitch } from "@/features/shell/LanguageSwitch";
-import { type Locale, useI18n } from "@/i18n";
+import { type Dictionary, type Locale, useI18n } from "@/i18n";
 import { saveFile } from "@/lib/browser";
 import { Button } from "@/ui/Button";
 import { Notice } from "@/ui/Feedback";
@@ -22,29 +22,46 @@ const PRIVACY: Record<Locale, LegalText> = { en: privacyEn, es: privacyEs };
 
 export function TermsScreen() {
   const { t, locale } = useI18n();
-  return <LegalPage text={TERMS[locale]} other={{ href: "/privacy", label: t.landing.privacy }} />;
+  return (
+    <LegalPage
+      name="terms"
+      text={TERMS[locale]}
+      other={{ href: "/privacy", label: t.landing.privacy }}
+    />
+  );
 }
 
 export function PrivacyScreen() {
   const { t, locale } = useI18n();
-  return <LegalPage text={PRIVACY[locale]} other={{ href: "/terms", label: t.landing.terms }} />;
+  return (
+    <LegalPage
+      name="privacy"
+      text={PRIVACY[locale]}
+      other={{ href: "/terms", label: t.landing.terms }}
+    />
+  );
 }
 
 /** Article 6 of AB 2020 no. 157: the reader must be able to store the text. */
-function asPlainText(text: LegalText): string {
+function asPlainText(text: LegalText, locale: Locale, { legal }: Dictionary): string {
   const sections = text.sections.map(({ title, body }) => {
     const lines = body.map((part) =>
       typeof part === "string" ? part : part.map((entry) => `- ${entry}`).join("\n"),
     );
     return [title, ...lines].join("\n\n");
   });
-  return [text.title, TERMS_VERSION, text.intro, ...sections].join("\n\n\n");
+  const version = legal.updated(formatDate(TERMS_VERSION, locale));
+  const notice = LEGAL_REVIEWED ? [] : [legal.draftNotice];
+  return [text.title, version, ...notice, text.intro, ...sections].join("\n\n\n");
 }
 
 function LegalPage({
+  name,
   text,
   other,
 }: {
+  /** Of the file that keeps a copy. */
+  name: "terms" | "privacy";
   text: LegalText;
   other: { href: "/terms" | "/privacy"; label: string };
 }) {
@@ -96,8 +113,8 @@ function LegalPage({
             label={t.legal.save}
             onPress={() =>
               saveFile(
-                new Blob([asPlainText(text)], { type: "text/plain;charset=utf-8" }),
-                `shoco-${TERMS_VERSION}-${locale}.txt`,
+                new Blob([asPlainText(text, locale, t)], { type: "text/plain;charset=utf-8" }),
+                `shoco-${name}-${TERMS_VERSION}-${locale}.txt`,
               )
             }
           />

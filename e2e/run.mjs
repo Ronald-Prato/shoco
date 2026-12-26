@@ -23,7 +23,7 @@ async function runFlow([name, flow]) {
   const started = Date.now();
   const { page, context, problems } = await openPage(browser);
   try {
-    await flow({ browser, page });
+    await flow({ browser, page, problems });
     if (problems.length > 0) throw new Error(`Errors in the console:\n${problems.join("\n")}`);
     console.log(`✓ ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`);
     return true;

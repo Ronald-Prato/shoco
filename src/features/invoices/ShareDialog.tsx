@@ -1,4 +1,3 @@
-import { useMutation } from "convex/react";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { api } from "@convex/_generated/api";
@@ -9,6 +8,7 @@ import { useI18n } from "@/i18n";
 import { canShareFiles, copyText, openLink, shareFile } from "@/lib/browser";
 import { useTask } from "@/lib/hooks";
 import { newToken } from "@/lib/key";
+import { useMutation, useQueuedMutation } from "@/lib/online";
 import { Dialog } from "@/ui/Dialog";
 import { Icon, type IconName } from "@/ui/Icon";
 import { List, ListRow } from "@/ui/List";
@@ -31,7 +31,7 @@ export function ShareDialog({ invoiceId, shareToken, source, onClose }: Props) {
   const { t } = useI18n();
   const { notify, reportError } = useToast();
   const share = useMutation(api.invoices.share);
-  const recordHandoff = useMutation(api.invoices.recordHandoff);
+  const recordHandoff = useQueuedMutation(api.invoices.recordHandoff);
   const [fresh] = useState(newToken);
   const token = shareToken ?? fresh;
   const url = `${window.location.origin}/i/${token}`;
@@ -76,7 +76,7 @@ export function ShareDialog({ invoiceId, shareToken, source, onClose }: Props) {
   const activating = !shareToken && (copying || opening);
   const message = t.share.message(number, from, url);
   return (
-    <Dialog visible title={t.share.title} onClose={onClose}>
+    <Dialog visible title={t.share.title} onClose={onClose} busy={activating}>
       <List label={t.share.title}>
         <Option
           icon="message-circle"

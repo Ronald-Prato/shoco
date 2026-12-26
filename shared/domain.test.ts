@@ -11,6 +11,7 @@ import {
   parseMoney,
   parsePercent,
   parseQuantity,
+  tidy,
   QUANTITY_SCALE,
   toAwg,
   toInput,
@@ -72,11 +73,18 @@ describe("money", () => {
   ])("rejects %j", (input) => expect(parseMoney(input)).toBeNull());
 
   it("reads quantities and percentages", () => {
-    expect(parseQuantity("1.125")).toBe(1125);
-    expect(parseQuantity("2,5")).toBe(2500);
-    expect(parseQuantity("1,250.5")).toBe(1_250_500);
-    expect(parseQuantity("1.2345")).toBeNull();
-    expect(parseQuantity("1..5")).toBeNull();
+    expect(parseQuantity("1.125", "en")).toBe(1125);
+    expect(parseQuantity("2,5", "en")).toBe(2500);
+    expect(parseQuantity("1,250.5", "en")).toBe(1_250_500);
+    expect(parseQuantity("1.2345", "en")).toBeNull();
+    expect(parseQuantity("1..5", "en")).toBeNull();
+    // The same text is a thousand in one language and one in the other.
+    expect(parseQuantity("1.000", "es")).toBe(1_000_000);
+    expect(parseQuantity("1.000", "en")).toBe(1_000);
+    expect(parseQuantity("1,125", "es")).toBe(1_125);
+    expect(parseQuantity("1,125", "en")).toBe(1_125_000);
+    expect(tidy("1.000", parseMoney, (cents) => centsToInput(cents, "es"))).toBe("1000,00");
+    expect(tidy("1..5", parseMoney, (cents) => centsToInput(cents, "es"))).toBe("1..5");
     expect(parsePercent("12.5")).toBe(1250);
     expect(parsePercent("101")).toBeNull();
   });
@@ -92,7 +100,7 @@ describe("money", () => {
     expect(centsToInput(123_450, "en")).toBe("1234.50");
     expect(centsToInput(123_450, "es")).toBe("1234,50");
     expect(toInput(2_500, QUANTITY_SCALE, "es")).toBe("2,5");
-    expect(parseQuantity(toInput(1_234, QUANTITY_SCALE, "es"))).toBe(1_234);
+    expect(parseQuantity(toInput(1_234, QUANTITY_SCALE, "es"), "es")).toBe(1_234);
   });
 
   it("rounds half away from zero in both directions", () => {

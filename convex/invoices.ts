@@ -1,5 +1,6 @@
 import { paginationOptsValidator } from "convex/server";
 import { type Infer, v } from "convex/values";
+import { sameFields } from "../shared/changes";
 import { addDays, monthOf, todayInAruba } from "../shared/dates";
 import {
   blockers,
@@ -11,11 +12,14 @@ import { DOCUMENT_LABELS } from "../shared/invoice/labels";
 import { LIMITS } from "../shared/limits";
 import {
   awgRateOf,
+  type InvoiceDocument,
   type InvoiceStatus,
+  type Reviewed,
   vCurrency,
   vDocumentLanguage,
   vInvoiceStatus,
   vLine,
+  vReviewed,
 } from "../shared/invoice/model";
 import {
   balanceOf,
@@ -496,8 +500,23 @@ async function applyCredit(
   };
 }
 
+function wasReviewed(document: InvoiceDocument, reviewed: Reviewed): boolean {
+  const { number, footer = "" } = document;
+  return (
+    number === reviewed.number &&
+    footer === (reviewed.footer ?? "") &&
+    sameFields(document.issuer, reviewed.issuer) &&
+    sameFields(document.client, reviewed.client) &&
+    sameFields(document.branding, reviewed.branding)
+  );
+}
+
 /** Turns a draft into a legal document: checks it, numbers it and freezes it. */
-async function issueDraft(ctx: CompanyMutationCtx, id: Id<"invoices">): Promise<string> {
+async function issueDraft(
+  ctx: CompanyMutationCtx,
+  id: Id<"invoices">,
+  reviewed?: Reviewed,
+): Promise<string> {
   const { company } = ctx;
   const invoice = (await ctx.db.get("invoices", id)) ?? fail("notFound");
   const original = invoice.creditOf && (await getCredited(ctx, invoice.creditOf.invoiceId));
@@ -511,6 +530,7 @@ async function issueDraft(ctx: CompanyMutationCtx, id: Id<"invoices">): Promise<
     }),
   );
   if (problems.length > 0) fail("incomplete", problems.map(({ code }) => code).join(","));
+  if (reviewed && !wasReviewed(document, reviewed)) fail("detailsChanged");
 
   await takeNumber(ctx, invoice);
   const numberKey = number.toLowerCase();
@@ -569,14 +589,14 @@ const vIssued = v.object({ id: v.id("invoices"), number: v.string() });
 
 /** Calling it again returns the same document, so a retry never uses a second number. */
 export const issue = companyMutation({
-  args: vDraftSave,
+  args: { ...vDraftSave, reviewed: vReviewed },
   returns: vIssued,
-  handler: async (ctx, args) => {
+  handler: async (ctx, { reviewed, ...args }) => {
     const existing = await findByKey(ctx, args.key);
     if (existing?.number) return { id: existing._id, number: existing.number };
     await limit(ctx, "issue", ctx.company._id);
     const { _id: id } = await writeDraft(ctx, args);
-    return { id, number: await issueDraft(ctx, id) };
+    return { id, number: await issueDraft(ctx, id, reviewed) };
   },
 });
 

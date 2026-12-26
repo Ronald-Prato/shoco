@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { useI18n } from "@/i18n";
 import { useLeaveGuard } from "@/lib/leaveGuard";
+import { useLate } from "@/lib/online";
 import { Button } from "@/ui/Button";
 import { ConflictNotice, type FieldNames } from "@/ui/ConflictNotice";
 import { LeaveDialog } from "@/ui/LeaveDialog";
@@ -29,6 +30,7 @@ export function SaveBar<Value extends object>({
   const s = t.settings;
   const { changed } = form;
   const asking = form.conflicts.length > 0;
+  const late = useLate(form.saving);
   const guard = useLeaveGuard(changed);
   // The page gets shorter, maybe by the field that is being edited.
   useEffect(() => {
@@ -42,10 +44,16 @@ export function SaveBar<Value extends object>({
       ) : (
         <View style={styles.bar}>
           <Text variant="strong" tone="inverse" style={styles.text} live>
-            {s.unsaved}
+            {late ? t.common.late : s.unsaved}
           </Text>
           <View style={styles.actions}>
-            <Button small kind="secondary" label={s.discard} onPress={form.discard} />
+            <Button
+              small
+              kind="secondary"
+              label={s.discard}
+              onPress={form.discard}
+              disabled={form.saving}
+            />
             <Button
               small
               kind="brand"
@@ -57,7 +65,7 @@ export function SaveBar<Value extends object>({
           </View>
         </View>
       )}
-      <LeaveDialog guard={guard} />
+      <LeaveDialog guard={guard} sending={form.saving} />
     </PageDock>
   );
 }

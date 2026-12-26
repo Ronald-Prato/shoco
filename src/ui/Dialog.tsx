@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useI18n } from "@/i18n";
+import { useLate } from "@/lib/online";
 import { Button, IconButton } from "./Button";
+import { Notice } from "./Feedback";
 import { Text } from "./Text";
 import { color, radius, space } from "./theme";
 
@@ -9,14 +11,21 @@ type DialogProps = {
   title: string;
   visible: boolean;
   onClose: () => void;
+  /** Something was sent and has no answer yet. Closing now would look like cancelling it. */
+  busy?: boolean;
   children: ReactNode;
   /** Buttons, right aligned under the content. */
   actions?: ReactNode;
 };
 
-/** Centred on wide screens, full width on phones. Escape and the backdrop close it. */
-export function Dialog({ title, visible, onClose, children, actions }: DialogProps) {
+/**
+ * Centred on wide screens, full width on phones. Escape and the backdrop close it,
+ * except while it is busy.
+ */
+export function Dialog({ title, visible, onClose, busy = false, children, actions }: DialogProps) {
   const { t } = useI18n();
+  const late = useLate(busy);
+  const close = busy ? undefined : onClose;
   return (
     // On the web, Modal already is the element with the dialog role: it only needs a name.
     <Modal
@@ -24,7 +33,7 @@ export function Dialog({ title, visible, onClose, children, actions }: DialogPro
       visible={visible}
       transparent
       animationType="fade"
-      onRequestClose={onClose}
+      onRequestClose={close}
     >
       <View style={styles.backdrop}>
         <View style={styles.panel}>
@@ -32,15 +41,22 @@ export function Dialog({ title, visible, onClose, children, actions }: DialogPro
             <Text variant="heading" level={2} style={styles.title}>
               {title}
             </Text>
-            <IconButton icon="x" label={t.common.close} onPress={onClose} />
+            <IconButton icon="x" label={t.common.close} onPress={close} disabled={busy} />
           </View>
           <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
             {children}
           </ScrollView>
+          {late ? (
+            <View style={styles.late}>
+              <Notice tone="warning">
+                <Text live>{t.common.late}</Text>
+              </Notice>
+            </View>
+          ) : null}
           {actions ? <View style={styles.actions}>{actions}</View> : null}
         </View>
         {/* Last, because the dialog gives the focus to the first thing in it. */}
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} aria-hidden tabIndex={-1} />
+        <Pressable style={StyleSheet.absoluteFill} onPress={close} aria-hidden tabIndex={-1} />
       </View>
     </Modal>
   );
@@ -70,9 +86,15 @@ export function ConfirmDialog({
   return (
     <Dialog
       {...dialog}
+      busy={loading}
       actions={
         <>
-          <Button kind="secondary" label={t.common.cancel} onPress={dialog.onClose} />
+          <Button
+            kind="secondary"
+            label={t.common.cancel}
+            onPress={dialog.onClose}
+            disabled={loading}
+          />
           <Button
             kind={danger ? "danger" : "primary"}
             label={confirmLabel}
@@ -118,6 +140,7 @@ const styles = StyleSheet.create({
     paddingBottom: space.xl,
     gap: space.lg,
   },
+  late: { paddingHorizontal: space.xl, paddingBottom: space.lg },
   actions: {
     flexDirection: "row",
     flexWrap: "wrap",

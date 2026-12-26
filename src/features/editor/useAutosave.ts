@@ -1,7 +1,7 @@
-import { useMutation } from "convex/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@convex/_generated/api";
 import { useUnloadWarning } from "@/lib/leaveGuard";
+import { useQueuedMutation } from "@/lib/online";
 import type { DraftInput, EditorForm } from "./form";
 import type { UnsentStore } from "./unsent";
 
@@ -35,7 +35,7 @@ type Options = {
  */
 export function useAutosave(options: Options) {
   const { draftKey, form, draft, valid, start, remote, unsent } = options;
-  const saveDraft = useMutation(api.invoices.saveDraft);
+  const saveDraft = useQueuedMutation(api.invoices.saveDraft);
   const text = JSON.stringify(draft);
   const [stored, setStored] = useState(start);
   const [sending, setSending] = useState(false);

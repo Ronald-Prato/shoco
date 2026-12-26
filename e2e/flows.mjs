@@ -13,6 +13,7 @@ import {
   firstInvoice,
   issue,
   openPage,
+  pausable,
   PHONE,
   recordPayment,
   setUpBusiness,
@@ -377,10 +378,109 @@ export const flows = {
     await button(page, "Share").click();
     await page.context().setOffline(true);
     await button(page, "Copy link").click();
-    await page.getByText("It does not work yet").waitFor();
+    await page.getByText("There is no connection. Nothing was sent.").waitFor();
     assert.equal(await page.getByText("Link copied").count(), 0);
     await page.context().setOffline(false);
+    await button(page, "Copy link").click();
     await page.getByText("Link copied").waitFor();
+  },
+
+  async "never does later what looked cancelled"({ page }) {
+    const network = await pausable(page);
+    await firstInvoice(page);
+    const dialog = page.getByRole("dialog");
+    const refused = page.getByText("There is no connection. Nothing was sent.");
+
+    // Without a connection, nothing waits to be sent.
+    await button(page, "Record payment").click();
+    await field(dialog, "Amount").fill("20");
+    await page.context().setOffline(true);
+    await button(dialog, "Record payment").click();
+    await refused.waitFor();
+    await button(dialog, "Cancel").click();
+    await dialog.waitFor({ state: "detached" });
+    await page.context().setOffline(false);
+
+    // Already sent, and with no answer: it cannot look cancelled.
+    await button(page, "Record payment").click();
+    await field(dialog, "Amount").fill("15");
+    network.pause();
+    await button(dialog, "Record payment").click();
+    await dialog.getByText("There is no answer yet").waitFor();
+    assert.ok(await button(dialog, "Cancel").isDisabled());
+    assert.ok(await button(dialog, "Close").isDisabled());
+    await page.keyboard.press("Escape");
+    await page.mouse.click(5, 5);
+    assert.ok(await dialog.isVisible());
+    network.resume();
+    await dialog.waitFor({ state: "detached" });
+    // The one of 20 never arrived.
+    await page.getByText("AWG 2,135.00").first().waitFor();
+
+    await visit(page, "/settings?section=account");
+    await button(page, "Delete account").click();
+    await field(dialog, "Type DELETE to confirm").fill("DELETE");
+    await page.context().setOffline(true);
+    await button(dialog, "Delete account").click();
+    await refused.waitFor();
+    await button(dialog, "Cancel").click();
+    await page.context().setOffline(false);
+    await visit(page, "/invoices");
+    await page.getByRole("link", { name: /INV-00001/ }).waitFor();
+  },
+
+  async "never turns money that comes in into money that goes out"({ page }) {
+    await firstInvoice(page);
+    const dialog = page.getByRole("dialog");
+    const other = await page.context().newPage();
+    await other.goto(page.url());
+
+    await recordPayment(other, "15");
+    await button(page, "Record payment").click();
+    const date = field(dialog, "Date received");
+    const today = await date.inputValue();
+    await date.fill("2050-01-01");
+    await dialog.getByText("This day has not come yet").waitFor();
+    assert.ok(await button(dialog, "Record payment").isDisabled());
+    await date.fill(today);
+    await button(other, "More actions").click();
+    await other.getByRole("menuitem", { name: "Create credit note" }).click();
+    await field(other, "Reason for the correction").fill("Cancelled");
+    await issue(other, "Issue credit note");
+    await dialog.getByText("The balance changed while this was open").waitFor();
+    await field(dialog, "Amount").fill("15");
+    await field(dialog, "Amount").press("Enter");
+    assert.ok(await button(dialog, "Record payment").isDisabled());
+    await button(dialog, "Cancel").click();
+    await page.getByText("-AWG 15.00").first().waitFor();
+    assert.equal(await page.getByText("Refund ·").count(), 0);
+  },
+
+  async "only issues to the client that was on screen"({ page, problems }) {
+    await firstInvoice(page);
+    const dialog = page.getByRole("dialog");
+    const other = await page.context().newPage();
+    await button(page, "More actions").click();
+    await page.getByRole("menuitem", { name: "Duplicate" }).click();
+    await button(page, "Issue invoice").click();
+    await dialog.getByText(/Playa Kitchen NV/).waitFor();
+    await visit(other, "/clients");
+    await other.getByRole("link", { name: /Playa Kitchen/ }).click();
+    await editClient(other);
+    await field(other, "Name").fill("Other business NV");
+    await button(other, "Save").click();
+    await other.getByRole("dialog").waitFor({ state: "detached" });
+    await button(dialog, "Issue invoice").click();
+    await page.getByText("those of the client just changed").waitFor();
+    await dialog.waitFor({ state: "detached" });
+    await button(page, "Issue invoice").click();
+    await dialog.getByText(/Other business NV/).waitFor();
+    await button(dialog, "Issue invoice").click();
+    await page.getByText("INV-00002 is ready").waitFor();
+    // Convex writes to the console every time that the backend refuses something.
+    const [refused, ...others] = problems.splice(0);
+    assert.match(refused, /detailsChanged/);
+    assert.deepEqual(others, []);
   },
 
   async "settles changes made in two windows"({ page }) {
@@ -592,7 +692,7 @@ export const flows = {
     await dialog.getByText("Credit note CN-00001 cancels all of INV-00001").waitFor();
     // Changing one's mind loses nothing that was typed.
     await button(dialog, "Cancel").click();
-    assert.equal(await field(dialog, "Amount").inputValue(), "300");
+    assert.equal(await field(dialog, "Amount").inputValue(), "300.00");
     await button(dialog, "Record payment").click();
     await dialog.waitFor({ state: "detached" });
     await button(page, "Share").click();
@@ -786,8 +886,33 @@ export const flows = {
     await page.goto(APP_URL);
     await button(page, "Español").click();
     await page.getByRole("heading", { name: /Facturas para Aruba/ }).waitFor();
+    // A copy of the legal texts says what it is, and that it is not final.
+    for (const [path, name] of [
+      ["/terms", /^shoco-terms-.*-es\.txt$/],
+      ["/privacy", /^shoco-privacy-.*-es\.txt$/],
+    ]) {
+      await visit(page, path);
+      const copy = await downloadFrom(page, () => button(page, "Guardar una copia").click());
+      assert.match(copy.name, name);
+      assert.match(copy.bytes.toString("utf8"), /Documento base\. Debe revisarlo un abogado/);
+    }
+    await visit(page, "/");
     await button(page, "English").click();
     await firstInvoice(page);
+    // The same text means something else in each language, so it shows how it was read.
+    await visit(page, "/settings?section=account");
+    await button(page, "Español").click();
+    await visit(page, "/editor/new");
+    await field(page, "Cant., línea 1").fill("1.000");
+    await field(page, "Precio, línea 1").fill("1.000");
+    assert.equal(await field(page, "Cant., línea 1").inputValue(), "1000");
+    await field(page, "Cant., línea 1").fill("1,125");
+    assert.equal(await field(page, "Precio, línea 1").inputValue(), "1000,00");
+    await field(page, "Precio, línea 1").focus();
+    assert.equal(await field(page, "Cant., línea 1").inputValue(), "1,125");
+    await page.getByText("1.125,00").first().waitFor();
+    await visit(page, "/settings?section=account");
+    await button(page, "English").click();
     await visit(page, "/home");
     await page.getByText("AWG 2,150.00").first().waitFor();
     await button(page, "Menu").click();

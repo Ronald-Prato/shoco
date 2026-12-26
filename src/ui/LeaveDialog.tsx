@@ -4,7 +4,14 @@ import { ConfirmDialog } from "./Dialog";
 import { Text } from "./Text";
 
 /** The question of `useLeaveGuard`. */
-export function LeaveDialog({ guard }: { guard: LeaveGuard }) {
+export function LeaveDialog({
+  guard,
+  sending = false,
+}: {
+  guard: LeaveGuard;
+  /** It is being saved right now, so leaving does not undo it. */
+  sending?: boolean;
+}) {
   const { t } = useI18n();
   return (
     <ConfirmDialog
@@ -15,7 +22,7 @@ export function LeaveDialog({ guard }: { guard: LeaveGuard }) {
       onClose={guard.stay}
       onConfirm={guard.leave}
     >
-      <Text>{t.leave.text}</Text>
+      <Text>{sending ? t.common.late : t.leave.text}</Text>
     </ConfirmDialog>
   );
 }

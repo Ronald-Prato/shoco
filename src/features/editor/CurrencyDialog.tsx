@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Currency } from "@shared/invoice/model";
-import { parseRate, RATE_SCALE, toInput } from "@shared/money";
+import { parseRate, RATE_SCALE, tidy, toInput } from "@shared/money";
 import { useCompany } from "@/features/company/CompanyContext";
 import { useI18n } from "@/i18n";
 import { Button } from "@/ui/Button";
@@ -46,7 +46,7 @@ export function CurrencyDialog({
           <Button
             label={e.convertPrices}
             disabled={rate === null}
-            onPress={() => rate && settle((form) => convertPrices(form, to, rate, locale))}
+            onPress={() => rate && settle((form) => convertPrices(form, to, rate))}
           />
         </>
       }
@@ -57,6 +57,7 @@ export function CurrencyDialog({
         hint={e.rateHint}
         value={text}
         onChangeText={setText}
+        onBlur={() => setText(tidy(text, parseRate, (rate) => toInput(rate, RATE_SCALE, locale)))}
         inputMode="decimal"
         error={rate === null ? e.invalidRate : undefined}
       />

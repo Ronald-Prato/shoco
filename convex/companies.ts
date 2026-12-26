@@ -1,6 +1,8 @@
-import { v } from "convex/values";
+import { type Infer, v } from "convex/values";
+import type { Change } from "../shared/changes";
 import { addMonths, monthOf, todayInAruba } from "../shared/dates";
 import {
+  type Branding,
   DEFAULT_BRANDING,
   MAX_LOGO_BYTES,
   USD_PEG,
@@ -10,7 +12,7 @@ import {
 import { TERMS_VERSION } from "../shared/legal";
 import { LIMITS } from "../shared/limits";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { action, internalMutation, type MutationCtx } from "./_generated/server";
 import { logoView } from "./lib/documents";
 import { fail } from "./lib/errors";
@@ -83,16 +85,6 @@ export const updateIssuer = companyMutation({
   handler: async (ctx, change) => {
     const issuer = input.issuer(input.changed(ctx.company.issuer, change));
     await ctx.db.patch("companies", ctx.company._id, { issuer });
-    return null;
-  },
-});
-
-export const updateBranding = companyMutation({
-  args: { before: vBranding, after: vBranding },
-  returns: v.null(),
-  handler: async (ctx, change) => {
-    const branding = input.branding(input.changed(ctx.company.branding, change));
-    await ctx.db.patch("companies", ctx.company._id, { branding });
     return null;
   },
 });
@@ -171,20 +163,55 @@ async function releaseLogo(ctx: MutationCtx, storageId: Id<"_storage">) {
   if (!used) await ctx.storage.delete(storageId);
 }
 
-/** The bytes come through the action, so nothing is stored before it is checked. */
-export const uploadLogo = action({
-  args: { bytes: v.bytes() },
+const vBrandingChange = { before: vBranding, after: vBranding };
+
+/** The logo and the rest of the look are saved together, or none of it is. */
+async function saveDesign(
+  ctx: MutationCtx,
+  company: Doc<"companies">,
+  change: Change<Branding>,
+  /** Null takes it away, and absent leaves the one that there is. */
+  logo: Infer<typeof vLogo> | null | undefined,
+) {
+  const branding = input.branding(input.changed(company.branding, change));
+  await ctx.db.patch("companies", company._id, { branding });
+  if (logo === undefined) return;
+  await ctx.db.patch("companies", company._id, { logo: logo ?? undefined });
+  if (company.logo) await releaseLogo(ctx, company.logo.storageId);
+}
+
+export const updateDesign = companyMutation({
+  args: { ...vBrandingChange, removeLogo: v.boolean() },
   returns: v.null(),
-  handler: async (ctx, { bytes }) => {
+  handler: async (ctx, { removeLogo, ...change }) => {
+    await saveDesign(ctx, ctx.company, change, removeLogo ? null : undefined);
+    return null;
+  },
+});
+
+/**
+ * The same with a new logo. Its bytes come through the action, so nothing is stored
+ * before it is checked.
+ */
+export const updateDesignWithLogo = action({
+  args: { ...vBrandingChange, bytes: v.bytes() },
+  returns: v.null(),
+  handler: async (ctx, { bytes, ...change }) => {
     const companyId = await ctx.runMutation(internal.companies.allowLogoUpload, {});
     const image = bytes.byteLength <= MAX_LOGO_BYTES ? readImage(new Uint8Array(bytes)) : null;
     if (!image) fail("invalidImage");
     const storageId = await ctx.storage.store(new Blob([bytes], { type: image.type }));
     const { width, height } = image;
-    await ctx.runMutation(internal.companies.setLogo, {
-      companyId,
-      logo: { storageId, width, height },
-    });
+    try {
+      await ctx.runMutation(internal.companies.applyDesign, {
+        ...change,
+        companyId,
+        logo: { storageId, width, height },
+      });
+    } catch (error) {
+      await ctx.storage.delete(storageId);
+      throw error;
+    }
     return null;
   },
 });
@@ -200,24 +227,12 @@ export const allowLogoUpload = internalMutation({
   },
 });
 
-export const setLogo = internalMutation({
-  args: { companyId: v.id("companies"), logo: vLogo },
+export const applyDesign = internalMutation({
+  args: { ...vBrandingChange, companyId: v.id("companies"), logo: vLogo },
   returns: v.null(),
-  handler: async (ctx, { companyId, logo }) => {
+  handler: async (ctx, { companyId, logo, ...change }) => {
     const company = (await ctx.db.get("companies", companyId)) ?? fail("noCompany");
-    await ctx.db.patch("companies", companyId, { logo });
-    if (company.logo) await releaseLogo(ctx, company.logo.storageId);
-    return null;
-  },
-});
-
-export const removeLogo = companyMutation({
-  args: {},
-  returns: v.null(),
-  handler: async (ctx) => {
-    if (!ctx.company.logo) return null;
-    await ctx.db.patch("companies", ctx.company._id, { logo: undefined });
-    await releaseLogo(ctx, ctx.company.logo.storageId);
+    await saveDesign(ctx, company, change, logo);
     return null;
   },
 });

@@ -36,7 +36,7 @@ export const en = {
     crashTitle: "Something broke on our side",
     crashText: "Your saved work is safe. Try again, and if it keeps happening, reload the page.",
     retry: "Try again",
-    offline: "You are offline. Changes will be sent when the connection returns.",
+    late: "There is no answer yet. Keep this open: it finishes by itself once there is a connection. If you close the page, check afterwards whether it was done.",
   },
   nav: {
     home: "Home",
@@ -383,6 +383,10 @@ export const en = {
     toRefund: (amount: string) => `${amount} to refund`,
     tooMuch: "This is more than the balance",
     invalid: "Type an amount, for example 1250.00",
+    futureDate: "This day has not come yet. Record it once the money moves.",
+    settled: "The balance changed while this was open",
+    settledText:
+      "Nothing was recorded. Close this, look at the invoice and start again if you still need to.",
     date: "Date received",
     refundDate: "Date refunded",
     method: "Method",
@@ -640,9 +644,12 @@ export const en = {
     refundTooEarly: "On that date, the customer had not paid that much yet. Check the date.",
     tooManyPayments: "This invoice has reached 500 payments, the most it can have.",
     paymentsChanged: "The payments just changed. Check the details again before you confirm.",
+    detailsChanged:
+      "The number, your details or those of the client just changed. Check the document again before you issue it.",
     numberTaken: "That number is already in use. Change the prefix in settings.",
     linkChanged: "Another window just changed the link. Try again.",
     invalidImage: "Use a PNG or JPG image under 1 MB.",
+    offline: "There is no connection. Nothing was sent. Try again when it is back.",
     tooFast: "Too many requests. Wait a moment and try again.",
     testSignInDisabled: "Test sign-in is turned off.",
     unknown: "Something went wrong. Please try again.",

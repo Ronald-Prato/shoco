@@ -72,6 +72,16 @@ export function formatQuantity(quantityMilli: number, locale: NumberLocale): str
   return fraction ? `${whole}${decimal}${fraction}` : whole;
 }
 
+/** What was typed, written the way it was understood. Left alone if it says nothing. */
+export function tidy(
+  text: string,
+  parse: (text: string) => number | null,
+  format: (value: number) => string,
+): string {
+  const value = parse(text);
+  return value === null ? text : format(value);
+}
+
 /** Digits with an optional decimal part: 1250.5, 1250,5 or .5 */
 const PLAIN = /^(\d*)(?:[.,](\d*))?$/;
 /** Thousands in threes, all with the same separator, and then a different decimal one. */
@@ -81,18 +91,19 @@ const GROUPED = /^([1-9]\d{0,2}(?:([.,])\d{3})(?:\2\d{3})*)(?:(?!\2)[.,](\d*))?$
  * Splits typed input into whole and fraction digits.
  *
  * People in Aruba type both 1,250.50 and 1.250,50. A single separator followed by
- * three digits, as in 1.250, means thousands in an amount and decimals in a
- * quantity: `thousands` says which. Anything irregular, as in 12..50, is refused.
+ * three digits, as in 1.250, can be thousands or decimals. `thousands` says which:
+ * always, never, or only with the separator that it names. Anything irregular, as in
+ * 12..50, is refused.
  */
 function splitNumber(
   input: string,
-  thousands: boolean,
+  thousands: boolean | string,
 ): { whole: string; fraction: string } | null {
   const text = input.trim().replace(/(\d)[\s\u00a0](?=\d{3}(?!\d))/g, "$1");
   if (!/\d/.test(text)) return null;
   const plain = PLAIN.exec(text);
   const grouped = GROUPED.exec(text);
-  if (grouped && (thousands || !plain)) {
+  if (grouped && (!plain || thousands === true || thousands === grouped[2])) {
     return { whole: grouped[1]!.replace(/[.,]/g, ""), fraction: grouped[3] ?? "" };
   }
   return plain && { whole: plain[1] || "0", fraction: plain[2] ?? "" };
@@ -105,8 +116,9 @@ export function parseMoney(input: string): number | null {
   return cents <= MAX_CENTS ? cents : null;
 }
 
-export function parseQuantity(input: string): number | null {
-  const parts = splitNumber(input, false);
+/** Quantities have up to three decimals, so 1.250 depends on how the language writes it. */
+export function parseQuantity(input: string, locale: NumberLocale): number | null {
+  const parts = splitNumber(input, separators(locale).group);
   if (!parts || parts.fraction.length > 3) return null;
   const milli = Number(parts.whole) * QUANTITY_SCALE + Number(parts.fraction.padEnd(3, "0"));
   return milli <= 1_000_000 * QUANTITY_SCALE ? milli : null;

@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import type { Currency } from "@shared/invoice/model";
 import { LIMITS } from "@shared/limits";
-import { centsToInput, convert, formatAmount, lineTotal } from "@shared/money";
+import { centsToInput, convert, formatAmount, lineTotal, type NumberLocale } from "@shared/money";
 import { useCompany } from "@/features/company/CompanyContext";
 import { useI18n } from "@/i18n";
 import { Button, IconButton } from "@/ui/Button";
@@ -10,12 +10,14 @@ import { Checkbox } from "@/ui/Choice";
 import { BareInput } from "@/ui/Field";
 import { Text } from "@/ui/Text";
 import { color, space } from "@/ui/theme";
-import { emptyLine, type LineForm, toLine } from "./form";
+import { emptyLine, type LineForm, tidyLine, toLine } from "./form";
 import { ItemPicker } from "./Pickers";
 import { controlId, type Problem, type ProblemField } from "./problems";
 
 type Props = {
   lines: LineForm[];
+  /** That the numbers are typed in. */
+  locale: NumberLocale;
   onChange: (lines: LineForm[]) => void;
   /** To show next to the fields. */
   problems: readonly Problem[];
@@ -33,14 +35,15 @@ const COLUMNS = { quantity: 76, price: 124, remove: 40 };
 const DESCRIPTION_WIDTH = 180;
 
 export function LinesEditor(props: Props) {
-  const { lines, onChange, problems, showExempt, currency, width } = props;
-  const { t, locale } = useI18n();
+  const { lines, locale, onChange, problems, showExempt, currency, width } = props;
+  const { t } = useI18n();
   const e = t.editor;
   const { usdRate } = useCompany().invoicing;
   const [picking, setPicking] = useState(false);
   // Every row gives the amounts the room that the longest one needs.
   const longest = Math.max(
-    ...lines.map(toLine).map(({ quantityMilli, unitPriceCents }) => {
+    ...lines.map((line) => {
+      const { quantityMilli, unitPriceCents } = toLine(line, locale);
       return formatAmount(lineTotal(quantityMilli, unitPriceCents), locale).length;
     }),
   );
@@ -80,6 +83,7 @@ export function LinesEditor(props: Props) {
         <LineRow
           key={line.id}
           line={line}
+          locale={locale}
           position={index + 1}
           roomy={roomy}
           amountWidth={amountWidth}
@@ -137,6 +141,7 @@ export function LinesEditor(props: Props) {
 
 function LineRow({
   line,
+  locale,
   position,
   roomy,
   amountWidth,
@@ -147,6 +152,7 @@ function LineRow({
   onRemove,
 }: {
   line: LineForm;
+  locale: NumberLocale;
   position: number;
   roomy: boolean;
   amountWidth: number;
@@ -156,11 +162,13 @@ function LineRow({
   onChange: (change: Partial<LineForm>) => void;
   onRemove: () => void;
 }) {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const e = t.editor;
   const messageId = useId();
   const name = (field: string) => `${field}, ${e.line(position)}`;
-  const { quantityMilli, unitPriceCents } = toLine(line);
+  const { quantityMilli, unitPriceCents } = toLine(line, locale);
+  // On leaving a number, it shows how it was read: 1.000 may be one or a thousand.
+  const onBlur = () => onChange(tidyLine(line, locale));
   const at = (field: ProblemField) => ({
     id: controlId(field, position - 1),
     invalid: problems.some((problem) => problem.field === field),
@@ -184,6 +192,7 @@ function LineRow({
       aria-label={name(e.quantity)}
       value={line.quantity}
       onChangeText={(text) => onChange({ quantity: text })}
+      onBlur={onBlur}
       {...at("quantity")}
       inputMode="decimal"
       align="right"
@@ -196,6 +205,7 @@ function LineRow({
       placeholder={centsToInput(0, locale)}
       value={line.price}
       onChangeText={(text) => onChange({ price: text })}
+      onBlur={onBlur}
       {...at("unitPrice")}
       inputMode="decimal"
       align="right"
