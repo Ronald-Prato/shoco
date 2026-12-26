@@ -23,7 +23,7 @@ const DESTINATIONS = [RECEIPTS, DASHBOARD, ITEMS, SETTINGS];
 /** Between the edge of the glass and what is on it. */
 const TAB_INSET = 5;
 /** Not in global.css: the build drops the prefix there, and iPhones before iOS 18 need it. */
-const FILTER = "blur(9px) saturate(1.8)";
+const FILTER = "blur(6px) saturate(1.8)";
 const BLUR = { backdropFilter: FILTER, WebkitBackdropFilter: FILTER };
 
 export function Shell({ children }: { children: ReactNode }) {
