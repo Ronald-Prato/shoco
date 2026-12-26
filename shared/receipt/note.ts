@@ -6,6 +6,8 @@ import { lineTotal, MAX_CENTS, QUANTITY_SCALE } from "../money";
 /** Two minutes of voice are well below it. */
 export const MAX_NOTE_BYTES = 3_000_000;
 export const MAX_NOTE_SECONDS = 120;
+/** Letters of what is being said. Two minutes of a fast voice fit. */
+export const MAX_LIVE_TEXT = 4000;
 
 /** What is on the paper now. Null for a number that is blank or cannot be read. */
 export const vSale = v.object({

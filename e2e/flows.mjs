@@ -20,7 +20,7 @@ import {
   signIn,
   visit,
 } from "./helpers.mjs";
-import { willHear } from "./openai.mjs";
+import { willHear, willPointAt } from "./openai.mjs";
 import { APP_URL } from "./stack.mjs";
 
 /** A red square: the smallest useful logo. */
@@ -40,6 +40,16 @@ async function speak(page, name) {
 export const flows = {
   async "makes a receipt from a voice note, and only when it is approved"({ page }) {
     await page.setViewportSize(PHONE);
+    // The live text: a word as soon as there is sound.
+    await page.routeWebSocket(/^wss:\/\/api\.openai\.com\//, (socket) => {
+      let heard = false;
+      socket.onMessage((message) => {
+        if (heard || JSON.parse(message).type !== "input_audio_buffer.append") return;
+        heard = true;
+        const type = "conversation.item.input_audio_transcription.delta";
+        socket.send(JSON.stringify({ type, delta: "Sorry" }));
+      });
+    });
     await signIn(page);
     await setUpBusiness(page);
     // One way in: the microphone is next to the receipt, not in the list.
@@ -61,11 +71,8 @@ export const flows = {
     await page.getByText("We heard “Hello, testing”, but nothing for a receipt.").waitFor();
     // Cancelled: nothing is sent.
     await button(page, "Voice note").click();
-    // The paper is lit while it listens, and only then.
-    await page.locator('.neon-aura[data-glow="listening"]').waitFor();
     await button(page, "Cancel voice note").click();
     await button(page, "Send").waitFor({ state: "detached" });
-    await page.locator(".neon-aura").waitFor({ state: "hidden" });
 
     await willHear("A receipt for Jon Doe, a haircut for 30 florins, and a shampoo", {
       customer: "Jon Doe",
@@ -88,13 +95,24 @@ export const flows = {
     // By hand first, and then by voice: neither undoes the other.
     await field(page, "Price, line 2").fill("12.5");
     await willHear("Sorry, the haircut was 40", { change: [{ line: 1, price: 40 }] });
-    await speak(page, "Say what to change");
+    // The price that the note is about shimmers before the note ends, and only that one.
+    await willPointAt("1.price");
+    await button(page, "Say what to change").click();
+    const shimmering = page.locator('[aria-busy="true"]');
+    await field(page, "Price, line 1").and(shimmering).waitFor();
+    await button(page, "Send").waitFor();
+    assert.equal(await shimmering.count(), 1);
+    assert.equal(await field(page, "Price, line 1").inputValue(), "30.00");
+    await page.waitForTimeout(700);
+    await button(page, "Send").click();
     await button(page, "Make receipt · AWG 52.50").waitFor();
     assert.equal(await field(page, "Price, line 2").inputValue(), "12.50");
-    // Only the line that the note changed shines.
-    assert.equal(await page.locator(".neon-sparkle").count(), 1);
+    assert.equal(await shimmering.count(), 0);
+    // Without a hint, what changes shimmers for a moment before it does.
+    await willPointAt();
     await willHear("Without the shampoo", { remove: [2] });
     await speak(page, "Say what to change");
+    await field(page, "Description, line 2").and(shimmering).waitFor();
     // Nothing was made until now.
     await button(page, "Make receipt · AWG 40.00").click();
     await page.getByRole("heading", { name: "R-00001", level: 1 }).waitFor();

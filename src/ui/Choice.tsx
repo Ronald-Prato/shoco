@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Pressable, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import { Icon } from "./Icon";
 import { choiceKeys } from "./keyboard";
+import { shimmer } from "./shimmer";
 import { Text } from "./Text";
 import { color, radius, space } from "./theme";
 
@@ -37,6 +38,8 @@ type SegmentedProps<Value extends string> = {
   hideLabel?: boolean;
   /** Two by two, for four options that do not fit in one row. */
   paired?: boolean;
+  /** It is about to choose by itself. */
+  changing?: boolean;
 };
 
 /** A few exclusive options, all visible. */
@@ -47,11 +50,15 @@ export function Segmented<Value extends string>({
   onChange,
   hideLabel,
   paired,
+  changing,
 }: SegmentedProps<Value>) {
   return (
     <View style={styles.group}>
       {hideLabel ? null : <Text variant="label">{label}</Text>}
-      <RadioGroup label={label} style={[styles.segments, paired && styles.pairs]}>
+      <RadioGroup
+        label={label}
+        style={[styles.segments, paired && styles.pairs, changing && [shimmer, styles.changing]]}
+      >
         {options.map((option) => {
           const selected = option.value === value;
           return (
@@ -204,6 +211,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     borderRadius: radius.md - 3,
   },
+  changing: { borderRadius: radius.md },
   pairs: { alignSelf: "stretch" },
   half: { flexGrow: 1, flexBasis: "45%", alignItems: "center" },
   segmentSelected: {

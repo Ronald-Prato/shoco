@@ -1466,6 +1466,51 @@ describe("voice notes", () => {
     expect(await user.action(api.voice.listen, note())).toEqual({ transcript: "", changes: null });
   });
 
+  it("points at what a note is about while it is said, and at nothing without a key", async () => {
+    const t = backend();
+    const { user } = await business(t);
+    const said = { transcript: "Sorry, the haircut", sale: SALE, lit: [] as string[] };
+    let sure: Record<string, number> = { "a.price": 0.9, "a.quantity": 0.5, currency: 0.1 };
+    const requests: { questions: Record<string, unknown>; state: object }[] = [];
+    vi.stubEnv("OPENAI_API_KEY", "test");
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.endsWith("/realtime/client_secrets")) return Response.json({ value: "ek_1" });
+      const request = JSON.parse(String(init?.body));
+      requests.push(request);
+      const answers = Object.keys(request.questions).map((name) => [
+        name,
+        { type: "noul", noul: sure[name] ?? 0 },
+      ]);
+      return Response.json({ answers: Object.fromEntries(answers) });
+    });
+    expect(await user.action(api.voice.follow, {})).toBeNull();
+    expect(await user.action(api.voice.point, said)).toEqual([]);
+    expect(requests).toEqual([]);
+
+    vi.stubEnv("JEV_API_KEY", "test");
+    await expect(t.action(api.voice.follow, {})).rejects.toThrow(/signedOut/);
+    await expect(t.action(api.voice.point, said)).rejects.toThrow(/signedOut/);
+    expect(await user.action(api.voice.follow, {})).toBe("ek_1");
+    expect(await user.action(api.voice.point, said)).toEqual(["a.price"]);
+    expect(requests[0]).toMatchObject({ state: { voice_note: "Sorry, the haircut" } });
+    // What shimmers already needs less to go on.
+    expect(await user.action(api.voice.point, { ...said, lit: ["a.quantity"] })).toEqual([
+      "a.quantity",
+      "a.price",
+    ]);
+    // A line that is taken off shimmers whole.
+    sure = { "a.removed": 0.9 };
+    expect(await user.action(api.voice.point, said)).toEqual([
+      "a.description",
+      "a.quantity",
+      "a.price",
+    ]);
+    await expect(
+      user.action(api.voice.point, { ...said, transcript: "a".repeat(4001) }),
+    ).rejects.toThrow(/invalidInput/);
+  });
+
   it("refuses strangers, other files and too many notes, before they cost anything", async () => {
     const t = backend();
     const { user } = await business(t);

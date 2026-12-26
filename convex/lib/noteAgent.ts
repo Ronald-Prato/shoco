@@ -21,6 +21,7 @@ import {
 
 /** Recommended for recordings. The whisper-1 family is switched off in February 2027. */
 const TRANSCRIPTION_MODEL = "gpt-transcribe";
+const LIVE_MODEL = "gpt-live-transcribe";
 /** The small one of its generation: this is a short text and one call of a tool. */
 const AGENT_MODEL = "gpt-5.6-luna";
 const TIMEOUT = 20_000;
@@ -39,6 +40,13 @@ export const openAI = (apiKey: string, baseURL?: string) =>
 
 /** The API refuses the whole request if a keyword has one of these. */
 const keyword = (text: string) => text.replace(/[<>\r\n]+/g, " ").trim();
+const keywordsOf = (items: readonly SavedItem[]) => [
+  ...KEYWORDS,
+  ...items
+    .slice(0, 80)
+    .map(({ description }) => keyword(description).slice(0, 60))
+    .filter(Boolean),
+];
 
 export async function transcribe(
   client: OpenAI,
@@ -48,14 +56,39 @@ export async function transcribe(
   // The API tells the format by the extension.
   const extension = note.type.includes("mp4") ? "mp4" : note.type.includes("ogg") ? "ogg" : "webm";
   const file = new File([note.bytes], `note.${extension}`, { type: note.type });
-  const names = items.slice(0, 80).map(({ description }) => keyword(description).slice(0, 60));
   const { text } = await client.audio.transcriptions.create({
     model: TRANSCRIPTION_MODEL,
     file,
     prompt: "A shop owner in Aruba says what a customer bought, to make a receipt.",
-    ...{ languages: LANGUAGES, keywords: [...KEYWORDS, ...names.filter(Boolean)] },
+    ...{ languages: LANGUAGES, keywords: keywordsOf(items) },
   });
   return text.trim();
+}
+
+/** Short, because it is used at once. What it opens may go on for longer. */
+const SECRET_SECONDS = 30;
+
+/** A key for the browser, good only to write down what somebody is saying. */
+export async function liveSecret(client: OpenAI, items: readonly SavedItem[]): Promise<string> {
+  const { value } = await client.realtime.clientSecrets.create({
+    expires_after: { anchor: "created_at", seconds: SECRET_SECONDS },
+    session: {
+      type: "transcription",
+      audio: {
+        input: {
+          format: { type: "audio/pcm", rate: 24_000 },
+          turn_detection: null,
+          transcription: {
+            model: LIVE_MODEL,
+            // Soon matters more than exact: the text of the recording is the one that counts.
+            delay: "minimal",
+            ...{ languages: LANGUAGES, keywords: keywordsOf(items) },
+          },
+        },
+      },
+    },
+  });
+  return value;
 }
 
 type Context = NoteSource & { changes: NoteChanges | null; done: boolean };

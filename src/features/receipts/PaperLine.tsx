@@ -2,20 +2,27 @@ import { useState } from "react";
 import { Pressable, StyleSheet, TextInput, type TextInputProps, View } from "react-native";
 import { LIMITS } from "@shared/limits";
 import { formatAmount, type NumberLocale } from "@shared/money";
+import type { LineField } from "@shared/receipt/fields";
 import { useI18n } from "@/i18n";
 import { Icon } from "@/ui/Icon";
+import { shimmer } from "@/ui/shimmer";
 import { Text } from "@/ui/Text";
 import { color, font, space } from "@/ui/theme";
-import { Sparkle } from "./Neon";
-import { amountOf, type LineField, type LineForm, tidyLine } from "./form";
+import { amountOf, type LineForm, tidyLine } from "./form";
 
 /** A blank to fill in on the paper. */
 export function Blank({
   invalid,
+  changing = false,
   style,
   onLeave,
   ...input
-}: TextInputProps & { invalid: boolean; onLeave?: () => void }) {
+}: TextInputProps & {
+  invalid: boolean;
+  /** A voice note is about to write here. */
+  changing?: boolean;
+  onLeave?: () => void;
+}) {
   const [focused, setFocused] = useState(false);
   return (
     <TextInput
@@ -23,12 +30,19 @@ export function Blank({
       autoComplete="off"
       {...input}
       aria-invalid={invalid}
+      aria-busy={changing}
       onFocus={() => setFocused(true)}
       onBlur={() => {
         setFocused(false);
         onLeave?.();
       }}
-      style={[styles.blank, focused && styles.focused, invalid && styles.invalid, style]}
+      style={[
+        styles.blank,
+        focused && styles.focused,
+        invalid && styles.invalid,
+        changing && shimmer,
+        style,
+      ]}
     />
   );
 }
@@ -41,8 +55,8 @@ export function PaperLine({
   locale,
   position,
   errors,
+  changing,
   autoFocus,
-  written,
   onChange,
   onRemove,
   onNext,
@@ -53,9 +67,9 @@ export function PaperLine({
   /** From one. */
   position: number;
   errors: readonly LineField[];
+  /** What a voice note is about to write. */
+  changing: readonly LineField[];
   autoFocus: boolean;
-  /** The voice note that has just written it, if any. */
-  written?: number;
   onChange: (change: Partial<LineForm>) => void;
   /** Absent for the only line. */
   onRemove?: () => void;
@@ -81,6 +95,7 @@ export function PaperLine({
           onSubmitEditing={() => document.getElementById(priceId(line))?.focus()}
           submitBehavior="submit"
           invalid={errors.includes("description")}
+          changing={changing.includes("description")}
           maxLength={LIMITS.description}
           autoFocus={autoFocus}
           style={styles.description}
@@ -104,6 +119,7 @@ export function PaperLine({
           onChangeText={(quantity) => onChange({ quantity })}
           onLeave={tidyQuantity}
           invalid={errors.includes("quantity")}
+          changing={changing.includes("quantity")}
           inputMode="decimal"
           selectTextOnFocus
           style={styles.quantity}
@@ -119,6 +135,7 @@ export function PaperLine({
           onSubmitEditing={onNext}
           submitBehavior="submit"
           invalid={errors.includes("price")}
+          changing={changing.includes("price")}
           inputMode="decimal"
           style={styles.price}
         />
@@ -126,14 +143,12 @@ export function PaperLine({
           {amount === null ? "-" : formatAmount(amount, locale)}
         </Text>
       </View>
-      {written ? <Sparkle key={written} order={position} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // White, because the light of a note colours what is under it.
-  line: { gap: space.xs, backgroundColor: color.surface },
+  line: { gap: space.xs },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm },
   mono: { fontFamily: font.monoRegular, fontSize: 15 },
   amount: { flex: 1, textAlign: "right" },

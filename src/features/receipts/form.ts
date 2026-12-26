@@ -12,6 +12,7 @@ import {
   toInput,
 } from "@shared/money";
 import { LIMITS } from "@shared/limits";
+import type { LineField } from "@shared/receipt/fields";
 import { type ReceiptLine, receiptTotal, totalProblem } from "@shared/receipt/model";
 import type { LineContent, NoteChanges, Sale } from "@shared/receipt/note";
 import { UNSENT_PREFIX } from "@/features/editor/unsent";
@@ -20,7 +21,6 @@ import { tabStore } from "@/lib/storage";
 
 /** What is typed, as it is typed. */
 export type LineForm = { id: string; description: string; quantity: string; price: string };
-export type LineField = "description" | "quantity" | "price";
 
 export type ReceiptForm = {
   /** The language its numbers are typed in, even if the app changes to another later. */
@@ -140,20 +140,6 @@ export function applyNote(
     lines: lines.length > 0 ? lines : [newLine()],
     spoken: true,
   };
-}
-
-/** The lines that are new, or that say something else than before. */
-export function changedLines(before: ReceiptForm, after: ReceiptForm): Set<string> {
-  const changed = after.lines.filter((line) => {
-    const old = before.lines.find(({ id }) => id === line.id);
-    return (
-      !isUntouched(line) &&
-      (line.description !== old?.description ||
-        line.quantity !== old.quantity ||
-        line.price !== old.price)
-    );
-  });
-  return new Set(changed.map(({ id }) => id));
 }
 
 type Problem = "zero" | "tooLarge" | null;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Sale } from "../shared/receipt/note";
+import { changedFields } from "../shared/receipt/fields";
 import { toChanges } from "./lib/noteAgent";
 
 const line = (id: string, description: string, unitPriceCents: number | null, howMany = 1000) => ({
@@ -70,5 +71,27 @@ describe("what the agent hears", () => {
     ).toMatchObject({ add: [{ description: "Shirt" }] });
     expect(changes({ remove: [3] })).toMatch(/no line 3/);
     expect(changes({ change: [{ ...UNSAID, line: 0, description: "x" }] })).toMatch(/no line 0/);
+  });
+});
+
+describe("the blanks that change", () => {
+  it("leaves out what the note only repeats", () => {
+    const fields = changedFields(SALE, {
+      customer: "Jon Doe",
+      currency: "AWG",
+      method: "card",
+      set: [{ id: "a", description: "Haircut", unitPriceCents: 4000 }],
+      add: [{ description: "Comb", unitPriceCents: 500 }],
+      remove: ["b"],
+    });
+    expect([...fields]).toEqual([
+      "method",
+      "a.price",
+      "b.description",
+      "b.quantity",
+      "b.price",
+      "new.description",
+      "new.price",
+    ]);
   });
 });

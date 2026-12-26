@@ -9,6 +9,7 @@ export const OPENAI_PORT = Number(process.env.E2E_CONVEX_PORT ?? 3210) + 2;
 const ADDRESS = `http://127.0.0.1:${OPENAI_PORT}`;
 /** Set E2E_OPENAI_URL to try the real one, through something that adds the key. */
 export const OPENAI_URL = process.env.E2E_OPENAI_URL ?? `${ADDRESS}/v1`;
+export const JEV_URL = `${ADDRESS}/v1/systemone`;
 
 async function read(request) {
   const parts = [];
@@ -18,10 +19,26 @@ async function read(request) {
 
 export function startOpenAI() {
   let next = { text: "", tool: "nothing_to_do", arguments: {} };
+  /** The blanks that Jev, which is not real either, finds in a note: "customer", "1.price". */
+  let pointed = [];
   const answers = {
     "/say": (body) => {
       next = JSON.parse(body.toString());
       return {};
+    },
+    "/point": (body) => {
+      pointed = JSON.parse(body.toString());
+      return {};
+    },
+    "/v1/realtime/client_secrets": () => ({ value: "ek_test", expires_at: 0, session: {} }),
+    "/v1/systemone": (body) => {
+      const { questions } = JSON.parse(body.toString());
+      const answer = ([name, { instructions }]) => {
+        const { line } = instructions;
+        const blank = line ? `${line.number}.${name.split(".").at(-1)}` : name;
+        return [name, { type: "noul", noul: pointed.includes(blank) ? 0.98 : 0.02 }];
+      };
+      return { answers: Object.fromEntries(Object.entries(questions).map(answer)) };
     },
     "/v1/audio/transcriptions": (body) => {
       // A form with a recording in it, and not only its fields.
@@ -59,6 +76,10 @@ export function startOpenAI() {
     server.listen(OPENAI_PORT, "127.0.0.1", () => done(server));
   });
 }
+
+/** What Jev makes of the words that come while a note is being said. */
+export const willPointAt = (...blanks) =>
+  fetch(`${ADDRESS}/point`, { method: "POST", body: JSON.stringify(blanks) });
 
 const NOTHING = { customer: null, currency: null, method: null, add: [], change: [], remove: [] };
 const UNSAID = { quantity: null, price: null, price_is_for: "each", saved_item: null };

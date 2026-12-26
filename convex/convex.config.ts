@@ -15,6 +15,10 @@ const app = defineApp({
     OPENAI_API_KEY: v.string(),
     /** Another address for the same API. The tests have one of their own. */
     OPENAI_BASE_URL: v.optional(v.string()),
+    /** For the blanks that shimmer during a voice note. Without it, they wait until the end. */
+    JEV_API_KEY: v.optional(v.string()),
+    /** Another address for the same API, as above. */
+    JEV_BASE_URL: v.optional(v.string()),
     /** Origins the sign-in may return to, separated by commas. */
     SITE_URL: v.optional(v.string()),
     /** "enabled" only on throwaway local backends. See auth.ts. */

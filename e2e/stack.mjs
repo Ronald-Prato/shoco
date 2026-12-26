@@ -12,7 +12,7 @@ import { cp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { OPENAI_URL, startOpenAI } from "./openai.mjs";
+import { JEV_URL, OPENAI_URL, startOpenAI } from "./openai.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const WORK = join(ROOT, ".e2e");
@@ -27,6 +27,8 @@ const CONVEX = join(ROOT, "node_modules/.bin/convex");
 const BACKEND_ENV = {
   AUTH_GOOGLE_CLIENT_ID: "not-used-in-tests",
   AUTH_GOOGLE_CLIENT_SECRET: "not-used-in-tests",
+  JEV_API_KEY: "not-used-in-tests",
+  JEV_BASE_URL: JEV_URL,
   OPENAI_API_KEY: "not-used-in-tests",
   OPENAI_BASE_URL: OPENAI_URL,
   SITE_URL: APP_URL,

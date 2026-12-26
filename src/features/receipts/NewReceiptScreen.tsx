@@ -5,6 +5,7 @@ import { api } from "@convex/_generated/api";
 import type { PaymentMethod } from "@shared/invoice/model";
 import { LIMITS } from "@shared/limits";
 import { centsToInput, convert, formatMoney } from "@shared/money";
+import { LINE_FIELDS, lineField, NEW_LINE } from "@shared/receipt/fields";
 import { useCompany } from "@/features/company/CompanyContext";
 import { ItemPicker } from "@/features/editor/Pickers";
 import { useI18n } from "@/i18n";
@@ -14,11 +15,11 @@ import { useMutation } from "@/lib/online";
 import { Button, IconButton } from "@/ui/Button";
 import { Segmented } from "@/ui/Choice";
 import { Page, PageDock } from "@/ui/Page";
+import { shimmer } from "@/ui/shimmer";
 import { Text } from "@/ui/Text";
 import { color, font, radius, space } from "@/ui/theme";
 import {
   applyNote,
-  changedLines,
   isUntouched,
   type LineForm,
   newForm,
@@ -29,18 +30,11 @@ import {
   toSale,
 } from "./form";
 import { Desk } from "./Desk";
-import { type Glow, Sparkle } from "./Neon";
 import { Paper, PAPER_WIDTH } from "./Paper";
 import { Blank, PaperLine } from "./PaperLine";
-import { useVoiceNote, type VoiceNote } from "./useVoiceNote";
+import { useVoiceNote } from "./useVoiceNote";
 import { VoiceBar } from "./VoiceBar";
 
-const GLOW: Record<VoiceNote["phase"], Glow> = {
-  off: "off",
-  starting: "off",
-  recording: "listening",
-  working: "writing",
-};
 const METHODS: readonly PaymentMethod[] = ["cash", "card", "bank"];
 
 /** The receipt is the form: what is sold is typed right on the paper. */
@@ -58,8 +52,6 @@ export function NewReceiptScreen() {
   );
   // After a voice note, what it did not say is what is missing.
   const [attempted, setAttempted] = useState(form.spoken ?? false);
-  /** What the last voice note wrote. Notes are counted, so the same line can shine again. */
-  const [written, setWritten] = useState({ note: 0, customer: false, lines: new Set<string>() });
   const [picking, setPicking] = useState(false);
   const { lines, customer, badCustomer, totalCents, errors, problem, valid } = readForm(form);
 
@@ -74,19 +66,17 @@ export function NewReceiptScreen() {
   const voice = useVoiceNote({
     sale: () => toSale(latest.current),
     onHeard: (changes) => {
-      const before = latest.current;
-      const after = applyNote(before, changes);
-      show(after);
-      setWritten(({ note }) => ({
-        note: note + 1,
-        customer: after.customer !== before.customer,
-        lines: changedLines(before, after),
-      }));
+      show(applyNote(latest.current, changes));
       setAdded("");
       setAttempted(true);
     },
   });
   const blank = form.lines.every(isUntouched);
+  // What the note adds goes to the empty line, or to a new one.
+  const emptyLine = form.lines.find(isUntouched);
+  const changingIn = (id: string) =>
+    LINE_FIELDS.filter((field) => voice.fields.has(lineField(id, field)));
+  const adding = !emptyLine && changingIn(NEW_LINE).length > 0;
   const updateLines = (change: (lines: LineForm[]) => LineForm[]) =>
     update({ lines: change(latest.current.lines) });
   const changeLine = (id: string, change: Partial<LineForm>) =>
@@ -119,7 +109,7 @@ export function NewReceiptScreen() {
   return (
     <Page title={r.new} text={r.newText}>
       <Desk>
-        <Paper neon={{ glow: GLOW[voice.phase], level: voice.level }}>
+        <Paper>
           <View style={styles.paper}>
             <View style={styles.header}>
               <Mono big>{(issuer.tradeName ?? issuer.legalName).toUpperCase()}</Mono>
@@ -135,10 +125,10 @@ export function NewReceiptScreen() {
                 value={form.customer}
                 onChangeText={(customer) => update({ customer })}
                 invalid={attempted && badCustomer}
+                changing={voice.fields.has("customer")}
                 maxLength={LIMITS.name}
                 style={styles.customerName}
               />
-              {written.customer ? <Sparkle key={written.note} /> : null}
             </View>
             <View style={styles.lines}>
               {form.lines.map((line, index) => (
@@ -148,8 +138,8 @@ export function NewReceiptScreen() {
                   locale={form.locale}
                   position={index + 1}
                   errors={attempted ? (errors.get(line.id) ?? []) : []}
+                  changing={changingIn(line === emptyLine ? NEW_LINE : line.id)}
                   autoFocus={line.id === added}
-                  written={written.lines.has(line.id) ? written.note : undefined}
                   onChange={(change) => changeLine(line.id, change)}
                   onRemove={
                     form.lines.length > 1
@@ -161,14 +151,16 @@ export function NewReceiptScreen() {
               ))}
             </View>
             <View style={styles.adders}>
-              <Button
-                small
-                kind="ghost"
-                icon="plus"
-                label={r.addLine}
-                onPress={addLine}
-                disabled={full}
-              />
+              <View style={adding && shimmer}>
+                <Button
+                  small
+                  kind="ghost"
+                  icon="plus"
+                  label={r.addLine}
+                  onPress={addLine}
+                  disabled={full}
+                />
+              </View>
               <Button
                 small
                 kind="ghost"
@@ -190,12 +182,14 @@ export function NewReceiptScreen() {
             label={r.paidWith}
             value={form.method}
             onChange={(method) => update({ method })}
+            changing={voice.fields.has("method")}
             options={METHODS.map((value) => ({ value, label: r.methods[value] }))}
           />
           <Segmented
             label={t.editor.currency}
             value={form.currency}
             onChange={(currency) => update({ currency })}
+            changing={voice.fields.has("currency")}
             options={[
               { value: "AWG", label: "AWG" },
               { value: "USD", label: "USD" },
@@ -273,12 +267,7 @@ const styles = StyleSheet.create({
   name: { fontFamily: font.monoBold, fontSize: 21, lineHeight: 28 },
   mono: { fontFamily: font.monoRegular, fontSize: 13, lineHeight: 19 },
   rule: { borderTopWidth: 1, borderStyle: "dashed", borderColor: color.ink },
-  customer: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sm,
-    backgroundColor: color.surface,
-  },
+  customer: { flexDirection: "row", alignItems: "center", gap: space.sm },
   customerName: { flex: 1 },
   lines: { gap: space.lg },
   adders: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -space.md },

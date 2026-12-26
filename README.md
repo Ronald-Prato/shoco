@@ -35,10 +35,14 @@ Voice notes need an OpenAI key. Without it in the environment, the backend does 
 bunx convex env set OPENAI_API_KEY   # asks for the value, so it stays out of the history
 ```
 
+While somebody records, the blanks they talk about shimmer. OpenAI writes the note down live and
+Jev (typesafe.ai) says which blanks it is about (`convex/lib/pointer.ts`). It needs `JEV_API_KEY`,
+set the same way. Without it, the blanks shimmer only for a moment before they change.
+
 To try everything without accounts or Google, `node e2e/stack.mjs` starts a local
 backend and the production build at http://localhost:4173, with a test sign-in.
-`E2E_PORT` and `E2E_CONVEX_PORT` move it to other ports. Its OpenAI is not real: it says
-what the tests tell it to (`e2e/openai.mjs`).
+`E2E_PORT` and `E2E_CONVEX_PORT` move it to other ports. Its OpenAI and its Jev are not real:
+they say what the tests tell them to (`e2e/openai.mjs`).
 
 ## Check it
 

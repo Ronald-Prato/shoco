@@ -24,6 +24,7 @@ import type * as lib_input from "../lib/input.js";
 import type * as lib_ledger from "../lib/ledger.js";
 import type * as lib_limits from "../lib/limits.js";
 import type * as lib_noteAgent from "../lib/noteAgent.js";
+import type * as lib_pointer from "../lib/pointer.js";
 import type * as payments from "../payments.js";
 import type * as pdf from "../pdf.js";
 import type * as receipts from "../receipts.js";
@@ -55,6 +56,7 @@ declare const fullApi: ApiFromModules<{
   "lib/ledger": typeof lib_ledger;
   "lib/limits": typeof lib_limits;
   "lib/noteAgent": typeof lib_noteAgent;
+  "lib/pointer": typeof lib_pointer;
   payments: typeof payments;
   pdf: typeof pdf;
   receipts: typeof receipts;
