@@ -11,10 +11,12 @@ export function Icon({
   name,
   size = 18,
   tint = color.ink,
+  weight = 1.9,
 }: {
   name: IconName;
   size?: number;
   tint?: string;
+  weight?: number;
 }) {
   return (
     <Svg
@@ -23,7 +25,7 @@ export function Icon({
       viewBox="0 0 24 24"
       fill="none"
       stroke={tint}
-      strokeWidth={1.9}
+      strokeWidth={weight}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden

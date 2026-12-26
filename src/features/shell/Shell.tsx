@@ -1,5 +1,5 @@
 import { type Href, Link, usePathname } from "expo-router";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useCompany } from "@/features/company/CompanyContext";
 import { SignOutButton } from "@/features/session/SignOutButton";
@@ -9,7 +9,7 @@ import { Button, type WebState } from "@/ui/Button";
 import { Icon, type IconName } from "@/ui/Icon";
 import { Logo } from "@/ui/Logo";
 import { Text } from "@/ui/Text";
-import { color, radius, space } from "@/ui/theme";
+import { color, radius, space, TAB_BAR } from "@/ui/theme";
 import { LanguageSwitch } from "./LanguageSwitch";
 
 type Destination = { name: keyof Dictionary["nav"]; href: Href & string; icon: IconName };
@@ -20,6 +20,11 @@ const DASHBOARD: Destination = { name: "dashboard", href: "/dashboard", icon: "c
 const ITEMS: Destination = { name: "items", href: "/items", icon: "package" };
 const SETTINGS: Destination = { name: "settings", href: "/settings", icon: "settings" };
 const DESTINATIONS = [RECEIPTS, DASHBOARD, ITEMS, SETTINGS];
+/** Between the edge of the glass and what is on it. */
+const TAB_INSET = 5;
+/** Not in global.css: the build drops the prefix there, and iPhones before iOS 18 need it. */
+const FILTER = "blur(9px) saturate(1.8)";
+const BLUR = { backdropFilter: FILTER, WebkitBackdropFilter: FILTER };
 
 export function Shell({ children }: { children: ReactNode }) {
   const wide = useWide();
@@ -86,30 +91,50 @@ function Sidebar() {
   );
 }
 
+/** Floats over the page, which is seen through its glass. */
 function TabBar() {
   const { t } = useI18n();
   const isActive = useIsActive();
-  const tab = ({ name, href, icon }: Destination) => {
-    const active = isActive(href);
-    return (
-      <Link key={name} href={href} asChild>
-        <Pressable role="link" aria-current={active ? "page" : undefined} style={styles.tab}>
-          <Icon name={icon} size={21} tint={active ? color.sea : color.muted} />
-          <Text variant="label" tone={active ? "sea" : "muted"} style={styles.tabText}>
-            {t.nav[name]}
-          </Text>
-        </Pressable>
-      </Link>
-    );
-  };
+  const current = DESTINATIONS.findIndex(({ href }) => isActive(href));
+  // It fades where it was on a page that is not in the menu, instead of leaving for the edge.
+  const [last, setLast] = useState(Math.max(current, 0));
+  if (current >= 0 && current !== last) setLast(current);
   return (
     <View role="navigation" aria-label={t.nav.main} style={styles.tabs}>
-      {DESTINATIONS.map(tab)}
+      <div className="glass" style={BLUR} aria-hidden />
+      <View
+        aria-hidden
+        style={[
+          styles.lens,
+          { transform: [{ translateX: `${last * 100}%` }], opacity: current < 0 ? 0 : 1 },
+        ]}
+      />
+      {DESTINATIONS.map(({ name, href, icon }, index) => {
+        const active = index === current;
+        return (
+          <Link key={name} href={href} asChild>
+            <Pressable
+              role="link"
+              aria-label={t.nav[name]}
+              aria-current={active ? "page" : undefined}
+              style={styles.tab}
+            >
+              {({ pressed }) => (
+                <View style={[styles.tabIcon, pressed && styles.pressed]}>
+                  <Icon name={icon} size={24} weight={active ? 2.5 : 1.9} />
+                </View>
+              )}
+            </Pressable>
+          </Link>
+        );
+      })}
       <Link href="/receipts/new" asChild>
         <Pressable role="link" aria-label={t.nav.newReceipt} style={styles.tab}>
-          <View style={styles.add}>
-            <Icon name="plus" size={22} />
-          </View>
+          {({ pressed }) => (
+            <View style={[styles.tabIcon, styles.add, pressed && styles.pressed]}>
+              <Icon name="plus" size={22} />
+            </View>
+          )}
         </Pressable>
       </Link>
     </View>
@@ -143,14 +168,36 @@ const styles = StyleSheet.create({
   company: { paddingHorizontal: space.md },
   accountActions: { alignItems: "flex-start" },
   tabs: {
+    position: "absolute",
+    left: space.lg,
+    right: space.lg,
+    bottom: TAB_BAR.bottom as never,
+    maxWidth: 420,
+    height: TAB_BAR.height,
+    marginHorizontal: "auto",
     flexDirection: "row",
-    borderTopWidth: 1,
-    borderTopColor: color.line,
-    backgroundColor: color.surface,
-    paddingBottom: "env(safe-area-inset-bottom)" as never,
+    padding: TAB_INSET,
+    borderRadius: radius.pill,
   },
-  tab: { flex: 1, minHeight: 60, alignItems: "center", justifyContent: "center", gap: 2 },
-  tabText: { fontSize: 11.5, lineHeight: 15 },
+  lens: {
+    position: "absolute",
+    top: TAB_INSET,
+    bottom: TAB_INSET,
+    left: TAB_INSET,
+    // Four places and the button that makes a receipt.
+    width: `calc((100% - ${2 * TAB_INSET}px) / ${DESTINATIONS.length + 1})` as never,
+    borderRadius: radius.pill,
+    backgroundColor: color.lens,
+    transitionProperty: "transform, opacity",
+    transitionDuration: "320ms",
+    transitionTimingFunction: "cubic-bezier(0.3, 1.2, 0.4, 1)",
+  } as object,
+  tab: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: radius.pill },
+  tabIcon: {
+    transitionProperty: "transform",
+    transitionDuration: "160ms",
+  } as object,
+  pressed: { transform: [{ scale: 0.88 }] },
   add: {
     width: 44,
     height: 44,

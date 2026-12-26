@@ -13,7 +13,7 @@ import { useUntoldWait } from "@/lib/online";
 import { Notice } from "./Feedback";
 import { Icon } from "./Icon";
 import { Text } from "./Text";
-import { color, radius, space } from "./theme";
+import { color, radius, space, TAB_BAR } from "./theme";
 
 type Toast = { id: number; text: string; tone: "ok" | "error" };
 type ToastApi = {
@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
     position: "fixed" as "absolute",
     left: space.lg,
     right: space.lg,
-    bottom: 88,
+    bottom: TAB_BAR.clearance as never,
     alignItems: "center",
     zIndex: 10_000,
   },

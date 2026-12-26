@@ -14,7 +14,7 @@ import { Headline } from "@/ui/Headline";
 import { Icon } from "@/ui/Icon";
 import { PageTitle } from "@/ui/Page";
 import { Text } from "@/ui/Text";
-import { color, CONTROL_HEIGHT, radius, space } from "@/ui/theme";
+import { color, CONTROL_HEIGHT, radius, space, TAB_BAR } from "@/ui/theme";
 import { BusyHours } from "./BusyHours";
 import { HistoryDialog } from "./HistoryDialog";
 import { MethodDial } from "./MethodDial";
@@ -40,7 +40,10 @@ export function DashboardScreen() {
   const sold = sales && sales.now.days.length > 0 ? sales.now : null;
   const frame = [styles.frame, wide ? styles.frameWide : styles.frameNarrow];
   return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.pageContent}>
+    <ScrollView
+      style={[styles.page, !wide && styles.pageNarrow]}
+      contentContainerStyle={[styles.pageContent, !wide && styles.pageContentNarrow]}
+    >
       <PageTitle>{d.title}</PageTitle>
       <View role="main">
         <View style={styles.night}>
@@ -245,7 +248,9 @@ function Change({ now, before }: { now: number; before: number }) {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.mist },
+  pageNarrow: { scrollPaddingBottom: TAB_BAR.clearance } as object,
   pageContent: { flexGrow: 1 },
+  pageContentNarrow: { paddingBottom: TAB_BAR.clearance as never },
   night: { backgroundColor: color.night, backgroundImage: color.nightSky } as object,
   frame: { width: "100%", maxWidth: 1080 + 2 * space.xxxl, alignSelf: "center" },
   frameWide: { paddingHorizontal: space.xxxl },

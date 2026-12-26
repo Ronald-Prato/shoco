@@ -19,6 +19,8 @@ export const color = {
   sunText: "#7A5200",
   danger: "#B3261E",
   dangerSoft: "#FCEBE9",
+  /** The mark of the current page, on the glass of the floating menu. */
+  lens: "rgba(19, 33, 30, 0.09)",
   scrim: "rgba(19, 33, 30, 0.45)",
 
   /** The dashboard: a night above, with glass on it, and a sheet of mist below. */
@@ -70,5 +72,11 @@ export const type = StyleSheet.create({
 
 /** From this width up, the sidebar and two-column layouts appear. */
 export const WIDE = 960;
+/** On phones the menu floats over the page. What scrolls ends, and stops, above it. */
+export const TAB_BAR = {
+  height: 60,
+  bottom: "max(12px, env(safe-area-inset-bottom) - 10px)",
+  clearance: "calc(72px + max(12px, env(safe-area-inset-bottom) - 10px))",
+} as const;
 /** Controls are at least this tall, so they are easy to tap. */
 export const CONTROL_HEIGHT = 44;

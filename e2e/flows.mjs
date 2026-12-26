@@ -103,13 +103,10 @@ export const flows = {
     await setUpBusiness(page);
     // Invoicing is put away: nothing in the menu leads to it.
     const menu = page.getByRole("navigation", { name: "Main menu" });
-    assert.deepEqual(await menu.getByRole("link").allInnerTexts(), [
-      "Receipts",
-      "Dashboard",
-      "Items",
-      "Settings",
-      "",
-    ]);
+    const names = await menu
+      .getByRole("link")
+      .evaluateAll((links) => links.map((link) => link.getAttribute("aria-label")));
+    assert.deepEqual(names, ["Receipts", "Dashboard", "Items", "Settings", "Make receipt"]);
     await menu.getByRole("link", { name: "Make receipt" }).click();
 
     // What is missing gets the focus.

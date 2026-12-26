@@ -1,10 +1,10 @@
 import Head from "expo-router/head";
-import { createContext, type ReactNode, use, useState } from "react";
+import { createContext, type ReactNode, use, useLayoutEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useWide } from "@/lib/hooks";
 import { Text } from "./Text";
-import { space } from "./theme";
+import { space, TAB_BAR } from "./theme";
 
 export function PageTitle({ children }: { children: string }) {
   return (
@@ -14,18 +14,23 @@ export function PageTitle({ children }: { children: string }) {
   );
 }
 
-const Dock = createContext<Element | null>(null);
+type DockPlace = { element: Element | null; setDocked: (docked: boolean) => void };
+const Dock = createContext<DockPlace>({ element: null, setDocked: () => {} });
 
 /** Goes under the scrolling content of the page, so it never covers any of it. */
 export function PageDock({ children }: { children: ReactNode }) {
-  const dock = use(Dock);
+  const { element, setDocked } = use(Dock);
   const wide = useWide();
+  useLayoutEffect(() => {
+    setDocked(true);
+    return () => setDocked(false);
+  }, [setDocked]);
   const content = (
     <View style={wide ? styles.dockWide : styles.dockNarrow}>
       <View style={styles.content}>{children}</View>
     </View>
   );
-  return dock && createPortal(content, dock);
+  return element && createPortal(content, element);
 }
 
 type PageProps = {
@@ -41,11 +46,18 @@ type PageProps = {
 /** The frame of every screen inside the app: heading, actions and scrolling content. */
 export function Page({ title, text, before, actions, children }: PageProps) {
   const wide = useWide();
-  const [dock, setDock] = useState<Element | null>(null);
+  const [element, setElement] = useState<Element | null>(null);
+  const [docked, setDocked] = useState(false);
+  const dock = useMemo(() => ({ element, setDocked }), [element]);
+  // With a dock, it is the dock that keeps clear of the floating menu.
+  const floating = !wide && !docked;
   return (
     <View style={styles.fill}>
       <PageTitle>{title}</PageTitle>
-      <ScrollView style={styles.fill} contentContainerStyle={wide ? styles.wide : styles.narrow}>
+      <ScrollView
+        style={[styles.fill, floating && styles.stopAbove]}
+        contentContainerStyle={[wide ? styles.wide : styles.narrow, floating && styles.endAbove]}
+      >
         <View role="main" style={styles.content}>
           {before}
           <View style={styles.header}>
@@ -60,7 +72,7 @@ export function Page({ title, text, before, actions, children }: PageProps) {
           <Dock value={dock}>{children}</Dock>
         </View>
       </ScrollView>
-      <div ref={setDock} />
+      <div ref={setElement} />
     </View>
   );
 }
@@ -68,7 +80,13 @@ export function Page({ title, text, before, actions, children }: PageProps) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   dockWide: { paddingHorizontal: space.xxxl, paddingVertical: space.md },
-  dockNarrow: { paddingHorizontal: space.lg, paddingVertical: space.md },
+  dockNarrow: {
+    paddingHorizontal: space.lg,
+    paddingTop: space.md,
+    paddingBottom: TAB_BAR.clearance as never,
+  },
+  stopAbove: { scrollPaddingBottom: TAB_BAR.clearance } as object,
+  endAbove: { paddingBottom: `calc(${space.xl}px + ${TAB_BAR.clearance})` as never },
   wide: { paddingHorizontal: space.xxxl, paddingTop: 40, paddingBottom: 80 },
   narrow: { paddingHorizontal: space.lg, paddingTop: space.xl, paddingBottom: space.xxxl },
   content: { width: "100%", maxWidth: 1080, alignSelf: "center", gap: space.xl },
