@@ -2,6 +2,7 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { vCurrency, vPaymentMethod } from "../shared/invoice/model";
+import { LIMITS } from "../shared/limits";
 import { formatNumber } from "../shared/invoice/totals";
 import {
   RECEIPT_PREFIX,
@@ -26,6 +27,7 @@ function documentOf(receipt: Doc<"receipts">): Omit<ReceiptDocument, "url"> {
     language,
     method,
     issuer,
+    customer: receipt.customer,
     lines,
     totalCents,
     footer: receipt.footer,
@@ -51,6 +53,7 @@ export const list = companyQuery({
         currency: receipt.currency,
         totalCents: receipt.totalCents,
         voided: receipt.voidedAt !== undefined,
+        customer: receipt.customer ?? null,
         firstLine: receipt.lines[0]?.description ?? "",
         otherLines: receipt.lines.length - 1,
       })),
@@ -99,6 +102,7 @@ export const create = companyMutation({
     lines: v.array(vReceiptLine),
     currency: vCurrency,
     method: vPaymentMethod,
+    customer: v.optional(v.string()),
   },
   returns: v.id("receipts"),
   handler: async (ctx, args) => {
@@ -112,6 +116,7 @@ export const create = companyMutation({
     await limit(ctx, "issue", company._id);
 
     const lines = input.receiptLines(args.lines);
+    const customer = input.printedOptional(args.customer, "customer", LIMITS.name);
     const totalCents = receiptTotal(lines);
     const problem = totalProblem(totalCents);
     if (problem === "tooLarge") fail("totalTooLarge");
@@ -127,6 +132,7 @@ export const create = companyMutation({
       currency: args.currency,
       language: company.invoicing.language,
       method: args.method,
+      customer,
       lines,
       totalCents,
       issuer: company.issuer,

@@ -11,6 +11,10 @@ const app = defineApp({
   env: {
     AUTH_GOOGLE_CLIENT_ID: v.string(),
     AUTH_GOOGLE_CLIENT_SECRET: v.string(),
+    /** For voice notes. */
+    OPENAI_API_KEY: v.string(),
+    /** Another address for the same API. The tests have one of their own. */
+    OPENAI_BASE_URL: v.optional(v.string()),
     /** Origins the sign-in may return to, separated by commas. */
     SITE_URL: v.optional(v.string()),
     /** "enabled" only on throwaway local backends. See auth.ts. */

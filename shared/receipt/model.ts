@@ -21,6 +21,7 @@ export type ReceiptDocument = {
   language: DocumentLanguage;
   method: PaymentMethod;
   issuer: Issuer;
+  customer?: string;
   lines: ReceiptLine[];
   totalCents: number;
   /** Instead of the usual "thank you". */

@@ -92,12 +92,13 @@ const PAYMENTS: Sheet = {
 };
 
 const RECEIPTS: Sheet = {
-  header: ["number", "issued_at", "currency", "method", "total", "void", "items"],
+  header: ["number", "issued_at", "customer", "currency", "method", "total", "void", "items"],
   row: ({ row, number }) => {
     const receipt = row as Doc<"receipts">;
     return [
       number ?? "",
       new Date(receipt.issuedAt).toISOString(),
+      receipt.customer ?? "",
       receipt.currency,
       receipt.method,
       cents(receipt.totalCents),

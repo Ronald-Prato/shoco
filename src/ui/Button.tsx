@@ -100,6 +100,8 @@ type IconButtonProps = Pick<PressableProps, "onPress" | "disabled"> & {
   label: string;
   tint?: string;
   expanded?: boolean;
+  /** On a dark surface. */
+  dark?: boolean;
 };
 
 export function IconButton({
@@ -109,6 +111,7 @@ export function IconButton({
   disabled,
   tint = color.muted,
   expanded,
+  dark = false,
 }: IconButtonProps) {
   return (
     <Pressable
@@ -120,7 +123,7 @@ export function IconButton({
       {...{ title: label }}
       style={(state: WebState) => [
         styles.iconButton,
-        state.hovered && { backgroundColor: color.sunken },
+        state.hovered && { backgroundColor: dark ? "#2A3B37" : color.sunken },
         disabled && styles.disabled,
       ]}
     >

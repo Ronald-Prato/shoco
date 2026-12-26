@@ -11,7 +11,9 @@ import {
   tidy,
   toInput,
 } from "@shared/money";
+import { LIMITS } from "@shared/limits";
 import { type ReceiptLine, receiptTotal, totalProblem } from "@shared/receipt/model";
+import type { LineContent, NoteChanges, Sale } from "@shared/receipt/note";
 import { UNSENT_PREFIX } from "@/features/editor/unsent";
 import { newKey, newToken } from "@/lib/key";
 import { tabStore } from "@/lib/storage";
@@ -27,8 +29,11 @@ export type ReceiptForm = {
   key: string;
   token: string;
   lines: LineForm[];
+  customer: string;
   currency: Currency;
   method: PaymentMethod;
+  /** The last voice note, and how to go back to what was there before it. */
+  heard?: { transcript: string; before?: ReceiptForm };
 };
 
 export const newLine = (line: Partial<LineForm> = {}): LineForm => ({
@@ -55,6 +60,7 @@ export const newForm = (currency: Currency, locale: NumberLocale): ReceiptForm =
   key: newKey(),
   token: newToken(),
   lines: [newLine()],
+  customer: "",
   currency,
   method: "cash",
 });
@@ -70,6 +76,8 @@ export function saleStore(companyId: Id<"companies">) {
         return (
           form && {
             ...form,
+            // Absent if it was typed before the app could print it.
+            customer: form.customer ?? "",
             locale,
             lines: form.lines.map((line) => tidyLine(line, form.locale, locale)),
           }
@@ -92,6 +100,49 @@ export function amountOf(line: LineForm, locale: NumberLocale): number | null {
 
 export const isUntouched = ({ description, price }: LineForm) =>
   isBlank(description) && price.trim() === "";
+
+/** What a voice note is about. Lines with nothing typed in are not there yet. */
+export const toSale = ({ customer, currency, method, lines, locale }: ReceiptForm): Sale => ({
+  customer,
+  currency,
+  method,
+  lines: lines
+    .filter((line) => !isUntouched(line))
+    .map(({ id, description, quantity, price }) => ({
+      id,
+      description,
+      quantityMilli: parseQuantity(quantity, locale),
+      unitPriceCents: parseMoney(price),
+    })),
+});
+
+/** Writes on the paper what a voice note says. The rest stays as it was typed. */
+export function applyNote(
+  form: ReceiptForm,
+  { customer, currency, method, set, add, remove }: NoteChanges,
+  transcript: string,
+): ReceiptForm {
+  const { heard: _, ...before } = form;
+  const typed = ({ description, quantityMilli, unitPriceCents }: LineContent) => ({
+    ...(description === undefined ? {} : { description }),
+    ...(quantityMilli === undefined
+      ? {}
+      : { quantity: toInput(quantityMilli, QUANTITY_SCALE, form.locale) }),
+    ...(unitPriceCents === undefined ? {} : { price: centsToInput(unitPriceCents, form.locale) }),
+  });
+  const kept = form.lines
+    .filter((line) => !remove.includes(line.id) && !isUntouched(line))
+    .map((line) => ({ ...line, ...typed(set.find(({ id }) => id === line.id) ?? {}) }));
+  const lines = [...kept, ...add.map((content) => newLine(typed(content)))].slice(0, LIMITS.lines);
+  return {
+    ...before,
+    customer: customer ?? form.customer,
+    currency: currency ?? form.currency,
+    method: method ?? form.method,
+    lines: lines.length > 0 ? lines : [newLine()],
+    heard: { transcript, before },
+  };
+}
 
 type Problem = "zero" | "tooLarge" | null;
 
@@ -116,7 +167,10 @@ export function readForm(form: ReceiptForm) {
       unitPriceCents: unitPriceCents ?? 0,
     };
   });
+  const badCustomer = unprintable(form.customer).length > 0;
   const totalCents = receiptTotal(lines);
-  const problem: Problem = errors.size > 0 ? null : totalProblem(totalCents);
-  return { lines, totalCents, errors, problem, valid: errors.size === 0 && problem === null };
+  const problem: Problem = errors.size > 0 || badCustomer ? null : totalProblem(totalCents);
+  const valid = errors.size === 0 && !badCustomer && problem === null;
+  const customer = form.customer.trim() || undefined;
+  return { lines, customer, badCustomer, totalCents, errors, problem, valid };
 }

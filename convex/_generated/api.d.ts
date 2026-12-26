@@ -23,12 +23,14 @@ import type * as lib_image from "../lib/image.js";
 import type * as lib_input from "../lib/input.js";
 import type * as lib_ledger from "../lib/ledger.js";
 import type * as lib_limits from "../lib/limits.js";
+import type * as lib_noteAgent from "../lib/noteAgent.js";
 import type * as payments from "../payments.js";
 import type * as pdf from "../pdf.js";
 import type * as receipts from "../receipts.js";
 import type * as reports from "../reports.js";
 import type * as sharedInvoices from "../sharedInvoices.js";
 import type * as users from "../users.js";
+import type * as voice from "../voice.js";
 
 import type {
   ApiFromModules,
@@ -52,12 +54,14 @@ declare const fullApi: ApiFromModules<{
   "lib/input": typeof lib_input;
   "lib/ledger": typeof lib_ledger;
   "lib/limits": typeof lib_limits;
+  "lib/noteAgent": typeof lib_noteAgent;
   payments: typeof payments;
   pdf: typeof pdf;
   receipts: typeof receipts;
   reports: typeof reports;
   sharedInvoices: typeof sharedInvoices;
   users: typeof users;
+  voice: typeof voice;
 }>;
 
 /**

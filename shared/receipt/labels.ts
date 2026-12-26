@@ -4,6 +4,7 @@ export type ReceiptLabels = {
   receipt: string;
   date: string;
   time: string;
+  customer: string;
   phone: string;
   persoonsnummer: string;
   kvkNumber: string;
@@ -22,6 +23,7 @@ export const RECEIPT_LABELS: Record<DocumentLanguage, ReceiptLabels> = {
     receipt: "Receipt",
     date: "Date",
     time: "Time",
+    customer: "Customer",
     phone: "Tel",
     persoonsnummer: "Persoonsnummer",
     kvkNumber: "KvK",
@@ -37,6 +39,7 @@ export const RECEIPT_LABELS: Record<DocumentLanguage, ReceiptLabels> = {
     receipt: "Bon",
     date: "Datum",
     time: "Tijd",
+    customer: "Klant",
     phone: "Tel",
     persoonsnummer: "Persoonsnummer",
     kvkNumber: "KvK",
@@ -52,6 +55,7 @@ export const RECEIPT_LABELS: Record<DocumentLanguage, ReceiptLabels> = {
     receipt: "Recibo",
     date: "Fecha",
     time: "Ora",
+    customer: "Cliente",
     phone: "Tel",
     persoonsnummer: "Persoonsnummer",
     kvkNumber: "KvK",

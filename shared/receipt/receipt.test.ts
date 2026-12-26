@@ -66,6 +66,12 @@ describe("receipt layout", () => {
     expect(squares(sampleReceipt({ url: "https://example.com/r/abc" }))).toBeGreaterThan(50);
   });
 
+  it("prints who bought only if there is a name", () => {
+    expect(printed(sampleReceipt())).not.toContain("CUSTOMER");
+    expect(printed(sampleReceipt({ customer: "Jon Doe" }))).toContain("CUSTOMER: Jon Doe");
+    expectTidy(sampleReceipt({ customer: "Maria Croes ".repeat(13) }));
+  });
+
   it("keeps everything on the paper, in every language and with any amount", () => {
     const long = "A very long description that does not fit in one row ".repeat(3);
     for (const language of ["en", "nl", "pap"] as const) {

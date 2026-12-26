@@ -57,6 +57,11 @@ class Tape {
     }
   }
 
+  /** From the left edge, in as many rows as it takes. */
+  paragraph(text: string) {
+    for (const line of wrap(text, FONT, "regular", SIZE, INNER)) this.row([[0, line]]);
+  }
+
   /** At both ends of a row, or one under the other if they do not fit. */
   ends(left: string, right: string, style: TextStyle = {}) {
     const { size = SIZE, weight = "regular" } = style;
@@ -187,6 +192,7 @@ export function layoutReceipt(receipt: ReceiptDocument): Layout {
     `${labels.time.toUpperCase()}: ${timeInAruba(issuedAt)}`,
     labels.methods[receipt.method].toUpperCase(),
   );
+  if (receipt.customer) tape.paragraph(`${labels.customer.toUpperCase()}: ${receipt.customer}`);
   tape.rule();
   drawLines(tape, receipt);
   tape.rule();
