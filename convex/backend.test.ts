@@ -1312,6 +1312,48 @@ describe("receipts", () => {
     expect(page).toEqual([]);
   });
 
+  it("adds up what was sold in some days, and gives their history", async () => {
+    vi.useFakeTimers();
+    const t = backend();
+    const { user } = await business(t);
+    const other = await business(t);
+    // Right before and right after midnight in Aruba, at the start and at the end.
+    const make = async (time: string, overrides = {}) => {
+      vi.setSystemTime(Date.parse(`${time}:00Z`));
+      return await user.mutation(api.receipts.create, sale({ customer: time, ...overrides }));
+    };
+    await make("2027-01-01T03:59");
+    await make("2027-01-01T04:00");
+    const id = await make("2027-01-15T15:00", { currency: "USD" });
+    await user.mutation(api.receipts.cancel, { id });
+    await make("2027-02-01T03:59");
+    await make("2027-02-01T04:00");
+    await other.user.mutation(api.receipts.create, sale());
+
+    const january = { from: "2027-01-01", to: "2027-01-31" };
+    const sales = await user.query(api.receipts.sales, january);
+    expect(sales).toMatchObject({ voided: 1, dollars: false });
+    expect(sales.days.map(({ day }) => day)).toEqual(["2027-01-01", "2027-01-31"]);
+    expect(sales.methods).toEqual([{ method: "cash", cents: 3500, count: 2 }]);
+    const { page } = await user.query(api.receipts.history, {
+      ...january,
+      paginationOpts: FIRST,
+    });
+    expect(page.map(({ number }) => number)).toEqual(["R-00002", "R-00003", "R-00004"]);
+    expect(page[1]?.voidedAt).toBeDefined();
+    // The page behind the QR code is not for a spreadsheet.
+    expect(page[0]).not.toHaveProperty("shareToken");
+
+    for (const days of [
+      { from: "2027-01-01", to: "2027-02-01" },
+      { from: "2027-01-02", to: "2027-01-01" },
+      { from: "yesterday", to: "2027-01-01" },
+    ]) {
+      await expect(user.query(api.receipts.sales, days)).rejects.toThrow("invalidInput");
+    }
+    await expect(t.query(api.receipts.sales, january)).rejects.toThrow("signedOut");
+  });
+
   it("is erased with the account", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(NOW);

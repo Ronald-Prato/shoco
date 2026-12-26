@@ -16,9 +16,10 @@ type Destination = { name: keyof Dictionary["nav"]; href: Href & string; icon: I
 
 /** Invoicing is put away for now. Its pages still exist, but nothing leads to them. */
 const RECEIPTS: Destination = { name: "receipts", href: "/receipts", icon: "receipt" };
+const DASHBOARD: Destination = { name: "dashboard", href: "/dashboard", icon: "chart-line" };
 const ITEMS: Destination = { name: "items", href: "/items", icon: "package" };
 const SETTINGS: Destination = { name: "settings", href: "/settings", icon: "settings" };
-const DESTINATIONS = [RECEIPTS, ITEMS, SETTINGS];
+const DESTINATIONS = [RECEIPTS, DASHBOARD, ITEMS, SETTINGS];
 
 export function Shell({ children }: { children: ReactNode }) {
   const wide = useWide();

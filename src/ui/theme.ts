@@ -20,10 +20,31 @@ export const color = {
   danger: "#B3261E",
   dangerSoft: "#FCEBE9",
   scrim: "rgba(19, 33, 30, 0.45)",
+
+  /** The dashboard: a night above, with glass on it, and a sheet of mist below. */
+  night: "#0A1D33",
+  nightRaised: "#17395A",
+  nightSky:
+    "radial-gradient(120% 70% at 85% 0%, #1F5F86 0%, rgba(31, 95, 134, 0) 60%), linear-gradient(168deg, #0D2744 0%, #0A1D33 45%, #12395A 100%)",
+  nightMuted: "#A9C1D6",
+  nightFaint: "#6F93B3",
+  nightUp: "#7FE3B0",
+  nightDown: "#FFB4A8",
+  glass: "rgba(255, 255, 255, 0.08)",
+  glassLine: "rgba(255, 255, 255, 0.14)",
+  mist: "#E3EBF4",
+  mistCard: "#F7FAFD",
+  /** Told apart by people who do not see every colour. Checked as a set: keep them together. */
+  chartBlue: "#2F6BE0",
+  chartTeal: "#0E9F8E",
+  chartAmber: "#F0A400",
+  chartGray: "#8596A8",
+  /** From a little to a lot. */
+  chartRamp: ["#B9D3F5", "#8AB4EE", "#5B92E8", "#2F6BE0", "#1B469E"],
 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
-export const radius = { sm: 6, md: 10, lg: 16, pill: 999 } as const;
+export const radius = { sm: 6, md: 10, lg: 16, xl: 24, pill: 999 } as const;
 
 export const font = {
   regular: "Hanken-Regular",

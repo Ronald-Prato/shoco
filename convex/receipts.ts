@@ -1,6 +1,7 @@
 /** Receipts for sales paid on the spot. They stand on their own: no client, no ledger. */
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
+import { addDays, isIsoDate, startInAruba } from "../shared/dates";
 import { vCurrency, vPaymentMethod } from "../shared/invoice/model";
 import { LIMITS } from "../shared/limits";
 import { formatNumber } from "../shared/invoice/totals";
@@ -11,9 +12,16 @@ import {
   totalProblem,
   vReceiptLine,
 } from "../shared/receipt/model";
+import { MAX_SPAN_DAYS, type Span, spanDays, summarizeSales } from "../shared/receipt/sales";
 import type { Doc } from "./_generated/dataModel";
 import { fail } from "./lib/errors";
-import { companyMutation, companyQuery, getOwned, publicQuery } from "./lib/functions";
+import {
+  companyMutation,
+  companyQuery,
+  type CompanyQueryCtx,
+  getOwned,
+  publicQuery,
+} from "./lib/functions";
 import * as input from "./lib/input";
 import { limit } from "./lib/limits";
 
@@ -56,6 +64,53 @@ export const list = companyQuery({
         customer: receipt.customer ?? null,
         firstLine: receipt.lines[0]?.description ?? "",
         otherLines: receipt.lines.length - 1,
+      })),
+    };
+  },
+});
+
+const DAYS = { from: v.string(), to: v.string() };
+
+/** The receipts of those days in Aruba, both included, from the oldest. */
+function issuedIn(ctx: CompanyQueryCtx, { from, to }: Span) {
+  if (!isIsoDate(from) || !isIsoDate(to) || from > to) fail("invalidInput");
+  return ctx.db.query("receipts").withIndex("by_company_issued", (q) =>
+    q
+      .eq("companyId", ctx.company._id)
+      .gte("issuedAt", startInAruba(from))
+      .lt("issuedAt", startInAruba(addDays(to, 1))),
+  );
+}
+
+/**
+ * What was sold in a month at most, for the dashboard. The app asks for the months of a year
+ * one by one: those that are over never change, so their answers come from the cache.
+ */
+export const sales = companyQuery({
+  args: DAYS,
+  handler: async (ctx, days) => {
+    const receipts = issuedIn(ctx, days);
+    if (spanDays(days) > MAX_SPAN_DAYS) fail("invalidInput");
+    return summarizeSales(await receipts.collect());
+  },
+});
+
+/** Everything in the receipts of those days that belongs in a spreadsheet. */
+export const history = companyQuery({
+  args: { ...DAYS, paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts, ...days }) => {
+    const result = await issuedIn(ctx, days).paginate(paginationOpts);
+    return {
+      ...result,
+      page: result.page.map((receipt) => ({
+        number: receipt.number,
+        issuedAt: receipt.issuedAt,
+        currency: receipt.currency,
+        method: receipt.method,
+        customer: receipt.customer,
+        lines: receipt.lines,
+        totalCents: receipt.totalCents,
+        voidedAt: receipt.voidedAt,
       })),
     };
   },

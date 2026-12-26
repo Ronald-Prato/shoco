@@ -34,6 +34,11 @@ export function timeInAruba(now: number): string {
   return clockInAruba(now).slice(11, 16);
 }
 
+/** The instant a day starts in Aruba, in milliseconds. */
+export function startInAruba(date: string): number {
+  return Date.parse(`${date}T04:00:00Z`);
+}
+
 /** The date has to be a valid one. */
 export function addDays(date: string, days: number): string {
   const value = new Date(`${date}T00:00:00Z`);
@@ -62,6 +67,11 @@ export function filingDeadline(month: string): string {
 export function formatDate(date: string, locale: NumberLocale): string {
   const [year, month, day] = date.split("-");
   return `${Number(day)} ${MONTHS[locale][Number(month) - 1]} ${year}`;
+}
+
+/** A date of which the year is known. */
+export function formatDay(date: string, locale: NumberLocale): string {
+  return formatDate(date, locale).slice(0, -5);
 }
 
 export function formatMonth(month: string, locale: NumberLocale, withYear = true): string {

@@ -2,7 +2,8 @@
 
 Receipts for businesses in Aruba. Type what you sold right on the paper, and the
 receipt gets a consecutive number and a QR code the customer opens on a phone. Or say it:
-a voice note in English or Spanish fills in the receipt, and you approve it.
+a voice note in English or Spanish fills in the receipt, and you approve it. The dashboard
+shows what those receipts add up to, and downloads their history for Excel or as CSV.
 
 Shoco also writes invoices, tracks payments and estimates the monthly BBO, BAVP and
 BAZV. That part is put away for now: see "Receipts first" below.
@@ -62,13 +63,18 @@ what the tests tell it to (`e2e/openai.mjs`).
 
 ## Decisions worth knowing
 
-- **Receipts first.** The menu leads to receipts, items and settings. Invoices, clients and
+- **Receipts first.** The menu leads to receipts, the dashboard, items and settings. Invoices, clients and
   taxes keep working at their addresses (`/home`, `/invoices`, `/clients`, `/taxes`), as do
   their settings (`/settings?section=design`, `invoicing` and `taxes`), but nothing links to
   them. To bring them back, list them in `Shell.tsx` and `SettingsScreen.tsx`.
 - **A receipt is made once.** It copies the details of the business and takes the next number
   in one transaction. It can be voided, never edited or deleted. Receipts are not part of the
   tax estimate, which is still made from invoices only.
+- **The dashboard adds up receipts when it is read.** `receipts.sales` sums a month at most
+  (`shared/receipt/sales.ts`) and the app joins the months, so nothing has to be kept in
+  step when a receipt is voided. Months that are over come from the cache of Convex. A
+  business with more than ten thousand receipts a month would need running totals instead.
+  Receipts are sales: the app does not record what the business spends.
 - **One layout for the preview and the PDF.** `layoutInvoice` turns a document into
   drawing operations. The preview draws them as SVG and `renderInvoicePdf` as PDF, so
   they cannot differ.

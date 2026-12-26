@@ -105,6 +105,7 @@ export const flows = {
     const menu = page.getByRole("navigation", { name: "Main menu" });
     assert.deepEqual(await menu.getByRole("link").allInnerTexts(), [
       "Receipts",
+      "Dashboard",
       "Items",
       "Settings",
       "",
@@ -184,6 +185,77 @@ export const flows = {
     await visit(page, "/receipts");
     await page.getByRole("link", { name: /Pan bati and 1 more.*Void/ }).waitFor();
     await page.getByRole("link", { name: /Coffee/ }).waitFor();
+  },
+
+  async "sees how the business is doing and downloads the history"({ page }) {
+    await page.setViewportSize(PHONE);
+    await signIn(page);
+    await setUpBusiness(page);
+    const menu = page.getByRole("navigation", { name: "Main menu" });
+    await menu.getByRole("link", { name: "Dashboard" }).click();
+    // With nothing to show, it says how to start.
+    await page.getByText("See how your business is doing").waitFor();
+    assert.equal(await button(page, "Download").count(), 0);
+
+    const sell = async (number, customer, currency, price) => {
+      await visit(page, "/receipts/new");
+      if (customer) await field(page, "Customer").fill(customer);
+      await fillLine(page, 1, "Pan bati", "2", price);
+      await page.getByRole("radio", { name: currency }).click();
+      await button(page, /^Make receipt/).click();
+      await page.getByRole("heading", { name: number, level: 1 }).waitFor();
+    };
+    await sell("R-00001", "Jon Doe", "AWG", "5");
+    await sell("R-00002", "", "USD", "10");
+    await sell("R-00003", "Nobody", "AWG", "500");
+    await button(page, "More actions").click();
+    await page.getByRole("menuitem", { name: "Void receipt" }).click();
+    await button(page.getByRole("dialog"), "Void receipt").click();
+    await page.getByText("Receipt voided").waitFor();
+
+    // 10 florins and 20 dollars. The void one does not count.
+    await menu.getByRole("link", { name: "Dashboard" }).click();
+    await page.getByText("AWG 45.80", { exact: true }).first().waitFor();
+    await page.getByText("One void receipt does not count.", { exact: false }).waitFor();
+    const products = page.getByRole("region", { name: "What sells the most" });
+    await products.getByText("4 sold").waitFor();
+    const customers = page.getByRole("region", { name: "Who spends the most" });
+    await customers.getByText("Jon Doe").waitFor();
+    assert.equal(await customers.getByText("Nobody").count(), 0);
+    // The chart reads itself with the arrows, for those who cannot point at it.
+    const trend = page.getByRole("slider", { name: "Sales over time" });
+    assert.match(await trend.getAttribute("aria-valuetext"), /AWG 45\.80/);
+    await trend.press("ArrowLeft");
+    assert.match(await trend.getAttribute("aria-valuetext"), /AWG 0\.00/);
+    for (const period of ["7 days", "12 months"]) {
+      await page.getByRole("radio", { name: period }).click();
+      await page.getByText(`No sales in the ${period} before to compare with`).waitFor();
+      await page.getByText("AWG 45.80", { exact: true }).first().waitFor();
+    }
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    assert.ok(overflow <= 0, `The page is ${overflow}px too wide`);
+
+    const download = async (format) => {
+      await button(page, "Download").click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("radio", { name: format }).click();
+      const file = await downloadFrom(page, () => button(dialog, "Download").click());
+      await dialog.waitFor({ state: "detached" });
+      return file;
+    };
+    const excel = await download("Excel");
+    assert.match(excel.name, /^shoco-receipts-.*\.xlsx$/);
+    const sheets = unzipSync(excel.bytes);
+    assert.match(strFromU8(sheets["xl/workbook.xml"]), /Receipts.*Products sold.*By month/);
+    assert.match(strFromU8(sheets["xl/worksheets/sheet1.xml"]), /<v>35\.8<\/v>/);
+    const csv = await download("CSV");
+    assert.match(csv.name, /^shoco-receipts-.*\.csv$/);
+    const rows = csv.bytes.toString("utf8").trim().split("\r\n");
+    assert.equal(rows.length, 4);
+    assert.match(rows[1], /^R-00001,.*,Jon Doe,Cash,AWG,10,10,Valid,Pan bati$/);
+    assert.match(rows[3], /^R-00003,.*,1000,0,Void,Pan bati$/);
   },
 
   async "sets up receipts and reuses saved items"({ page }) {
