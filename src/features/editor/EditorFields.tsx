@@ -19,7 +19,7 @@ import { Column, Row, Section } from "@/ui/Section";
 import { Text } from "@/ui/Text";
 import { color, radius, space } from "@/ui/theme";
 import { CurrencyDialog } from "./CurrencyDialog";
-import type { EditorForm } from "./form";
+import { type EditorForm, tidyDiscount } from "./form";
 import { LinesEditor } from "./LinesEditor";
 import { ClientPicker } from "./Pickers";
 import { controlId, type Problem, type ProblemField } from "./problems";
@@ -200,14 +200,25 @@ export function EditorFields({
       >
         <LinesEditor
           lines={form.lines}
-          onChange={set("lines")}
+          locale={form.locale}
+          onChange={(update) => onChange((before) => ({ ...before, lines: update(before.lines) }))}
           problems={problems}
           showExempt={showExempt}
           currency={currency}
           width={width}
         />
         <View style={styles.totals}>
-          <DiscountField {...at("discount")} value={form.discount} onChange={set("discount")} />
+          <DiscountField
+            {...at("discount")}
+            value={form.discount}
+            onChange={set("discount")}
+            onBlur={() =>
+              onChange((before) => ({
+                ...before,
+                discount: tidyDiscount(before.discount, before.locale),
+              }))
+            }
+          />
           <View style={styles.sums}>
             {totals.discountCents > 0 ? (
               <>
@@ -322,11 +333,13 @@ function DiscountField({
   error,
   value,
   onChange,
+  onBlur,
 }: {
   id: string;
   error: string | undefined;
   value: string;
   onChange: (value: string) => void;
+  onBlur: () => void;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(value !== "");
@@ -348,6 +361,7 @@ function DiscountField({
         label={t.editor.discount}
         value={value}
         onChangeText={onChange}
+        onBlur={onBlur}
         inputMode="decimal"
         placeholder="0"
         error={error}

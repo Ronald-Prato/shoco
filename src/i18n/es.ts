@@ -36,7 +36,7 @@ export const es: Dictionary = {
     crashText:
       "Lo que guardaste está a salvo. Inténtalo de nuevo y, si sigue pasando, recarga la página.",
     retry: "Intentar de nuevo",
-    offline: "No tienes conexión. Los cambios se enviarán cuando vuelva.",
+    late: "Todavía no hay respuesta. Deja esto abierto: termina solo cuando haya conexión. Si cierras la página, comprueba después si se hizo.",
   },
   nav: {
     home: "Inicio",
@@ -382,6 +382,10 @@ export const es: Dictionary = {
     toRefund: (amount) => `Quedan ${amount} por reembolsar`,
     tooMuch: "Es más que el saldo",
     invalid: "Escribe un importe, por ejemplo 1250,00",
+    futureDate: "Ese día todavía no ha llegado. Regístralo cuando el dinero se mueva.",
+    settled: "El saldo cambió mientras esto estaba abierto",
+    settledText:
+      "No se registró nada. Cierra esto, mira la factura y empieza de nuevo si aún hace falta.",
     date: "Fecha del cobro",
     refundDate: "Fecha del reembolso",
     method: "Método",
@@ -637,9 +641,12 @@ export const es: Dictionary = {
     refundTooEarly: "En esa fecha el cliente aún no había pagado tanto. Revisa la fecha.",
     tooManyPayments: "Esta factura llegó a 500 cobros, el máximo que admite.",
     paymentsChanged: "Los cobros acaban de cambiar. Revisa los datos antes de confirmar.",
+    detailsChanged:
+      "El número, tus datos, el diseño o el cliente acaban de cambiar. Revisa otra vez el documento antes de emitirlo.",
     numberTaken: "Ese número ya está en uso. Cambia el prefijo en los ajustes.",
     linkChanged: "Otra ventana acaba de cambiar el enlace. Prueba otra vez.",
     invalidImage: "Usa una imagen PNG o JPG de menos de 1 MB.",
+    offline: "No hay conexión. No se envió nada. Inténtalo de nuevo cuando vuelva.",
     tooFast: "Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.",
     testSignInDisabled: "El acceso de prueba está desactivado.",
     unknown: "Algo salió mal. Inténtalo de nuevo.",

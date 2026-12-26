@@ -1,12 +1,12 @@
-import { useMutation } from "convex/react";
 import { View } from "react-native";
 import { api } from "@convex/_generated/api";
 import { formatNumber, isPrefix } from "@shared/invoice/totals";
 import { LIMITS } from "@shared/limits";
-import { parseRate, RATE_SCALE, toInput } from "@shared/money";
+import { parseRate, RATE_SCALE, tidy, toInput } from "@shared/money";
 import { useCompany } from "@/features/company/CompanyContext";
 import { useTextError } from "@/features/company/useTextError";
 import { useI18n } from "@/i18n";
+import { useMutation } from "@/lib/online";
 import { Segmented } from "@/ui/Choice";
 import { TextField } from "@/ui/Field";
 import { Column, Row, Section } from "@/ui/Section";
@@ -138,6 +138,14 @@ export function InvoicingSettings() {
               label={t.editor.rate}
               hint={s.rateHint}
               value={value.usdRate}
+              onBlur={() =>
+                form.setValue((typed) => ({
+                  ...typed,
+                  usdRate: tidy(typed.usdRate, parseRate, (rate) =>
+                    toInput(rate, RATE_SCALE, locale),
+                  ),
+                }))
+              }
               onChangeText={set("usdRate")}
               inputMode="decimal"
               error={badRate ? t.editor.invalidRate : undefined}

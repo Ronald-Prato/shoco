@@ -7,6 +7,15 @@ export type Change<Value extends object> = { before: Value; after: Value };
 /** An absent value and an empty text are the same in a form. */
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? "") === JSON.stringify(b ?? "");
 
+/** Whether two texts-only records say the same, whatever order their fields are in. */
+export function sameFields(a: object, b: object): boolean {
+  const said = (value: object, key: string) => {
+    const field: unknown = value[key as keyof typeof value];
+    return typeof field === "string" ? field.trim() : field;
+  };
+  return Object.keys({ ...a, ...b }).every((key) => same(said(a, key), said(b, key)));
+}
+
 export function applyChange<Value extends object>(
   current: Value,
   { before, after }: Change<Value>,

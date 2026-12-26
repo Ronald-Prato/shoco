@@ -1,4 +1,3 @@
-import { useMutation } from "convex/react";
 import { useState } from "react";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
@@ -9,6 +8,7 @@ import { useTextError } from "@/features/company/useTextError";
 import { useI18n } from "@/i18n";
 import { focusFirstError } from "@/lib/browser";
 import { useTask } from "@/lib/hooks";
+import { useMutation } from "@/lib/online";
 import { useSyncedForm } from "@/lib/useSyncedForm";
 import { Button } from "@/ui/Button";
 import { ConflictNotice } from "@/ui/ConflictNotice";
@@ -72,9 +72,10 @@ export function ClientDialog({ id, client, initialName = "", onClose, onSaved }:
       visible
       title={client ? t.clients.edit : t.clients.new}
       onClose={onClose}
+      busy={busy}
       actions={
         <>
-          <Button kind="secondary" label={t.common.cancel} onPress={onClose} />
+          <Button kind="secondary" label={t.common.cancel} onPress={onClose} disabled={busy} />
           <Button label={t.common.save} onPress={submit} loading={busy} disabled={conflict} />
         </>
       }

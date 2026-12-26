@@ -3,9 +3,12 @@ import { registerCore, sessionIdentity } from "@convex-dev/auth/test";
 import { register as registerAggregate } from "@convex-dev/aggregate/test";
 import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
 import { convexTest } from "convex-test";
+import type { FunctionArgs } from "convex/server";
 import { PDFDocument } from "pdf-lib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { documentFacts } from "../shared/invoice/facts";
+import { type Branding, DEFAULT_BRANDING, type Reviewed } from "../shared/invoice/model";
+import { formatNumber } from "../shared/invoice/totals";
 import { TERMS_VERSION } from "../shared/legal";
 import { api, components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -105,8 +108,37 @@ async function setTax(
   await user.mutation(api.companies.updateTax, { before, after: { ...before, ...change }, from });
 }
 
+/** Issues what is on screen: the details of now, unless `reviewed` says others. */
+async function send(
+  user: User,
+  args: Omit<FunctionArgs<typeof api.invoices.issue>, "reviewed">,
+  reviewed: Partial<Reviewed> = {},
+) {
+  const company = await user.query(api.companies.get, {});
+  const { invoicing, issuer, branding } = company;
+  const { creditOf, clientId } = args.draft;
+  const credited = creditOf && (await user.query(api.invoices.credited, { id: creditOf }));
+  const found =
+    credited?.client ?? (clientId && (await user.query(api.clients.get, { id: clientId })));
+  const { name = "", address = "", email, phone, taxId } = found || {};
+  return await user.mutation(api.invoices.issue, {
+    ...args,
+    reviewed: {
+      number: creditOf
+        ? formatNumber(invoicing.creditPrefix, company.nextCredit)
+        : formatNumber(invoicing.prefix, company.nextInvoice),
+      issuer,
+      branding,
+      footer: invoicing.footer,
+      logoId: company.logoId,
+      client: { name, address, email, phone, taxId },
+      ...reviewed,
+    },
+  });
+}
+
 const issue = (user: User, clientId: Id<"clients">, overrides = {}) =>
-  user.mutation(api.invoices.issue, { key: key(), base: null, draft: draft(clientId, overrides) });
+  send(user, { key: key(), base: null, draft: draft(clientId, overrides) });
 
 const pay = (user: User, invoiceId: Id<"invoices">, amountCents: number, overrides = {}) =>
   user.mutation(api.payments.record, {
@@ -136,7 +168,7 @@ async function credit(
   const { input, version } = (await user.query(api.invoices.draft, { key: creditKey }))!;
   const lines = input.lines.filter((_, index) => pick(index));
   const draft = { ...input, lines, creditReason: "Not delivered", ...overrides };
-  return await user.mutation(api.invoices.issue, { key: creditKey, base: version, draft });
+  return await send(user, { key: creditKey, base: version, draft });
 }
 
 /** What the tax report says, after checking that its entries add up to it. */
@@ -214,19 +246,24 @@ describe("access", () => {
 describe("issuing", () => {
   it("numbers documents consecutively, also when requests race", async () => {
     const { user, clientId } = await business(backend());
-    const issued = await Promise.all([1, 2, 3].map(() => issue(user, clientId)));
-    expect(issued.map(({ number }) => number).sort()).toEqual([
-      "INV-00001",
-      "INV-00002",
-      "INV-00003",
+    const attempts = [1, 2, 3].map(() => ({ key: key(), base: null, draft: draft(clientId) }));
+    // All three were told the same number: only one gets it, and the others look again.
+    const results = await Promise.allSettled(attempts.map((args) => send(user, args)));
+    expect(results.map(({ status }) => status).sort()).toEqual([
+      "fulfilled",
+      "rejected",
+      "rejected",
     ]);
+    const numbers: string[] = [];
+    for (const args of attempts) numbers.push((await send(user, args)).number);
+    expect(numbers.sort()).toEqual(["INV-00001", "INV-00002", "INV-00003"]);
   });
 
   it("returns the same document when a request is retried", async () => {
     const { user, clientId } = await business(backend());
     const args = { key: key(), base: null, draft: draft(clientId) };
-    const first = await user.mutation(api.invoices.issue, args);
-    expect(await user.mutation(api.invoices.issue, args)).toEqual(first);
+    const first = await send(user, args);
+    expect(await send(user, args)).toEqual(first);
     expect((await user.query(api.companies.get, {})).nextInvoice).toBe(2);
     expect((await overview(user)).outstandingCents).toBe(100_000);
   });
@@ -260,6 +297,26 @@ describe("issuing", () => {
     expect(invoice?.document.client.name).toBe("Playa Kitchen NV");
   });
 
+  it("only issues what the person saw when they confirmed it", async () => {
+    const { user, clientId } = await business(backend());
+    const args = { key: key(), base: null, draft: draft(clientId) };
+    for (const seen of [
+      { client: { ...CLIENT, name: "Other business NV" } },
+      { client: { ...CLIENT, taxId: "123" } },
+      { issuer: { ...ISSUER, address: "Noord" } },
+      { number: "INV-00002" },
+      { footer: "Thanks" },
+      { branding: { ...DEFAULT_BRANDING, accent: "#1F5FBF" } },
+      { logoId: "another" },
+    ]) {
+      await expect(send(user, args, seen)).rejects.toThrow("detailsChanged");
+    }
+    expect((await user.query(api.companies.get, {})).nextInvoice).toBe(1);
+    // An empty text says the same as an absent one.
+    const same = { client: { taxId: "", ...CLIENT, name: `${CLIENT.name} ` } };
+    expect((await send(user, args, same)).number).toBe("INV-00001");
+  });
+
   it("never overwrites changes made in another window", async () => {
     const { user, clientId } = await business(backend());
     const args = { key: key(), draft: draft(clientId) };
@@ -272,9 +329,7 @@ describe("issuing", () => {
     const remove = (base: string) =>
       user.mutation(api.invoices.deleteDraft, { key: args.key, base });
     await expect(remove(first)).rejects.toThrow("draftChanged");
-    await expect(user.mutation(api.invoices.issue, { ...args, base: first })).rejects.toThrow(
-      "draftChanged",
-    );
+    await expect(send(user, { ...args, base: first })).rejects.toThrow("draftChanged");
     const saved = await user.query(api.invoices.draft, { key: args.key });
     expect(saved).toMatchObject({ version: second, input: { notes: "two" } });
     await remove(second);
@@ -284,9 +339,7 @@ describe("issuing", () => {
     await save(null, "kept");
     await expect(remove(first)).rejects.toThrow("draftChanged");
     await expect(save(first, "late")).rejects.toThrow("draftChanged");
-    await expect(user.mutation(api.invoices.issue, { ...args, base: first })).rejects.toThrow(
-      "draftChanged",
-    );
+    await expect(send(user, { ...args, base: first })).rejects.toThrow("draftChanged");
   });
 
   it("changes only the settings that were edited, however late they arrive", async () => {
@@ -433,7 +486,7 @@ describe("issuing", () => {
   it("does not let issued documents be edited or deleted", async () => {
     const { user, clientId } = await business(backend());
     const args = { key: key(), base: null, draft: draft(clientId) };
-    await user.mutation(api.invoices.issue, args);
+    await send(user, args);
     await expect(user.mutation(api.invoices.saveDraft, args)).rejects.toThrow("notDraft");
     await expect(
       user.mutation(api.invoices.deleteDraft, { key: args.key, base: null }),
@@ -599,7 +652,7 @@ describe("the taxable part of what was collected", () => {
     const { input, version } = (await user.query(api.invoices.draft, { key: creditKey }))!;
     const lines = input.lines.map((line) => ({ ...line, taxCategory: "taxable" as const }));
     await expect(
-      user.mutation(api.invoices.issue, {
+      send(user, {
         key: creditKey,
         base: version,
         draft: { ...input, lines, creditReason: "x" },
@@ -713,7 +766,7 @@ describe("limits", () => {
     const t = backend();
     const { user, clientId } = await business(t);
     for (let minute = 0; minute < 4; minute++) {
-      await Promise.all(Array.from({ length: 55 }, () => issue(user, clientId)));
+      for (let count = 0; count < 55; count++) await issue(user, clientId);
       vi.advanceTimersByTime(60_000);
     }
     await issue(user, clientId, { dueDate: "2026-12-20" });
@@ -757,14 +810,14 @@ describe("credit notes", () => {
     });
 
     await expect(
-      user.mutation(api.invoices.issue, {
+      send(user, {
         key: creditKey,
         base: saved!.version,
         draft: saved!.input,
       }),
     ).rejects.toThrow("creditReason");
     const lines = [saved!.input.lines[0]!];
-    const credit = await user.mutation(api.invoices.issue, {
+    const credit = await send(user, {
       key: creditKey,
       base: saved!.version,
       draft: { ...saved!.input, lines, creditReason: "Not delivered" },
@@ -843,7 +896,7 @@ describe("credit notes", () => {
     // Kept from another window, with details that are not up to the draft.
     const base = await save(null, { clientId: undefined, currency: "AWG" });
     const draft = { ...input, creditReason: "Not delivered" };
-    const note = await user.mutation(api.invoices.issue, { key: creditKey, base, draft });
+    const note = await send(user, { key: creditKey, base, draft });
     expect(note.number).toBe("CN-00001");
     expect(await user.query(api.invoices.get, { id: note.id })).toMatchObject({
       kind: "credit",
@@ -958,11 +1011,11 @@ describe("credit notes", () => {
     await user.mutation(api.invoices.startCredit, { id, key: creditKey });
     const { input, version } = (await user.query(api.invoices.draft, { key: creditKey }))!;
     const doubled = { ...input, creditReason: "x", lines: [...input.lines, ...input.lines] };
-    await expect(
-      user.mutation(api.invoices.issue, { key: creditKey, base: version, draft: doubled }),
-    ).rejects.toThrow("creditTooLarge");
+    await expect(send(user, { key: creditKey, base: version, draft: doubled })).rejects.toThrow(
+      "creditTooLarge",
+    );
 
-    await user.mutation(api.invoices.issue, {
+    await send(user, {
       key: creditKey,
       base: version,
       draft: { ...input, creditReason: "Cancelled" },
@@ -1011,6 +1064,11 @@ describe("sharing", () => {
 });
 
 describe("logo", () => {
+  const design = async (user: User, change: Partial<Branding>, bytes: ArrayBuffer) => {
+    const { branding: before } = await user.query(api.companies.get, {});
+    const after = { ...before, ...change };
+    await user.action(api.companies.updateDesignWithLogo, { before, after, bytes });
+  };
   const png = () => {
     const bytes = new Uint8Array(33);
     bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -1022,20 +1080,44 @@ describe("logo", () => {
   it("accepts images and refuses anything else", async () => {
     const { user } = await business(backend());
     const script = new TextEncoder().encode("<svg onload=alert(1)>").buffer as ArrayBuffer;
-    await expect(user.action(api.companies.uploadLogo, { bytes: script })).rejects.toThrow(
-      "invalidImage",
-    );
-    await user.action(api.companies.uploadLogo, { bytes: png() });
-    expect((await user.query(api.companies.get, {})).logo).toMatchObject({
-      width: 300,
-      height: 120,
+    await expect(design(user, { accent: "#1F5FBF" }, script)).rejects.toThrow("invalidImage");
+    const before = await user.query(api.companies.get, {});
+    expect(before).toMatchObject({ logo: null, branding: DEFAULT_BRANDING });
+    await design(user, { accent: "#1F5FBF" }, png());
+    expect(await user.query(api.companies.get, {})).toMatchObject({
+      logo: { width: 300, height: 120 },
+      branding: { accent: "#1F5FBF" },
     });
+  });
+
+  it("is saved with the rest of the look or not at all", async () => {
+    const t = backend();
+    const { user } = await business(t);
+    await expect(design(user, { accent: "blue" }, png())).rejects.toThrow("accent");
+    expect((await user.query(api.companies.get, {})).logo).toBeNull();
+    expect(await t.run((ctx) => ctx.db.system.query("_storage").collect())).toEqual([]);
+
+    await design(user, {}, png());
+    const { branding: before } = await user.query(api.companies.get, {});
+    const update = (accent: string, removeLogo: boolean) =>
+      user.mutation(api.companies.updateDesign, {
+        before,
+        after: { ...before, accent },
+        removeLogo,
+      });
+    await update("#1F5FBF", false);
+    // Another window chose a colour meanwhile, so the logo stays too.
+    await expect(update("#C2410C", true)).rejects.toThrow("changedElsewhere");
+    expect((await user.query(api.companies.get, {})).logo).not.toBeNull();
+    await update("#1F5FBF", true);
+    expect((await user.query(api.companies.get, {})).logo).toBeNull();
+    expect(await t.run((ctx) => ctx.db.system.query("_storage").collect())).toEqual([]);
   });
 
   it("does not appear on invoices issued before it", async () => {
     const { user, clientId } = await business(backend());
     const { id } = await issue(user, clientId);
-    await user.action(api.companies.uploadLogo, { bytes: png() });
+    await design(user, {}, png());
     expect((await user.query(api.invoices.get, { id }))?.logo).toBeNull();
   });
 });

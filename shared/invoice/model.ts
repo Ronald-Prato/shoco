@@ -115,6 +115,21 @@ export type InvoiceDocument = {
   branding: Branding;
 };
 
+/**
+ * What a document takes from elsewhere at the moment it is issued. Whoever issues it
+ * sends what was on their screen, because another window may be changing it.
+ */
+export const vReviewed = v.object({
+  number: v.string(),
+  issuer: vIssuer,
+  client: vClientSnapshot,
+  branding: vBranding,
+  /** Of the stored file, or null without a logo. */
+  logoId: v.union(v.string(), v.null()),
+  footer: v.optional(v.string()),
+});
+export type Reviewed = Infer<typeof vReviewed>;
+
 export const DEFAULT_BRANDING: Branding = {
   accent: "#0B6E69",
   template: "clean",

@@ -1,15 +1,15 @@
-import { useMutation } from "convex/react";
 import { useState } from "react";
 import { api } from "@convex/_generated/api";
 import type { Doc } from "@convex/_generated/dataModel";
 import type { Currency } from "@shared/invoice/model";
 import { LIMITS } from "@shared/limits";
-import { centsToInput, parseMoney } from "@shared/money";
+import { centsToInput, parseMoney, tidy } from "@shared/money";
 import { useCompany } from "@/features/company/CompanyContext";
 import { useTextError } from "@/features/company/useTextError";
 import { useI18n } from "@/i18n";
 import { focusFirstError } from "@/lib/browser";
 import { useTask } from "@/lib/hooks";
+import { useMutation } from "@/lib/online";
 import { useSyncedForm } from "@/lib/useSyncedForm";
 import { Button } from "@/ui/Button";
 import { Checkbox, Segmented } from "@/ui/Choice";
@@ -61,9 +61,10 @@ export function ItemDialog({ item, onClose }: { item?: Doc<"items">; onClose: ()
       visible
       title={item ? t.items.edit : t.items.new}
       onClose={onClose}
+      busy={busy}
       actions={
         <>
-          <Button kind="secondary" label={t.common.cancel} onPress={onClose} />
+          <Button kind="secondary" label={t.common.cancel} onPress={onClose} disabled={busy} />
           <Button label={t.common.save} onPress={submit} loading={busy} disabled={conflict} />
         </>
       }
@@ -93,6 +94,12 @@ export function ItemDialog({ item, onClose }: { item?: Doc<"items">; onClose: ()
         prefix={currency}
         value={price}
         onChangeText={set("price")}
+        onBlur={() =>
+          form.setValue((typed) => ({
+            ...typed,
+            price: tidy(typed.price, parseMoney, (cents) => centsToInput(cents, locale)),
+          }))
+        }
         error={attempted && unitPriceCents === null ? t.payment.invalid : undefined}
         hint={t.items.priceHint}
         inputMode="decimal"

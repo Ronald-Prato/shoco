@@ -109,6 +109,28 @@ export async function recordPayment(page, amount, action = "Record payment") {
   await dialog.waitFor({ state: "detached" });
 }
 
+/** Lets the page talk to the backend until it is paused, as on a network that hangs. */
+export async function pausable(page) {
+  let paused = false;
+  const waiting = [];
+  await page.routeWebSocket(/\/sync$/, (socket) => {
+    const server = socket.connectToServer();
+    const pass = (to) => (message) => {
+      if (paused) waiting.push(() => to.send(message));
+      else to.send(message);
+    };
+    socket.onMessage(pass(server));
+    server.onMessage(pass(socket));
+  });
+  return {
+    pause: () => (paused = true),
+    resume: () => {
+      paused = false;
+      for (const send of waiting.splice(0)) send();
+    },
+  };
+}
+
 export async function downloadFrom(page, press) {
   const [download] = await Promise.all([page.waitForEvent("download"), press()]);
   const chunks = [];

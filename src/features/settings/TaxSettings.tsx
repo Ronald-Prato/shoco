@@ -1,8 +1,8 @@
-import { useMutation } from "convex/react";
 import { View } from "react-native";
 import { api } from "@convex/_generated/api";
 import { useCompany } from "@/features/company/CompanyContext";
 import { useI18n } from "@/i18n";
+import { useMutation } from "@/lib/online";
 import { Segmented } from "@/ui/Choice";
 import { Notice } from "@/ui/Feedback";
 import { Text } from "@/ui/Text";

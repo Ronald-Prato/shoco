@@ -21,6 +21,7 @@ import {
   parsePercent,
   parseQuantity,
   QUANTITY_SCALE,
+  tidy,
   toInput,
 } from "@shared/money";
 import type { Company } from "@/features/company/CompanyContext";
@@ -39,6 +40,8 @@ export type LineForm = {
 };
 
 export type EditorForm = {
+  /** The language its numbers are typed in, even if the app changes to another later. */
+  locale: NumberLocale;
   clientId: Id<"clients"> | undefined;
   issueDate: string;
   /** The last complete one: the days to pay count from it while another is typed. */
@@ -63,9 +66,15 @@ export function emptyLine(): LineForm {
   return { id: newKey(), description: "", quantity: "1", price: "", exempt: false };
 }
 
-export function newForm(company: Company, today: string, clientId?: Id<"clients">): EditorForm {
+export function newForm(
+  company: Company,
+  today: string,
+  locale: NumberLocale,
+  clientId?: Id<"clients">,
+): EditorForm {
   const { invoicing } = company;
   return {
+    locale,
     clientId,
     issueDate: today,
     lastIssueDate: today,
@@ -86,6 +95,7 @@ export function newForm(company: Company, today: string, clientId?: Id<"clients"
 
 export function formFromDraft(draft: DraftInput, locale: NumberLocale): EditorForm {
   return {
+    locale,
     clientId: draft.clientId,
     issueDate: draft.issueDate,
     lastIssueDate: draft.issueDate,
@@ -111,12 +121,8 @@ export function formFromDraft(draft: DraftInput, locale: NumberLocale): EditorFo
 }
 
 /** The same form in another currency, with its prices converted. */
-export function convertPrices(
-  form: EditorForm,
-  to: Currency,
-  awgRate: number,
-  locale: NumberLocale,
-): EditorForm {
+export function convertPrices(form: EditorForm, to: Currency, awgRate: number): EditorForm {
+  const { locale } = form;
   const lines = form.lines.map((line) => {
     const cents = parseMoney(line.price);
     if (cents === null) return line;
@@ -139,10 +145,12 @@ const unreadable = (text: string, parse: (text: string) => number | null) =>
 
 export function invalidNumbers(form: EditorForm): InvalidNumber[] {
   const invalid: InvalidNumber[] = [];
+  const { locale } = form;
   form.lines.forEach((line, index) => {
-    if (unreadable(line.quantity, parseQuantity)) invalid.push({ field: "quantity", line: index });
+    if (unreadable(line.quantity, (text) => parseQuantity(text, locale)))
+      invalid.push({ field: "quantity", line: index });
     if (unreadable(line.price, parseMoney)) invalid.push({ field: "unitPrice", line: index });
-    else if (!withinLimit([toLine(line)])) {
+    else if (!withinLimit([toLine(line, locale)])) {
       invalid.push({ field: "unitPrice", line: index, tooLarge: true });
     }
   });
@@ -152,7 +160,7 @@ export function invalidNumbers(form: EditorForm): InvalidNumber[] {
 
 /** Every line is fine, but together they are above the largest amount allowed. */
 export function isTotalTooLarge(form: EditorForm): boolean {
-  return !withinLimit(form.lines.map(toLine));
+  return !withinLimit(linesOf(form));
 }
 
 const datesOf = ({ issueDate, supplyDate, dueDate, prepaidDate }: EditorForm) => [
@@ -172,15 +180,33 @@ export function hasInvalidDate(form: EditorForm): boolean {
   return datesOf(form).some((date) => date && !isIsoDate(date));
 }
 
-export function toLine(line: LineForm): Line {
+export function toLine(line: LineForm, locale: NumberLocale): Line {
   return {
     description: line.description,
-    quantityMilli: parseQuantity(line.quantity) ?? 0,
+    quantityMilli: parseQuantity(line.quantity, locale) ?? 0,
     unitPriceCents: parseMoney(line.price) ?? 0,
     unpriced: line.price.trim() === "" ? true : undefined,
     taxCategory: line.exempt ? "exempt" : "taxable",
   };
 }
+
+/** The numbers of a line, written the way they were understood. */
+export function tidyLine({ quantity, price, ...line }: LineForm, locale: NumberLocale): LineForm {
+  return {
+    ...line,
+    quantity: tidy(
+      quantity,
+      (text) => parseQuantity(text, locale),
+      (milli) => toInput(milli, QUANTITY_SCALE, locale),
+    ),
+    price: tidy(price, parseMoney, (cents) => centsToInput(cents, locale)),
+  };
+}
+
+export const tidyDiscount = (discount: string, locale: NumberLocale) =>
+  tidy(discount, parsePercent, (bps) => toInput(bps, BPS_SCALE / 100, locale));
+
+const linesOf = ({ lines, locale }: EditorForm) => lines.map((line) => toLine(line, locale));
 
 export function toDraft(form: EditorForm): DraftInput {
   return {
@@ -191,7 +217,7 @@ export function toDraft(form: EditorForm): DraftInput {
     prepaidDate: form.prepaidDate ?? undefined,
     currency: form.currency,
     language: form.language,
-    lines: form.lines.map(toLine),
+    lines: linesOf(form),
     discountBps: parsePercent(form.discount) ?? 0,
     reference: form.reference || undefined,
     notes: form.notes || undefined,

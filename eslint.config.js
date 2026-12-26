@@ -29,6 +29,23 @@ module.exports = defineConfig([
     },
   },
   {
+    files: ["src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "convex/react",
+              importNames: ["useMutation"],
+              message: "Use the one from lib/online, which never sends anything late.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ["scripts/**", "e2e/**", "*.js"],
     languageOptions: {
       globals: {

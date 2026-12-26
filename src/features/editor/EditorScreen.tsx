@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
@@ -6,7 +6,7 @@ import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native"
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { blockers, checkDocument } from "@shared/invoice/compliance";
-import type { ClientSnapshot } from "@shared/invoice/model";
+import type { ClientSnapshot, Reviewed } from "@shared/invoice/model";
 import { creditProblem, formatNumber } from "@shared/invoice/totals";
 import { formatMoney } from "@shared/money";
 import { type Company, useCompany } from "@/features/company/CompanyContext";
@@ -15,6 +15,7 @@ import { useI18n } from "@/i18n";
 import { useTask, useToday, useWide } from "@/lib/hooks";
 import { newKey } from "@/lib/key";
 import { useLeaveGuard } from "@/lib/leaveGuard";
+import { useMutation, useRequireConnection } from "@/lib/online";
 import { Button, IconButton } from "@/ui/Button";
 import { Segmented } from "@/ui/Choice";
 import { ConfirmDialog } from "@/ui/Dialog";
@@ -80,7 +81,9 @@ function DraftLoader({ draftKey, clientId }: { draftKey: string; clientId?: Id<"
   const credited = useQuery(api.invoices.credited, creditOf ? { id: creditOf } : "skip");
   if (saved === undefined || (creditOf && !credited)) return <Loading fill />;
   const open = () => {
-    const form = saved ? formFromDraft(saved.input, locale) : newForm(company, today, clientId);
+    const form = saved
+      ? formFromDraft(saved.input, locale)
+      : newForm(company, today, locale, clientId);
     const base = {
       text: JSON.stringify(toDraft(form)),
       version: saved?.version ?? null,
@@ -137,6 +140,7 @@ function Editor(props: EditorProps) {
   const today = useToday();
   const { notify } = useToast();
   const issue = useMutation(api.invoices.issue);
+  const requireConnection = useRequireConnection();
   const deleteDraft = useMutation(api.invoices.deleteDraft);
 
   const [form, setForm] = useState(start.form);
@@ -145,7 +149,9 @@ function Editor(props: EditorProps) {
   const [attempts, setAttempts] = useState(0);
   const attempted = attempts > 0;
   const summary = useRef<ComponentRef<typeof View>>(null);
-  const [dialog, setDialog] = useState<"issue" | "delete" | null>(null);
+  /** What was on screen when the person asked to issue it: they agree to that. */
+  const [reviewed, setReviewed] = useState<Reviewed | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const isCredit = credited !== null;
   const chosen = useQuery(
@@ -225,7 +231,10 @@ function Editor(props: EditorProps) {
 
   const review = () => {
     if (ready) {
-      setDialog("issue");
+      const { issuer, client, branding, footer } = document;
+      const { name, address, email, phone, taxId } = client;
+      const to = { name, address, email, phone, taxId };
+      setReviewed({ number, issuer, client: to, branding, footer, logoId: company.logoId });
       return;
     }
     setTab("details");
@@ -236,18 +245,22 @@ function Editor(props: EditorProps) {
     if (attempts > 0) summary.current?.focus();
   }, [attempts]);
   const [confirmIssue, issuing] = useTask(async () => {
+    if (!reviewed) return;
+    // First, or it would wait for the last save and go on by itself much later.
+    await requireConnection();
     try {
       const base = await hold();
-      const { id } = await issue({ key: draftKey, draft, base });
+      const { id } = await issue({ key: draftKey, draft, base, reviewed });
       await finish();
       router.replace({ pathname: "/invoices/[id]", params: { id, issued: "1" } });
     } catch (error) {
       release();
-      setDialog(null);
+      setReviewed(null);
       throw error;
     }
   });
   const [confirmDelete, deleting] = useTask(async () => {
+    await requireConnection();
     const base = await hold();
     try {
       await deleteDraft({ key: draftKey, base });
@@ -292,7 +305,7 @@ function Editor(props: EditorProps) {
           />
         </View>
         {autosave.deletable ? (
-          <IconButton icon="trash-2" label={e.delete} onPress={() => setDialog("delete")} />
+          <IconButton icon="trash-2" label={e.delete} onPress={() => setConfirmingDelete(true)} />
         ) : null}
         {wide ? issueButton : null}
       </View>
@@ -375,16 +388,16 @@ function Editor(props: EditorProps) {
       )}
       <LeaveDialog guard={guard} />
       <ConfirmDialog
-        visible={dialog === "issue"}
-        title={e.confirmTitle(number)}
+        visible={reviewed !== null}
+        title={e.confirmTitle(reviewed?.number ?? number)}
         confirmLabel={isCredit ? e.issueCredit : e.issue}
         loading={issuing}
-        onClose={() => setDialog(null)}
+        onClose={() => setReviewed(null)}
         onConfirm={confirmIssue}
       >
         <Text variant="strong">
           {e.confirmFor(
-            document.client.name,
+            reviewed?.client.name ?? "",
             formatMoney(document.totals.totalCents, document.currency, locale),
           )}
         </Text>
@@ -396,12 +409,12 @@ function Editor(props: EditorProps) {
         ))}
       </ConfirmDialog>
       <ConfirmDialog
-        visible={dialog === "delete"}
+        visible={confirmingDelete}
         title={e.deleteTitle}
         confirmLabel={e.delete}
         danger
         loading={deleting}
-        onClose={() => setDialog(null)}
+        onClose={() => setConfirmingDelete(false)}
         onConfirm={confirmDelete}
       >
         <Text>{e.deleteText}</Text>

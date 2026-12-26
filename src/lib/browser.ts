@@ -83,6 +83,8 @@ export function openLink(url: string): boolean {
 export async function copyText(text: Promise<string>): Promise<boolean> {
   try {
     const blob = text.then((ready) => new Blob([ready], { type: "text/plain" }));
+    // Whoever called hears of it below, even if the browser refuses before it is used.
+    blob.catch(() => {});
     await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
     return true;
   } catch {
