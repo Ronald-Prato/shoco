@@ -11,7 +11,7 @@ import { useCompany } from "@/features/company/CompanyContext";
 import { useI18n } from "@/i18n";
 import { useTask, useToday } from "@/lib/hooks";
 import { newKey } from "@/lib/key";
-import { useMutation } from "@/lib/online";
+import { useMutation, useRequireConnection } from "@/lib/online";
 import { ConfirmDialog } from "@/ui/Dialog";
 import { Text } from "@/ui/Text";
 import { space } from "@/ui/theme";
@@ -33,7 +33,20 @@ export function ReplaceDialog({ invoice, payment, onClose, onDone }: Props) {
   const router = useRouter();
   const { notify } = useToast();
   const today = useToday();
-  const { invoicing, nextCredit, nextInvoice } = useCompany();
+  const company = useCompany();
+  // What the person agrees to. If it changes meanwhile, they have to look again.
+  const [reviewed] = useState(() => {
+    const { invoicing, nextCredit, nextInvoice, issuer, branding, logoId } = company;
+    return {
+      creditNumber: formatNumber(invoicing.creditPrefix, nextCredit),
+      number: formatNumber(invoicing.prefix, nextInvoice),
+      issuer,
+      branding,
+      logoId,
+      footer: invoicing.footer,
+    };
+  });
+  const requireConnection = useRequireConnection();
   const replace = useMutation(api.invoices.replace);
   const [keys] = useState(() => ({ creditKey: newKey(), invoiceKey: newKey() }));
   const number = invoice.number ?? "";
@@ -43,18 +56,20 @@ export function ReplaceDialog({ invoice, payment, onClose, onDone }: Props) {
   const paidOn = days.sort()[0] ?? "";
   const paidCents = invoice.paidCents + (payment?.amountCents ?? 0);
   const [confirm, busy] = useTask(async () => {
+    await requireConnection();
     const expected = { paidOn, paidCents };
-    const { id } = await replace({ id: invoice._id, ...keys, payment, expected });
+    const args = { id: invoice._id, ...keys, payment, expected, reviewed };
+    const { id } = await replace(args).catch((error: unknown) => {
+      onClose();
+      throw error;
+    });
     onDone();
     notify(r.done(number));
     router.push({ pathname: "/invoices/[id]", params: { id, issued: "1" } });
   });
   const steps = [
-    r.credit(formatNumber(invoicing.creditPrefix, nextCredit), number, money(invoice.totalCents)),
-    r.invoice(
-      formatNumber(invoicing.prefix, nextInvoice),
-      paidOn < today ? formatDate(paidOn, locale) : null,
-    ),
+    r.credit(reviewed.creditNumber, number, money(invoice.totalCents)),
+    r.invoice(reviewed.number, paidOn < today ? formatDate(paidOn, locale) : null),
     r.paid(money(paidCents)),
   ];
   const { dueDate } = invoice;

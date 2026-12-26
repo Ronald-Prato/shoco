@@ -1,9 +1,11 @@
 /**
  * Aruban turnover taxes, charged on the business and included in the price.
  *
- * Sources: impuesto.aw/hoeveel-bbo-en-bavp-moet-u-betalen (every rate and its date) and
- * impuesto.aw/u-bent-kleine-ondernemer (exemption up to Afl. 50,000 a year).
+ * Sources: impuesto.aw/hoeveel-bbo-en-bavp-moet-u-betalen (every rate and its date),
+ * impuesto.aw/u-bent-kleine-ondernemer (exemption up to Afl. 50,000 a year) and
+ * impuesto.aw/wanneer-moet-u-aangifte-doen-en-betalen (when a sale counts).
  */
+import { addMonths, monthOf } from "./dates";
 import { applyBps } from "./money";
 import type { TaxBasis, TaxRegime } from "./invoice/model";
 
@@ -42,6 +44,20 @@ export function taxOnTurnover(
   return { bbo, bavp, bazv, total: bbo + bavp + bazv };
 }
 
+/** The last day to invoice something delivered on `supplyDate`. */
+export function invoiceDeadline(supplyDate: string): string {
+  return `${addMonths(monthOf(supplyDate), 1)}-15`;
+}
+
+/**
+ * The day that a sale counts on the invoice basis: when it is invoiced, or the last day
+ * to do it if that came first. Issuing an invoice late does not put off its taxes.
+ */
+export function taxDateOf({ issueDate, supplyDate }: { issueDate: string; supplyDate: string }) {
+  const deadline = invoiceDeadline(supplyDate);
+  return issueDate < deadline ? issueDate : deadline;
+}
+
 export type TaxSettings = { regime: TaxRegime; basis: TaxBasis };
 /** Settings a business used to have, up to and including a month. Oldest first. */
 export type PastTaxSettings = TaxSettings & { until: string };
@@ -58,8 +74,8 @@ export function taxSettingsFor(
 /**
  * The sale months that count on a basis, as ranges after one month and up to another.
  *
- * A sale is reported once, on the basis its business had when it was invoiced: on
- * the invoice basis in that month, on the cash basis whenever it is collected. So a
+ * A sale is reported once, on the basis its business had when it counted (see
+ * taxDateOf): on the invoice basis in that month, on the cash basis whenever it is collected. So a
  * change of basis neither drops a sale that is still unpaid nor counts it twice.
  */
 export function saleMonthsOn(

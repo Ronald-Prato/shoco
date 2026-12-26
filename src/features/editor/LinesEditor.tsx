@@ -31,7 +31,10 @@ type Props = {
 
 /** Of the widest digit in the "strong" text. */
 const DIGIT_WIDTH = 9;
-const COLUMNS = { quantity: 76, price: 124, remove: 40 };
+/** Around the text of an input. */
+const PADDING = 2 * space.md + 6;
+/** The least that the inputs take. They grow with what is typed. */
+const COLUMNS = { quantity: 76, price: 124, remove: 40, times: 12 };
 /** With less than this for the description, a line takes two rows. */
 const DESCRIPTION_WIDTH = 180;
 
@@ -41,7 +44,17 @@ export function LinesEditor(props: Props) {
   const e = t.editor;
   const { usdRate } = useCompany().invoicing;
   const [picking, setPicking] = useState(false);
-  // Every row gives the amounts the room that the longest one needs.
+  // Every row gives a column the room that its longest text needs.
+  const roomFor = (texts: string[], least: number) =>
+    Math.max(least, Math.max(...texts.map(({ length }) => length)) * DIGIT_WIDTH + PADDING);
+  const quantityWidth = roomFor(
+    lines.map((line) => line.quantity.slice(0, 12)),
+    COLUMNS.quantity,
+  );
+  const priceWidth = roomFor(
+    lines.map((line) => line.price.slice(0, 14)),
+    COLUMNS.price,
+  );
   const longest = Math.max(
     ...lines.map((line) => {
       const { quantityMilli, unitPriceCents } = toLine(line, locale);
@@ -49,8 +62,16 @@ export function LinesEditor(props: Props) {
     }),
   );
   const amountWidth = Math.max(88, longest * DIGIT_WIDTH);
-  const taken = COLUMNS.quantity + COLUMNS.price + amountWidth + COLUMNS.remove + 4 * space.sm;
+  const taken = quantityWidth + priceWidth + amountWidth + COLUMNS.remove + 4 * space.sm;
   const roomy = width - taken >= DESCRIPTION_WIDTH;
+  const columns: Columns = {
+    roomy,
+    quantity: { width: quantityWidth },
+    price: { width: priceWidth },
+    amount: { width: amountWidth },
+    // On a phone, a long amount goes below its quantity and price.
+    stacked: quantityWidth + priceWidth + amountWidth + COLUMNS.times + 3 * space.sm > width,
+  };
   const update = (id: string, change: (line: LineForm) => LineForm) =>
     onChange((before) => before.map((line) => (line.id === id ? change(line) : line)));
   // A picked item completes a last line that says nothing yet, except maybe how many.
@@ -68,13 +89,13 @@ export function LinesEditor(props: Props) {
           <Text variant="label" tone="muted" style={styles.description}>
             {e.description}
           </Text>
-          <Text variant="label" tone="muted" style={styles.quantity} align="right">
+          <Text variant="label" tone="muted" style={columns.quantity} align="right">
             {e.quantity}
           </Text>
-          <Text variant="label" tone="muted" style={styles.price} align="right">
+          <Text variant="label" tone="muted" style={columns.price} align="right">
             {e.unitPrice}
           </Text>
-          <Text variant="label" tone="muted" style={{ width: amountWidth }} align="right">
+          <Text variant="label" tone="muted" style={columns.amount} align="right">
             {e.amount}
           </Text>
           <View style={styles.remove} />
@@ -86,8 +107,7 @@ export function LinesEditor(props: Props) {
           line={line}
           locale={locale}
           position={index + 1}
-          roomy={roomy}
-          amountWidth={amountWidth}
+          columns={columns}
           showExempt={showExempt}
           canRemove={lines.length > 1}
           problems={problems.filter((problem) => problem.line === index)}
@@ -140,12 +160,17 @@ export function LinesEditor(props: Props) {
   );
 }
 
+type Columns = {
+  /** Everything fits in one row. */
+  roomy: boolean;
+  stacked: boolean;
+} & Record<"quantity" | "price" | "amount", { width: number }>;
+
 function LineRow({
   line,
   locale,
   position,
-  roomy,
-  amountWidth,
+  columns,
   showExempt,
   canRemove,
   problems,
@@ -155,8 +180,7 @@ function LineRow({
   line: LineForm;
   locale: NumberLocale;
   position: number;
-  roomy: boolean;
-  amountWidth: number;
+  columns: Columns;
   showExempt: boolean;
   canRemove: boolean;
   problems: readonly Problem[];
@@ -239,14 +263,14 @@ function LineRow({
         {problems.map(({ text }) => text).join(" · ")}
       </Text>
     ) : null;
-  if (roomy) {
+  if (columns.roomy) {
     return (
       <View style={styles.line}>
         <View style={styles.row}>
           <View style={styles.description}>{description}</View>
-          <View style={styles.quantity}>{quantity}</View>
-          <View style={styles.price}>{price}</View>
-          <View style={[{ width: amountWidth }, styles.centred]}>{amount}</View>
+          <View style={columns.quantity}>{quantity}</View>
+          <View style={columns.price}>{price}</View>
+          <View style={[columns.amount, styles.centred]}>{amount}</View>
           <View style={styles.remove}>{remove}</View>
         </View>
         {message}
@@ -262,26 +286,36 @@ function LineRow({
       </View>
       <View>
         <View style={styles.row} aria-hidden>
-          <Text variant="label" tone="muted" style={styles.quantity} align="right">
+          <Text variant="label" tone="muted" style={columns.quantity} align="right">
             {e.quantity}
           </Text>
           <View style={styles.times} />
           <Text variant="label" tone="muted" style={styles.description} align="right">
             {e.unitPrice}
           </Text>
-          <Text variant="label" tone="muted" style={{ width: amountWidth }} align="right">
-            {e.amount}
-          </Text>
+          {columns.stacked ? null : (
+            <Text variant="label" tone="muted" style={columns.amount} align="right">
+              {e.amount}
+            </Text>
+          )}
         </View>
         <View style={styles.row}>
-          <View style={styles.quantity}>{quantity}</View>
+          <View style={columns.quantity}>{quantity}</View>
           <View style={[styles.centred, styles.times]}>
             <Text tone="faint">×</Text>
           </View>
           <View style={styles.description}>{price}</View>
-          <View style={[{ width: amountWidth }, styles.centred]}>{amount}</View>
+          {columns.stacked ? null : <View style={[columns.amount, styles.centred]}>{amount}</View>}
         </View>
       </View>
+      {columns.stacked ? (
+        <View style={styles.below}>
+          <Text variant="label" tone="muted">
+            {e.amount}
+          </Text>
+          {amount}
+        </View>
+      ) : null}
       {message}
       {exempt}
     </View>
@@ -295,9 +329,8 @@ const styles = StyleSheet.create({
   card: { paddingBottom: space.md, borderBottomWidth: 1, borderBottomColor: color.line },
   centred: { minHeight: 44, justifyContent: "center" },
   description: { flex: 1, minWidth: 0 },
-  quantity: { width: COLUMNS.quantity },
-  price: { width: COLUMNS.price },
   remove: { width: COLUMNS.remove },
-  times: { width: 12, alignItems: "center" },
+  times: { width: COLUMNS.times, alignItems: "center" },
+  below: { flexDirection: "row", justifyContent: "space-between", gap: space.sm },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
 });

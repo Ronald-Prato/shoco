@@ -116,6 +116,8 @@ export async function listEntries(
   return entries;
 }
 
+const saleMonthOf = ({ saleMonth, issueDate }: Doc<"invoices">) => saleMonth ?? monthOf(issueDate);
+
 /** Adds payments, refunds or credit notes to an issued invoice. */
 export async function addEntries(
   ctx: MutationCtx,
@@ -129,7 +131,7 @@ export async function addEntries(
       ...entry,
       companyId: invoice.companyId,
       invoiceId: invoice._id,
-      saleMonth: monthOf(invoice.issueDate),
+      saleMonth: saleMonthOf(invoice),
       awgCents: 0,
       awgTaxableCents: 0,
     });
@@ -180,7 +182,7 @@ async function settle(
     await ctx.db.patch("payments", entry._id, move);
     addMove(entry.date, awgCents, awgTaxableCents);
   }
-  const saleMonth = monthOf(invoice.issueDate);
+  const saleMonth = saleMonthOf(invoice);
   for (const [month, { awgCents, awgTaxableCents }] of months) {
     if (awgCents === 0 && awgTaxableCents === 0) continue;
     await addToMonth(

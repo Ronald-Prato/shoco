@@ -5,10 +5,12 @@ import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
+import { formatMonth, isIsoDate, monthOf } from "@shared/dates";
 import { blockers, checkDocument } from "@shared/invoice/compliance";
 import type { ClientSnapshot, Reviewed } from "@shared/invoice/model";
 import { creditProblem, formatNumber } from "@shared/invoice/totals";
 import { formatMoney } from "@shared/money";
+import { taxDateOf, taxSettingsFor } from "@shared/tax";
 import { type Company, useCompany } from "@/features/company/CompanyContext";
 import { ReadablePreview } from "@/features/invoices/InvoicePreview";
 import { useI18n } from "@/i18n";
@@ -31,6 +33,7 @@ import {
   formFromDraft,
   hasInvalidDate,
   hasUnfinishedDate,
+  inLocale,
   invalidNumbers,
   isTotalTooLarge,
   newForm,
@@ -92,7 +95,7 @@ function DraftLoader({ draftKey, clientId }: { draftKey: string; clientId?: Id<"
     const typed = unsent.read();
     setStart({
       id: newKey(),
-      form: { ...form, ...typed?.form },
+      form: inLocale({ ...form, ...typed?.form }, locale),
       base: typed ? { ...base, version: typed.version } : base,
     });
   };
@@ -219,6 +222,13 @@ function Editor(props: EditorProps) {
   const warnings = findings
     .filter((finding) => finding.severity === "warning")
     .map(({ code }) => t.findings[code]);
+  // Issued late, it belongs to a month whose return may be filed already.
+  const taxDate = isIsoDate(form.supplyDate) ? taxDateOf(form) : form.issueDate;
+  const taxMonth = monthOf(taxDate);
+  const { basis, regime } = taxSettingsFor(taxMonth, company.tax, company.taxHistory);
+  if (!isCredit && basis === "invoice" && regime === "standard" && taxDate < form.issueDate) {
+    warnings.push(e.lateTax(formatMonth(taxMonth, locale)));
+  }
   const misfit = credited && creditProblem(document.totals, credited.creditable);
   const problems = listProblems(form, blockers(findings), misfit ? t.errors[misfit] : null, t);
   const ready = problems.length === 0 && !invalid;

@@ -115,6 +115,16 @@ export type InvoiceDocument = {
   branding: Branding;
 };
 
+/** What the two documents of a replacement take from elsewhere. See `vReviewed`. */
+export const vReviewedReplacement = v.object({
+  creditNumber: v.string(),
+  number: v.string(),
+  issuer: vIssuer,
+  branding: vBranding,
+  logoId: v.union(v.string(), v.null()),
+  footer: v.optional(v.string()),
+});
+
 /**
  * What a document takes from elsewhere at the moment it is issued. Whoever issues it
  * sends what was on their screen, because another window may be changing it.

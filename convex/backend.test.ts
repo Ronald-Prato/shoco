@@ -137,6 +137,20 @@ async function send(
   });
 }
 
+/** What the dialog that replaces an invoice shows now. */
+async function reviewedReplacement(user: User) {
+  const { invoicing, issuer, branding, logoId, ...next } = await user.query(api.companies.get, {});
+  const logo: string | null = logoId;
+  return {
+    creditNumber: formatNumber(invoicing.creditPrefix, next.nextCredit),
+    number: formatNumber(invoicing.prefix, next.nextInvoice),
+    issuer,
+    branding,
+    logoId: logo,
+    footer: invoicing.footer,
+  };
+}
+
 const issue = (user: User, clientId: Id<"clients">, overrides = {}) =>
   send(user, { key: key(), base: null, draft: draft(clientId, overrides) });
 
@@ -794,6 +808,45 @@ describe("limits", () => {
 });
 
 describe("credit notes", () => {
+  it("counts a late invoice in the month that it had to be issued", async () => {
+    const { user, clientId } = await business(backend());
+    await setTax(user, { basis: "invoice" }, "always");
+    const month = async (name: string) => (await reported(user, name)).turnover;
+    // On the last day it is still in time.
+    await issue(user, clientId, { supplyDate: "2026-10-10", issueDate: "2026-11-15" });
+    const { id } = await issue(user, clientId, { supplyDate: "2026-10-10" });
+    expect([await month("2026-11"), await month("2026-12")]).toEqual([200_000, 0]);
+    // The credit note is not late: it counts when it is issued.
+    await credit(user, id, () => true);
+    expect([await month("2026-11"), await month("2026-12")]).toEqual([200_000, -100_000]);
+  });
+
+  it("leaves a sale in its month when its late invoice is replaced", async () => {
+    const { user, clientId } = await business(backend());
+    await setTax(user, { basis: "invoice" }, "always");
+    const month = async (name: string) => (await reported(user, name)).turnover;
+    const { id } = await issue(user, clientId, {
+      supplyDate: "2026-09-10",
+      issueDate: "2026-11-20",
+    });
+    await user.mutation(api.invoices.replace, {
+      id,
+      creditKey: key(),
+      invoiceKey: key(),
+      payment: {
+        requestId: key(),
+        amountCents: 100_000,
+        date: "2026-11-01",
+        method: "bank",
+      },
+      expected: { paidOn: "2026-11-01", paidCents: 100_000 },
+      reviewed: await reviewedReplacement(user),
+    });
+    expect([await month("2026-10"), await month("2026-11"), await month("2026-12")]).toEqual([
+      100_000, 0, 0,
+    ]);
+  });
+
   it("corrects an invoice, on the invoice basis and with its own numbering", async () => {
     const { user, clientId } = await business(backend());
     await setTax(user, { basis: "invoice" }, "always");
@@ -922,17 +975,29 @@ describe("credit notes", () => {
       date: "2026-11-20",
       method: "cash" as const,
     });
-    const replace = (amountCents: number, paidCents = 30_000 + amountCents) =>
+    const reviewed = await reviewedReplacement(user);
+    const replace = (amountCents: number, paidCents = 30_000 + amountCents, seen = reviewed) =>
       user.mutation(api.invoices.replace, {
         id,
         ...keys,
         payment: payment(amountCents),
         expected: { paidOn: "2026-11-20", paidCents },
+        reviewed: seen,
       });
     // Refused as a whole: nothing of it is left behind.
     await expect(replace(70_001)).rejects.toThrow("paymentTooLarge");
     // The person agreed to something else than what would happen now.
     await expect(replace(20_000, 20_000)).rejects.toThrow("paymentsChanged");
+    for (const other of [
+      { number: "NEW-00002" },
+      { creditNumber: "CN-00009" },
+      { issuer: { ...ISSUER, legalName: "Replacement Seller NV" } },
+      { logoId: "another" },
+    ]) {
+      await expect(replace(20_000, 50_000, { ...reviewed, ...other })).rejects.toThrow(
+        "detailsChanged",
+      );
+    }
     expect(await user.query(api.invoices.get, { id })).toMatchObject({
       status: "open",
       creditedCents: 0,
@@ -979,7 +1044,8 @@ describe("credit notes", () => {
     // Nothing is wrong with it any more, and nothing is left of the first one.
     for (const again of [id, made.id]) {
       const expected = { paidOn: "2026-11-20", paidCents: 50_000 };
-      const next = { id: again, creditKey: key(), invoiceKey: key(), expected };
+      const reviewed = await reviewedReplacement(user);
+      const next = { id: again, creditKey: key(), invoiceKey: key(), expected, reviewed };
       await expect(user.mutation(api.invoices.replace, next)).rejects.toThrow();
     }
   });
@@ -987,12 +1053,13 @@ describe("credit notes", () => {
   it("takes away an advance payment that never happened", async () => {
     const { user, clientId } = await business(backend());
     const { id } = await issue(user, clientId, { prepaidDate: "2026-11-20" });
-    const replace = () =>
+    const replace = async () =>
       user.mutation(api.invoices.replace, {
         id,
         creditKey: key(),
         invoiceKey: key(),
         expected: { paidOn: "2026-12-20", paidCents: 100_000 },
+        reviewed: await reviewedReplacement(user),
       });
     // Until something is paid, nobody knows that it is wrong.
     await expect(replace()).rejects.toThrow("payment");
@@ -1067,7 +1134,8 @@ describe("logo", () => {
   const design = async (user: User, change: Partial<Branding>, bytes: ArrayBuffer) => {
     const { branding: before } = await user.query(api.companies.get, {});
     const after = { ...before, ...change };
-    await user.action(api.companies.updateDesignWithLogo, { before, after, bytes });
+    const { logoId: replacedLogo } = await user.query(api.companies.get, {});
+    await user.action(api.companies.updateDesignWithLogo, { before, after, bytes, replacedLogo });
   };
   const png = () => {
     const bytes = new Uint8Array(33);
@@ -1098,18 +1166,22 @@ describe("logo", () => {
     expect(await t.run((ctx) => ctx.db.system.query("_storage").collect())).toEqual([]);
 
     await design(user, {}, png());
-    const { branding: before } = await user.query(api.companies.get, {});
-    const update = (accent: string, removeLogo: boolean) =>
+    const { branding: before, logoId } = await user.query(api.companies.get, {});
+    const update = (accent: string, removedLogo?: string | null) =>
       user.mutation(api.companies.updateDesign, {
         before,
         after: { ...before, accent },
-        removeLogo,
+        removedLogo: removedLogo ?? undefined,
       });
-    await update("#1F5FBF", false);
+    await update("#1F5FBF");
     // Another window chose a colour meanwhile, so the logo stays too.
-    await expect(update("#C2410C", true)).rejects.toThrow("changedElsewhere");
-    expect((await user.query(api.companies.get, {})).logo).not.toBeNull();
-    await update("#1F5FBF", true);
+    await expect(update("#C2410C", logoId)).rejects.toThrow("changedElsewhere");
+    // Or another logo: taking away the old one does not take away that.
+    await design(user, {}, png());
+    await expect(update("#1F5FBF", logoId)).rejects.toThrow("changedElsewhere");
+    const { logoId: newer } = await user.query(api.companies.get, {});
+    expect(newer).not.toBeNull();
+    await update("#1F5FBF", newer);
     expect((await user.query(api.companies.get, {})).logo).toBeNull();
     expect(await t.run((ctx) => ctx.db.system.query("_storage").collect())).toEqual([]);
   });

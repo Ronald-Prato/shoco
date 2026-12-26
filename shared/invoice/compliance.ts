@@ -4,9 +4,10 @@
  *
  * The editor shows these findings and the backend refuses to issue on any blocker.
  */
-import { addMonths, isIsoDate, monthOf } from "../dates";
+import { isIsoDate } from "../dates";
 import { isPersoonsnummer } from "../identity";
 import { lineTotal } from "../money";
+import { invoiceDeadline } from "../tax";
 import type { InvoiceDocument } from "./model";
 import { isBlank, unprintable } from "./text";
 
@@ -138,8 +139,7 @@ export function checkDocument(
   checkText("creditReason", [document.creditReason]);
 
   if (document.kind === "invoice" && issueDateValid && supplyDateValid) {
-    const latest = `${addMonths(monthOf(document.supplyDate), 1)}-15`;
-    if (document.issueDate > latest) warn("lateInvoice");
+    if (document.issueDate > invoiceDeadline(document.supplyDate)) warn("lateInvoice");
   }
   if (issueDateValid && context.lastIssueDate && document.issueDate < context.lastIssueDate) {
     warn("datedBeforeLast");

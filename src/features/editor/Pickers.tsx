@@ -34,6 +34,9 @@ export function ClientPicker({
     { initialNumItems: PAGE_SIZE },
   );
   const nobodyYet = status !== "LoadingFirstPage" && results.length === 0 && !search;
+  // For good: the new client arrives in the list a moment before its dialog closes, and
+  // the search would come back just to take the focus from whatever is typed next.
+  if (nobodyYet && !adding) setAdding(true);
   if (adding || nobodyYet) {
     return <ClientDialog initialName={search.trim()} onClose={onClose} onSaved={onPick} />;
   }

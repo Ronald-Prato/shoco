@@ -258,8 +258,9 @@ export const flows = {
     await visit(page, "/settings?section=invoicing");
     await field(page, "Invoice prefix").fill("2026-");
     await field(page, "Next number").fill("118");
-    await button(page, "Save").click();
     await page.getByText("Your next invoice will be 2026-00118").waitFor();
+    await button(page, "Save").click();
+    await page.getByText("Saved", { exact: true }).waitFor();
 
     await visit(page, "/editor/new");
     await addClient(page, "Café Boca Prins");
@@ -416,6 +417,24 @@ export const flows = {
     await dialog.waitFor({ state: "detached" });
     // The one of 20 never arrived.
     await page.getByText("AWG 2,135.00").first().waitFor();
+
+    // Leaving the page does not stop it, so another page says that it is on its way.
+    await visit(page, "/invoices");
+    await page.getByRole("link", { name: /INV-00001/ }).click();
+    await button(page, "Record payment").click();
+    await field(dialog, "Amount").fill("35");
+    network.pause();
+    await button(dialog, "Record payment").click();
+    // What was sent cannot be changed any more.
+    assert.ok(await field(dialog, "Amount").evaluate((input) => input.closest("[inert]") !== null));
+    await dialog.getByText("There is no answer yet").waitFor();
+    assert.equal(await page.getByText("There is no answer yet").count(), 1);
+    await page.goBack();
+    await dialog.waitFor({ state: "detached" });
+    await page.getByText("There is no answer yet").waitFor();
+    network.resume();
+    await page.getByText("There is no answer yet").waitFor({ state: "detached" });
+    await page.getByText("AWG 2,100.00").first().waitFor();
 
     await visit(page, "/settings?section=account");
     await button(page, "Delete account").click();
@@ -722,6 +741,31 @@ export const flows = {
     await page.getByText("Replaced by INV-00002").waitFor();
   },
 
+  async "counts a late invoice in the month that it had to be issued"({ page }) {
+    await signIn(page);
+    await setUpBusiness(page);
+    await visit(page, "/settings?section=taxes");
+    await page.getByRole("radio", { name: "When I invoice" }).click();
+    await button(page, "Save").click();
+    await page.getByText("Saved", { exact: true }).waitFor();
+    await visit(page, "/editor/new");
+    await addClient(page);
+    await fillLine(page, 1, "Design", "1", "1000");
+    await field(page, "Invoice date").fill("2026-12-10");
+    await field(page, "Delivery date").fill("2026-10-10");
+    await button(page, "Issue invoice").click();
+    await page.getByRole("dialog").getByText("Its taxes count in Nov 2026").waitFor();
+    await button(page.getByRole("dialog"), "Issue invoice").click();
+    await page.getByText(/ is ready$/).waitFor();
+    await visit(page, "/taxes?month=2026-12");
+    await page.getByText("Nothing counted this month").waitFor();
+    await button(page, "Previous month").click();
+    await page.getByText("AWG 70.00").waitFor();
+    await page.getByText("late, counts on 15 Nov 2026").waitFor();
+    const csv = await downloadFrom(page, () => button(page, "Export CSV").click());
+    assert.match(csv.bytes.toString("utf8"), /2026-12-10.*2026-11-15/);
+  },
+
   async "takes dates from the keyboard and warns before issuing"({ page }) {
     await page.setViewportSize(PHONE);
     await signIn(page);
@@ -911,6 +955,20 @@ export const flows = {
     await field(page, "Precio, línea 1").focus();
     assert.equal(await field(page, "Cant., línea 1").inputValue(), "1,125");
     await page.getByText("1.125,00").first().waitFor();
+    // Opened again in another language, what was typed still says the same.
+    await field(page, "Cant., línea 1").fill("1250,125");
+    await field(page, "Precio, línea 1").fill("1..5");
+    await page.evaluate(() => localStorage.setItem("shoco.locale", "en"));
+    await page.reload();
+    const quantity = field(page, "Qty, line 1");
+    assert.equal(await quantity.inputValue(), "1250.125");
+    assert.ok(await quantity.evaluate((input) => input.scrollWidth <= input.clientWidth));
+    await quantity.fill("1,000");
+    await field(page, "Price, line 1").fill("5");
+    await quantity.focus();
+    assert.equal(await quantity.inputValue(), "1000");
+    await page.getByText("5,000.00").first().waitFor();
+    await page.evaluate(() => localStorage.setItem("shoco.locale", "es"));
     await visit(page, "/settings?section=account");
     await button(page, "English").click();
     await visit(page, "/home");
