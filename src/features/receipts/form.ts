@@ -142,6 +142,20 @@ export function applyNote(
   };
 }
 
+/** The lines that are new, or that say something else than before. */
+export function changedLines(before: ReceiptForm, after: ReceiptForm): Set<string> {
+  const changed = after.lines.filter((line) => {
+    const old = before.lines.find(({ id }) => id === line.id);
+    return (
+      !isUntouched(line) &&
+      (line.description !== old?.description ||
+        line.quantity !== old.quantity ||
+        line.price !== old.price)
+    );
+  });
+  return new Set(changed.map(({ id }) => id));
+}
+
 type Problem = "zero" | "tooLarge" | null;
 
 /** The sale, and what is wrong in it: fields by line, and the total. */

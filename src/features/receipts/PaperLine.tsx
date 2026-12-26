@@ -6,6 +6,7 @@ import { useI18n } from "@/i18n";
 import { Icon } from "@/ui/Icon";
 import { Text } from "@/ui/Text";
 import { color, font, space } from "@/ui/theme";
+import { Sparkle } from "./Neon";
 import { amountOf, type LineField, type LineForm, tidyLine } from "./form";
 
 /** A blank to fill in on the paper. */
@@ -41,6 +42,7 @@ export function PaperLine({
   position,
   errors,
   autoFocus,
+  written,
   onChange,
   onRemove,
   onNext,
@@ -52,6 +54,8 @@ export function PaperLine({
   position: number;
   errors: readonly LineField[];
   autoFocus: boolean;
+  /** The voice note that has just written it, if any. */
+  written?: number;
   onChange: (change: Partial<LineForm>) => void;
   /** Absent for the only line. */
   onRemove?: () => void;
@@ -122,12 +126,14 @@ export function PaperLine({
           {amount === null ? "-" : formatAmount(amount, locale)}
         </Text>
       </View>
+      {written ? <Sparkle key={written} order={position} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  line: { gap: space.xs },
+  // White, because the light of a note colours what is under it.
+  line: { gap: space.xs, backgroundColor: color.surface },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm },
   mono: { fontFamily: font.monoRegular, fontSize: 15 },
   amount: { flex: 1, textAlign: "right" },

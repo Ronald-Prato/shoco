@@ -61,8 +61,11 @@ export const flows = {
     await page.getByText("We heard “Hello, testing”, but nothing for a receipt.").waitFor();
     // Cancelled: nothing is sent.
     await button(page, "Voice note").click();
+    // The paper is lit while it listens, and only then.
+    await page.locator('.neon-aura[data-glow="listening"]').waitFor();
     await button(page, "Cancel voice note").click();
     await button(page, "Send").waitFor({ state: "detached" });
+    await page.locator(".neon-aura").waitFor({ state: "hidden" });
 
     await willHear("A receipt for Jon Doe, a haircut for 30 florins, and a shampoo", {
       customer: "Jon Doe",
@@ -88,6 +91,8 @@ export const flows = {
     await speak(page, "Say what to change");
     await button(page, "Make receipt · AWG 52.50").waitFor();
     assert.equal(await field(page, "Price, line 2").inputValue(), "12.50");
+    // Only the line that the note changed shines.
+    assert.equal(await page.locator(".neon-sparkle").count(), 1);
     await willHear("Without the shampoo", { remove: [2] });
     await speak(page, "Say what to change");
     // Nothing was made until now.

@@ -18,6 +18,7 @@ import { Text } from "@/ui/Text";
 import { color, font, radius, space } from "@/ui/theme";
 import {
   applyNote,
+  changedLines,
   isUntouched,
   type LineForm,
   newForm,
@@ -28,11 +29,18 @@ import {
   toSale,
 } from "./form";
 import { Desk } from "./Desk";
+import { type Glow, Sparkle } from "./Neon";
 import { Paper, PAPER_WIDTH } from "./Paper";
 import { Blank, PaperLine } from "./PaperLine";
-import { useVoiceNote } from "./useVoiceNote";
+import { useVoiceNote, type VoiceNote } from "./useVoiceNote";
 import { VoiceBar } from "./VoiceBar";
 
+const GLOW: Record<VoiceNote["phase"], Glow> = {
+  off: "off",
+  starting: "off",
+  recording: "listening",
+  working: "writing",
+};
 const METHODS: readonly PaymentMethod[] = ["cash", "card", "bank"];
 
 /** The receipt is the form: what is sold is typed right on the paper. */
@@ -50,6 +58,8 @@ export function NewReceiptScreen() {
   );
   // After a voice note, what it did not say is what is missing.
   const [attempted, setAttempted] = useState(form.spoken ?? false);
+  /** What the last voice note wrote. Notes are counted, so the same line can shine again. */
+  const [written, setWritten] = useState({ note: 0, customer: false, lines: new Set<string>() });
   const [picking, setPicking] = useState(false);
   const { lines, customer, badCustomer, totalCents, errors, problem, valid } = readForm(form);
 
@@ -64,7 +74,14 @@ export function NewReceiptScreen() {
   const voice = useVoiceNote({
     sale: () => toSale(latest.current),
     onHeard: (changes) => {
-      show(applyNote(latest.current, changes));
+      const before = latest.current;
+      const after = applyNote(before, changes);
+      show(after);
+      setWritten(({ note }) => ({
+        note: note + 1,
+        customer: after.customer !== before.customer,
+        lines: changedLines(before, after),
+      }));
       setAdded("");
       setAttempted(true);
     },
@@ -102,7 +119,7 @@ export function NewReceiptScreen() {
   return (
     <Page title={r.new} text={r.newText}>
       <Desk>
-        <Paper>
+        <Paper neon={{ glow: GLOW[voice.phase], level: voice.level }}>
           <View style={styles.paper}>
             <View style={styles.header}>
               <Mono big>{(issuer.tradeName ?? issuer.legalName).toUpperCase()}</Mono>
@@ -121,6 +138,7 @@ export function NewReceiptScreen() {
                 maxLength={LIMITS.name}
                 style={styles.customerName}
               />
+              {written.customer ? <Sparkle key={written.note} /> : null}
             </View>
             <View style={styles.lines}>
               {form.lines.map((line, index) => (
@@ -131,6 +149,7 @@ export function NewReceiptScreen() {
                   position={index + 1}
                   errors={attempted ? (errors.get(line.id) ?? []) : []}
                   autoFocus={line.id === added}
+                  written={written.lines.has(line.id) ? written.note : undefined}
                   onChange={(change) => changeLine(line.id, change)}
                   onRemove={
                     form.lines.length > 1
@@ -254,7 +273,12 @@ const styles = StyleSheet.create({
   name: { fontFamily: font.monoBold, fontSize: 21, lineHeight: 28 },
   mono: { fontFamily: font.monoRegular, fontSize: 13, lineHeight: 19 },
   rule: { borderTopWidth: 1, borderStyle: "dashed", borderColor: color.ink },
-  customer: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  customer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.sm,
+    backgroundColor: color.surface,
+  },
   customerName: { flex: 1 },
   lines: { gap: space.lg },
   adders: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -space.md },
