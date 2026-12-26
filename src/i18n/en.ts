@@ -141,11 +141,13 @@ export const en = {
     exempt: "You use the small business exemption, so there is nothing to file.",
     recent: "Latest documents",
     seeAll: "See all",
-    startTitle: "Your first invoice is three steps away",
-    startDesign: "Add your logo and colour",
-    startClient: "Add a client",
+    startTitle: "Create your first invoice",
+    startText: "Choose a client, type what you are charging for and see the document as you go.",
     startInvoice: "Create an invoice",
-    done: "Done",
+    startOther: "Or get this ready first",
+    startClients: "Your clients",
+    startItems: "What you sell",
+    startDesign: "Logo, colour and layout",
   },
   status: {
     draft: "Draft",
@@ -255,11 +257,6 @@ export const en = {
       "It gets its number and cannot be edited afterwards. To correct it later you would issue a credit note.",
     confirmCreditText: (invoice: string) =>
       `It lowers what ${invoice} charges. It gets its number and cannot be edited or undone afterwards.`,
-    replaceStep: (invoice: string) =>
-      `Step 1 of 2. This credit note cancels ${invoice}. Next comes the new invoice, with the date you were paid.`,
-    replaceWhole: (total: string) =>
-      `To replace the invoice, the credit note has to cancel all of it: ${total}`,
-    nowReplace: (credit: string) => `Step 2 of 2. ${credit} is issued. Now issue the new invoice.`,
     confirmFor: (client: string, amount: string) => `${amount} for ${client}`,
     missingTitle: "Complete this before issuing",
     moreProblems: (count: number) => `And ${count} more`,
@@ -309,8 +306,7 @@ export const en = {
     prepaidText: (date: string) =>
       `This invoice says you were paid on ${date}, but no payment is recorded. Until you do, the balance stays open.`,
     recordPrepayment: "Record the prepayment",
-    omittedAdvance: (date: string) =>
-      `You were paid on ${date}, before the date of this invoice, and the document does not say so. To correct it, remove that payment and record it again: Shoco will take you through the steps.`,
+    bothDays: "If you were paid on both days, record the first payment and it will be right.",
     duplicate: "Duplicate",
     credit: "Create credit note",
     stopSharing: "Turn off public link",
@@ -344,6 +340,7 @@ export const en = {
       refund: "Refund recorded",
       paymentRemoved: "Payment removed",
       credited: "Credited",
+      replaced: "Replaced by",
     },
     channels: {
       email: "Opened in your email",
@@ -353,6 +350,29 @@ export const en = {
     previewLabel: (title: string) => `Preview of ${title}`,
   },
   viewer: { open: "Enlarge", zoomIn: "Zoom in", zoomOut: "Zoom out" },
+  /** Correcting an issued invoice that is wrong about its advance payment. */
+  replace: {
+    noDate: (number: string, date: string) =>
+      `${number} does not say that you were paid on ${date}`,
+    otherDate: (number: string, stated: string, date: string) =>
+      `${number} says that you were first paid on ${stated}, not on ${date}`,
+    why: "An invoice has to show the date of an advance payment, and an issued one cannot be edited. Shoco can replace it with a correct one.",
+    credited:
+      "An invoice has to show the date of an advance payment. This one already has a credit note: credit the rest of it and issue a new invoice.",
+    start: "Correct the invoice",
+    title: (number: string) => `Replace ${number}?`,
+    credit: (credit: string, number: string, total: string) =>
+      `Credit note ${credit} cancels all of ${number}: ${total}.`,
+    invoice: (number: string, paidOn: string | null) =>
+      paidOn
+        ? `Invoice ${number}, the same but dated today, says that you were paid on ${paidOn}.`
+        : `Invoice ${number}, the same but dated today, mentions no advance payment.`,
+    paid: (amount: string) => `What you were paid, ${amount}, counts for the new invoice.`,
+    final: "Both documents get their number and cannot be edited or undone.",
+    confirm: "Replace the invoice",
+    done: (number: string) => `${number} was replaced`,
+    by: (number: string) => `Replaced by ${number}`,
+  },
   payment: {
     title: "Record payment",
     refundTitle: "Record refund",
@@ -361,12 +381,6 @@ export const en = {
     toRefund: (amount: string) => `${amount} to refund`,
     tooMuch: "This is more than the balance",
     invalid: "Type an amount, for example 1250.00",
-    omitted: (number: string, date: string) =>
-      `${number} does not say that you were paid on ${date}`,
-    omittedText:
-      "An invoice has to show the date of an advance payment, and an issued one cannot be edited. To put it right, cancel it with a credit note, issue a new invoice with that date and record the payment there.",
-    omittedPaid: "First remove the payments recorded on this one.",
-    correct: "Correct the invoice",
     date: "Date received",
     refundDate: "Date refunded",
     method: "Method",
@@ -460,6 +474,8 @@ export const en = {
     adjustment: "taxable part changed by a credit note",
     export: "Export CSV",
     openBoi: "Open BOi",
+    noRates: (month: string) => `Shoco has no estimate before ${month}`,
+    noRatesText: "The taxes and their rates were different then. Ask DIMP what applied.",
     disclaimer:
       "An estimate from what is recorded in Shoco. It leaves out import tax you may deduct and holidays that move the date. Check it before you file.",
     csv: ["Date", "Number", "Client", "Currency", "Amount", "Amount AWG", "Taxable AWG"],

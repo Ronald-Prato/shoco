@@ -1,4 +1,4 @@
-/** The value of a date that was left with only a part typed. It is never a valid one. */
+/** The value of a date with only a part typed. It is never a valid one. */
 export const UNFINISHED_DATE = "?";
 
 export type DateFieldProps = {

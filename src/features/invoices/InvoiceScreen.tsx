@@ -6,6 +6,7 @@ import { StyleSheet, View } from "react-native";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { formatDate } from "@shared/dates";
+import { misstatesAdvance } from "@shared/invoice/compliance";
 import { pdfFileName } from "@shared/invoice/fileName";
 import { formatMoney } from "@shared/money";
 import { NotFound } from "@/features/shell/NotFound";
@@ -27,8 +28,9 @@ import { color, radius, space } from "@/ui/theme";
 import { useToast } from "@/ui/Toast";
 import { invoiceHref } from "./InvoiceList";
 import { ReadablePreview } from "./InvoicePreview";
-import { PaymentDialog } from "./PaymentDialog";
+import { misstatement, PaymentDialog } from "./PaymentDialog";
 import { loadPdf } from "./pdfFile";
+import { ReplaceDialog } from "./ReplaceDialog";
 import { Settlement } from "./Settlement";
 import { ShareDialog } from "./ShareDialog";
 import { StatusTag } from "./StatusTag";
@@ -49,14 +51,24 @@ export function InvoiceScreen() {
 function IssuedInvoice({ invoice }: { invoice: Detail }) {
   const { t, locale } = useI18n();
   const wide = useWide();
-  const { issued, paid } = useLocalSearchParams<{ issued?: string; paid?: string }>();
-  const [open, setOpen] = useState<"share" | "payment" | "prepayment" | null>(null);
+  const { issued } = useLocalSearchParams<{ issued?: string }>();
+  const [open, setOpen] = useState<"share" | "payment" | "prepayment" | "replace" | null>(null);
+  const { firstPaidOn, creditedCents, balanceCents } = invoice;
   const number = invoice.number ?? "";
   // One main action at a time: send it first, then wait for the money.
-  const shareFirst = Boolean(issued) || invoice.balanceCents === 0;
-  // The document says that it was prepaid, but no money was counted.
+  const shareFirst = Boolean(issued) || balanceCents === 0;
+  const { prepaidDate } = invoice.document;
+  const misstatedOn =
+    firstPaidOn &&
+    creditedCents < invoice.totalCents &&
+    misstatesAdvance(invoice.document, firstPaidOn)
+      ? firstPaidOn
+      : null;
+  // The document says that it was prepaid, but no money was counted that day.
   const unrecorded =
-    invoice.paidCents === 0 && invoice.balanceCents > 0 ? invoice.document.prepaidDate : undefined;
+    prepaidDate && balanceCents > 0 && (!firstPaidOn || firstPaidOn > prepaidDate)
+      ? prepaidDate
+      : undefined;
   const [download, downloading] = useTask(async () => {
     saveFile(await loadPdf(invoice), pdfFileName(invoice.document));
   });
@@ -89,7 +101,7 @@ function IssuedInvoice({ invoice }: { invoice: Detail }) {
       }
       actions={actions}
     >
-      {issued ? (
+      {issued && creditedCents === 0 && !misstatedOn ? (
         <View style={styles.issued} role="status">
           <Icon name="circle-check" size={24} tint={color.sea} />
           <View style={styles.flex}>
@@ -98,22 +110,35 @@ function IssuedInvoice({ invoice }: { invoice: Detail }) {
           </View>
         </View>
       ) : null}
-      {unrecorded ? (
+      {misstatedOn || unrecorded ? (
         <Notice tone="warning">
-          <Text>{t.invoice.prepaidText(formatDate(unrecorded, locale))}</Text>
-          <View style={styles.noticeAction}>
-            <Button
-              small
-              kind="secondary"
-              label={t.invoice.recordPrepayment}
-              onPress={() => setOpen("prepayment")}
-            />
+          {misstatedOn ? (
+            <>
+              <Text variant="strong">{misstatement(invoice, misstatedOn, t, locale)}</Text>
+              {unrecorded ? <Text>{t.invoice.bothDays}</Text> : null}
+              <Text>{creditedCents > 0 ? t.replace.credited : t.replace.why}</Text>
+            </>
+          ) : unrecorded ? (
+            <Text>{t.invoice.prepaidText(formatDate(unrecorded, locale))}</Text>
+          ) : null}
+          <View style={styles.noticeActions}>
+            {unrecorded ? (
+              <Button
+                small
+                kind="secondary"
+                label={t.invoice.recordPrepayment}
+                onPress={() => setOpen("prepayment")}
+              />
+            ) : null}
+            {misstatedOn && creditedCents === 0 ? (
+              <Button
+                small
+                kind="secondary"
+                label={t.replace.start}
+                onPress={() => setOpen("replace")}
+              />
+            ) : null}
           </View>
-        </Notice>
-      ) : null}
-      {invoice.omittedAdvance ? (
-        <Notice tone="warning">
-          {t.invoice.omittedAdvance(formatDate(invoice.omittedAdvance, locale))}
         </Notice>
       ) : null}
       <View style={wide ? styles.columns : styles.stack}>
@@ -142,10 +167,16 @@ function IssuedInvoice({ invoice }: { invoice: Detail }) {
       {open === "payment" || open === "prepayment" ? (
         <PaymentDialog
           invoice={invoice}
-          {...(open === "prepayment"
-            ? { receivedOn: unrecorded, receivedCents: Number(paid) }
-            : {})}
+          receivedOn={open === "prepayment" ? unrecorded : undefined}
           onClose={() => setOpen(null)}
+        />
+      ) : null}
+      {open === "replace" && misstatedOn ? (
+        <ReplaceDialog
+          invoice={invoice}
+          paidOn={misstatedOn}
+          onClose={() => setOpen(null)}
+          onDone={() => setOpen(null)}
         />
       ) : null}
     </Page>
@@ -235,6 +266,13 @@ function Money({
       </View>
       {creditedCents > 0 || (!settled && paidCents !== 0) ? (
         <Settlement {...{ totalCents, creditedCents, paidCents }} currency={invoice.currency} />
+      ) : null}
+      {invoice.replacedBy ? (
+        <TextLink
+          href={{ pathname: "/invoices/[id]", params: { id: invoice.replacedBy.invoiceId } }}
+        >
+          {t.replace.by(invoice.replacedBy.number)}
+        </TextLink>
       ) : null}
       {settled ? null : (
         <Button
@@ -382,7 +420,7 @@ function History({ invoice }: { invoice: Detail }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   back: { alignSelf: "flex-start", marginLeft: -space.md, marginBottom: -space.md },
-  noticeAction: { alignSelf: "flex-start", paddingTop: space.xs },
+  noticeActions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, paddingTop: space.xs },
   issued: {
     flexDirection: "row",
     alignItems: "center",

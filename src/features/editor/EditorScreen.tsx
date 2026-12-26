@@ -29,6 +29,7 @@ import {
   type EditorForm,
   formFromDraft,
   hasInvalidDate,
+  hasUnfinishedDate,
   invalidNumbers,
   isTotalTooLarge,
   newForm,
@@ -47,9 +48,7 @@ const FORM_WIDTH = 640;
 
 /** "/editor/new" gets a key of its own at once, so reloading keeps the same draft. */
 export function EditorScreen() {
-  const { key, client, next, after, paid } = useLocalSearchParams<
-    { key: string; client?: string } & Replacement
-  >();
+  const { key, client } = useLocalSearchParams<{ key: string; client?: string }>();
   const [fresh] = useState(newKey);
   if (key === "new") {
     return (
@@ -58,25 +57,8 @@ export function EditorScreen() {
       />
     );
   }
-  return (
-    <DraftLoader
-      key={key}
-      draftKey={key}
-      clientId={client as Id<"clients"> | undefined}
-      replacement={{ next, after, paid }}
-    />
-  );
+  return <DraftLoader key={key} draftKey={key} clientId={client as Id<"clients"> | undefined} />;
 }
-
-/** The two steps that replace an issued invoice: its credit note and the new invoice. */
-type Replacement = {
-  /** In the first step: the draft of the new invoice. */
-  next?: string;
-  /** In the second step: the number of the credit note. */
-  after?: string;
-  /** The advance payment, in cents, to record at the end. */
-  paid?: string;
-};
 
 type Start = {
   /** Changes every time the editor starts again. */
@@ -86,15 +68,7 @@ type Start = {
   base: { text: string; version: string | null };
 };
 
-function DraftLoader({
-  draftKey,
-  clientId,
-  replacement,
-}: {
-  draftKey: string;
-  clientId?: Id<"clients">;
-  replacement: Replacement;
-}) {
+function DraftLoader({ draftKey, clientId }: { draftKey: string; clientId?: Id<"clients"> }) {
   const { locale } = useI18n();
   const company = useCompany();
   const today = useToday();
@@ -136,7 +110,6 @@ function DraftLoader({
       remote={saved}
       credited={credited ?? null}
       unsent={unsent}
-      replacement={replacement}
       onReopen={open}
     />
   );
@@ -151,13 +124,11 @@ type EditorProps = {
   /** For a credit note: the invoice it corrects. */
   credited: Credited | null;
   unsent: ReturnType<typeof unsentStore>;
-  replacement: Replacement;
   onReopen: () => void;
 };
 
 function Editor(props: EditorProps) {
   const { draftKey, company, start, remote, credited, unsent, onReopen } = props;
-  const { next, after, paid } = props.replacement;
   const { t, locale } = useI18n();
   const e = t.editor;
   const router = useRouter();
@@ -191,9 +162,11 @@ function Editor(props: EditorProps) {
     ? t.errors.totalTooLarge
     : invalidNumbers(form).length > 0
       ? e.invalidNumber
-      : hasInvalidDate(form)
-        ? e.invalidDate
-        : null;
+      : hasUnfinishedDate(form)
+        ? t.common.unfinishedDate
+        : hasInvalidDate(form)
+          ? e.invalidDate
+          : null;
   const autosave = useAutosave({
     draftKey,
     form,
@@ -241,14 +214,7 @@ function Editor(props: EditorProps) {
     .filter((finding) => finding.severity === "warning")
     .map(({ code }) => t.findings[code]);
   const misfit = credited && creditProblem(document.totals, credited.creditable);
-  // Replaced by another invoice, whatever is left of it would be charged twice.
-  const partial = credited && next && document.totals.totalCents < credited.creditable.totalCents;
-  const badCredit = misfit
-    ? t.errors[misfit]
-    : partial
-      ? e.replaceWhole(formatMoney(credited.creditable.totalCents, document.currency, locale))
-      : null;
-  const problems = listProblems(form, blockers(findings), badCredit, t);
+  const problems = listProblems(form, blockers(findings), misfit ? t.errors[misfit] : null, t);
   const ready = problems.length === 0 && !invalid;
 
   const title = credited
@@ -272,13 +238,9 @@ function Editor(props: EditorProps) {
   const [confirmIssue, issuing] = useTask(async () => {
     try {
       const base = await hold();
-      const { id, number: issued } = await issue({ key: draftKey, draft, base });
+      const { id } = await issue({ key: draftKey, draft, base });
       await finish();
-      if (next) {
-        router.replace({ pathname: "/editor/[key]", params: { key: next, after: issued, paid } });
-        return;
-      }
-      router.replace({ pathname: "/invoices/[id]", params: { id, issued: "1", paid } });
+      router.replace({ pathname: "/invoices/[id]", params: { id, issued: "1" } });
     } catch (error) {
       release();
       setDialog(null);
@@ -377,8 +339,6 @@ function Editor(props: EditorProps) {
         >
           <View role="main" style={styles.form}>
             {attempted && !ready ? <ProblemList problems={problems} ref={summary} /> : null}
-            {next && credited ? <Notice>{e.replaceStep(credited.number)}</Notice> : null}
-            {after && !credited ? <Notice>{e.nowReplace(after)}</Notice> : null}
             <EditorFields
               form={form}
               onChange={setForm}

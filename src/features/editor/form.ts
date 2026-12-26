@@ -25,6 +25,7 @@ import {
 } from "@shared/money";
 import type { Company } from "@/features/company/CompanyContext";
 import { newKey } from "@/lib/key";
+import { UNFINISHED_DATE } from "@/ui/DateField.types";
 
 export type DraftInput = FunctionArgs<typeof api.invoices.saveDraft>["draft"];
 
@@ -150,10 +151,21 @@ export function isTotalTooLarge(form: EditorForm): boolean {
   return !withinLimit(form.lines.map(toLine));
 }
 
+const datesOf = ({ issueDate, supplyDate, dueDate, prepaidDate }: EditorForm) => [
+  issueDate,
+  supplyDate,
+  dueDate,
+  prepaidDate,
+];
+
+/** Some date is still being typed, or was left halfway. */
+export function hasUnfinishedDate(form: EditorForm): boolean {
+  return datesOf(form).includes(UNFINISHED_DATE);
+}
+
 /** Some date is there, but it is not a real one. */
 export function hasInvalidDate(form: EditorForm): boolean {
-  const { issueDate, supplyDate, dueDate, prepaidDate } = form;
-  return [issueDate, supplyDate, dueDate, prepaidDate].some((date) => date && !isIsoDate(date));
+  return datesOf(form).some((date) => date && !isIsoDate(date));
 }
 
 export function toLine(line: LineForm): Line {

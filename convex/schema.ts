@@ -51,6 +51,7 @@ export const vEventType = v.union(
   v.literal("payment"),
   v.literal("refund"),
   v.literal("paymentRemoved"),
+  v.literal("replaced"),
   v.literal("credited"),
 );
 
@@ -136,6 +137,8 @@ export default defineSchema({
     notes: v.optional(v.string()),
     paymentInstructions: v.optional(v.string()),
     creditOf: v.optional(v.object({ invoiceId: v.id("invoices"), number: v.string() })),
+    /** The invoice that took the place of this one. */
+    replacedBy: v.optional(v.object({ invoiceId: v.id("invoices"), number: v.string() })),
     creditReason: v.optional(v.string()),
 
     number: v.optional(v.string()),

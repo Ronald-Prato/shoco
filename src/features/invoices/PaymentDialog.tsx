@@ -1,15 +1,14 @@
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { api } from "@convex/_generated/api";
 import { formatDate, isIsoDate } from "@shared/dates";
-import { omitsAdvance } from "@shared/invoice/compliance";
+import { misstatesAdvance } from "@shared/invoice/compliance";
 import type { PaymentMethod } from "@shared/invoice/model";
 import { LIMITS } from "@shared/limits";
 import { centsToInput, formatMoney, parseMoney } from "@shared/money";
-import { useI18n } from "@/i18n";
+import { type Dictionary, type Locale, useI18n } from "@/i18n";
 import { useTask, useToday, useWide } from "@/lib/hooks";
 import { newKey } from "@/lib/key";
 import { Button } from "@/ui/Button";
@@ -21,6 +20,7 @@ import { TextField } from "@/ui/Field";
 import { Text } from "@/ui/Text";
 import { space } from "@/ui/theme";
 import { useToast } from "@/ui/Toast";
+import { ReplaceDialog } from "./ReplaceDialog";
 
 const METHODS: readonly PaymentMethod[] = ["bank", "cash", "card", "other"];
 
@@ -28,14 +28,25 @@ type Props = {
   invoice: NonNullable<FunctionReturnType<typeof api.invoices.get>>;
   /** When it was received, if the invoice says so. */
   receivedOn?: string;
-  /** What was received, if it was typed before correcting the invoice. */
-  receivedCents?: number;
   onClose: () => void;
 };
 
+/** How the invoice and the day of the first payment disagree. */
+export function misstatement(
+  { number, document }: Props["invoice"],
+  paidOn: string,
+  { replace }: Dictionary,
+  locale: Locale,
+): string {
+  const date = formatDate(paidOn, locale);
+  return document.prepaidDate
+    ? replace.otherDate(number ?? "", formatDate(document.prepaidDate, locale), date)
+    : replace.noDate(number ?? "", date);
+}
+
 /** Mounted while it is open, so every opening starts clean and gets its own request id. */
-export function PaymentDialog({ invoice, receivedOn, receivedCents, onClose }: Props) {
-  const { currency, balanceCents, paidCents, creditedCents } = invoice;
+export function PaymentDialog({ invoice, receivedOn, onClose }: Props) {
+  const { currency, balanceCents, creditedCents, firstPaidOn } = invoice;
   const { t, locale } = useI18n();
   const p = t.payment;
   const { notify } = useToast();
@@ -46,41 +57,37 @@ export function PaymentDialog({ invoice, receivedOn, receivedCents, onClose }: P
   const refund = balanceCents < 0;
   const [requestId] = useState(newKey);
   const [limit] = useState(Math.abs(balanceCents));
-  const [amount, setAmount] = useState(
-    centsToInput(Math.min(receivedCents || limit, limit), locale),
-  );
+  const [amount, setAmount] = useState(centsToInput(limit, locale));
   const [date, setDate] = useState(receivedOn ?? today);
   const [method, setMethod] = useState<PaymentMethod>("bank");
   const [reference, setReference] = useState("");
   const amountCents = parseMoney(amount);
   const error = !amountCents ? p.invalid : amountCents > limit ? p.tooMuch : undefined;
+  const received =
+    !error && amountCents && isIsoDate(date) && date <= today
+      ? { requestId, amountCents, date, method, reference }
+      : null;
   const [save, busy] = useTask(async () => {
-    if (error || !amountCents) return;
-    await record({
-      invoiceId: invoice._id,
-      requestId,
-      kind: refund ? "refund" : "payment",
-      amountCents,
-      date,
-      method,
-      reference,
-    });
+    if (!received) return;
+    await record({ ...received, invoiceId: invoice._id, kind: refund ? "refund" : "payment" });
     notify(refund ? p.refundDone : p.done);
     onClose();
   });
-  const router = useRouter();
-  const startReplacement = useMutation(api.invoices.startReplacement);
-  const { issueDate, prepaidDate } = invoice.document;
-  const omitted = !refund && omitsAdvance({ issueDate, prepaidDate, paidCents }, date);
-  const [correct, correcting] = useTask(async () => {
-    const [creditKey, invoiceKey] = [newKey(), newKey()];
-    await startReplacement({ id: invoice._id, creditKey, invoiceKey, prepaidDate: date });
-    onClose();
-    router.push({
-      pathname: "/editor/[key]",
-      params: { key: creditKey, next: invoiceKey, paid: amountCents ?? undefined },
-    });
-  });
+  // It would be the first payment, so the invoice has to agree with its date.
+  const first = !refund && isIsoDate(date) && (!firstPaidOn || date < firstPaidOn);
+  const misstated = first && misstatesAdvance(invoice.document, date);
+  const [replacing, setReplacing] = useState(false);
+  if (replacing && received) {
+    return (
+      <ReplaceDialog
+        invoice={invoice}
+        paidOn={date}
+        payment={received}
+        onClose={() => setReplacing(false)}
+        onDone={onClose}
+      />
+    );
+  }
   const left = formatMoney(limit, currency, locale);
   return (
     <Dialog
@@ -94,7 +101,7 @@ export function PaymentDialog({ invoice, receivedOn, receivedCents, onClose }: P
             label={refund ? p.refundTitle : p.title}
             onPress={save}
             loading={busy}
-            disabled={Boolean(error) || !isIsoDate(date) || date > today}
+            disabled={!received}
           />
         </>
       }
@@ -117,25 +124,23 @@ export function PaymentDialog({ invoice, receivedOn, receivedCents, onClose }: P
         onChange={setDate}
         error={date && !isIsoDate(date) ? t.findings.invalidDate : undefined}
       />
-      {omitted ? (
+      {misstated ? (
         <Notice tone="warning">
           <Text variant="strong" live>
-            {p.omitted(invoice.number ?? "", formatDate(date, locale))}
+            {misstatement(invoice, date, t, locale)}
           </Text>
-          <Text>{p.omittedText}</Text>
-          {paidCents !== 0 ? (
-            <Text>{p.omittedPaid}</Text>
-          ) : creditedCents === 0 ? (
+          <Text>{creditedCents > 0 ? t.replace.credited : t.replace.why}</Text>
+          {creditedCents > 0 ? null : (
             <View style={{ alignSelf: "flex-start", paddingTop: space.xs }}>
               <Button
                 small
                 kind="secondary"
-                label={p.correct}
-                onPress={correct}
-                loading={correcting}
+                label={t.replace.start}
+                onPress={() => setReplacing(true)}
+                disabled={!received}
               />
             </View>
-          ) : null}
+          )}
         </Notice>
       ) : null}
       <Segmented

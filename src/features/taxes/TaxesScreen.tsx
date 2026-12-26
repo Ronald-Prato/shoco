@@ -6,6 +6,7 @@ import { api } from "@convex/_generated/api";
 import { csvLines, toCsv } from "@shared/csv";
 import { addMonths, formatDate, formatMonth, isIsoMonth, monthOf } from "@shared/dates";
 import { BPS_SCALE, formatMoney } from "@shared/money";
+import { FIRST_TAX_MONTH } from "@shared/tax";
 import { useI18n } from "@/i18n";
 import { openLink, saveFile } from "@/lib/browser";
 import { useTask, useToday, useWide } from "@/lib/hooks";
@@ -180,29 +181,35 @@ function Due({ report }: { report: Report }) {
   const wide = useWide();
   const money = (cents: number) => formatMoney(cents, "AWG", locale);
   const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 });
-  const parts = [
-    { name: "BBO", rate: report.rates.bbo, cents: report.tax.bbo },
-    { name: "BAVP", rate: report.rates.bavp, cents: report.tax.bavp },
-    { name: "BAZV", rate: report.rates.bazv, cents: report.tax.bazv },
-  ];
+  const { tax, rates } = report;
   return (
     <View style={wide ? styles.columns : styles.stack}>
       <View style={[styles.due, wide && styles.flex]}>
-        <View>
-          <Text tone="muted">{t.taxes.total}</Text>
-          <Headline>{money(report.tax.total)}</Headline>
-          <Text>{t.taxes.fileBy(formatDate(report.deadline, locale))}</Text>
-        </View>
-        <View style={styles.parts}>
-          {parts.map(({ name, rate, cents }) => (
-            <View key={name} style={styles.part}>
-              <Text>
-                {name} <Text tone="muted">{percent.format(rate / BPS_SCALE)}</Text>
-              </Text>
-              <Text variant="strong">{money(cents)}</Text>
+        {tax && rates ? (
+          <>
+            <View>
+              <Text tone="muted">{t.taxes.total}</Text>
+              <Headline>{money(tax.total)}</Headline>
+              <Text>{t.taxes.fileBy(formatDate(report.deadline, locale))}</Text>
             </View>
-          ))}
-        </View>
+            <View style={styles.parts}>
+              {(["bbo", "bavp", "bazv"] as const).map((name) => (
+                <View key={name} style={styles.part}>
+                  <Text>
+                    {name.toUpperCase()}{" "}
+                    <Text tone="muted">{percent.format(rates[name] / BPS_SCALE)}</Text>
+                  </Text>
+                  <Text variant="strong">{money(tax[name])}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        ) : (
+          <View>
+            <Text variant="heading">{t.taxes.noRates(formatMonth(FIRST_TAX_MONTH, locale))}</Text>
+            <Text>{t.taxes.noRatesText}</Text>
+          </View>
+        )}
         <Button
           kind="secondary"
           icon="external-link"

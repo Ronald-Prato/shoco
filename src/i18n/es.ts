@@ -141,11 +141,13 @@ export const es: Dictionary = {
     exempt: "Usas la exención para pequeños negocios, así que no tienes nada que declarar.",
     recent: "Últimos documentos",
     seeAll: "Ver todos",
-    startTitle: "Tu primera factura está a tres pasos",
-    startDesign: "Añade tu logo y tu color",
-    startClient: "Añade un cliente",
-    startInvoice: "Crea una factura",
-    done: "Hecho",
+    startTitle: "Crea tu primera factura",
+    startText: "Elige un cliente, escribe lo que cobras y mira el documento mientras lo haces.",
+    startInvoice: "Crear una factura",
+    startOther: "O deja esto listo antes",
+    startClients: "Tus clientes",
+    startItems: "Lo que vendes",
+    startDesign: "Logo, color y diseño",
   },
   status: {
     draft: "Borrador",
@@ -256,11 +258,6 @@ export const es: Dictionary = {
       "Recibe su número y ya no se puede editar. Para corregirla después, emitirías una nota de crédito.",
     confirmCreditText: (invoice) =>
       `Reduce lo que cobra ${invoice}. Recibe su número y después no se puede editar ni deshacer.`,
-    replaceStep: (invoice) =>
-      `Paso 1 de 2. Esta nota de crédito anula ${invoice}. Después viene la factura nueva, con la fecha en que te pagaron.`,
-    replaceWhole: (total) =>
-      `Para reemplazar la factura, la nota de crédito debe anularla entera: ${total}`,
-    nowReplace: (credit) => `Paso 2 de 2. ${credit} ya está emitida. Ahora emite la factura nueva.`,
     confirmFor: (client, amount) => `${amount} para ${client}`,
     missingTitle: "Completa esto antes de emitir",
     moreProblems: (count) => `Y ${count} más`,
@@ -310,8 +307,7 @@ export const es: Dictionary = {
     prepaidText: (date) =>
       `Esta factura dice que te pagaron el ${date}, pero no hay ningún cobro registrado. Hasta que lo registres, el saldo sigue pendiente.`,
     recordPrepayment: "Registrar el anticipo",
-    omittedAdvance: (date) =>
-      `Te pagaron el ${date}, antes de la fecha de esta factura, y el documento no lo dice. Para corregirlo, elimina ese cobro y regístralo de nuevo: Shoco te guiará por los pasos.`,
+    bothDays: "Si te pagaron los dos días, registra el primer cobro y quedará bien.",
     duplicate: "Duplicar",
     credit: "Crear nota de crédito",
     stopSharing: "Desactivar enlace público",
@@ -345,6 +341,7 @@ export const es: Dictionary = {
       refund: "Reembolso registrado",
       paymentRemoved: "Cobro quitado",
       credited: "Acreditada",
+      replaced: "Reemplazada por",
     },
     channels: {
       email: "Abierta en tu correo",
@@ -354,6 +351,27 @@ export const es: Dictionary = {
     previewLabel: (title) => `Vista previa de ${title}`,
   },
   viewer: { open: "Ampliar", zoomIn: "Acercar", zoomOut: "Alejar" },
+  replace: {
+    noDate: (number, date) => `${number} no dice que te pagaron el ${date}`,
+    otherDate: (number, stated, date) =>
+      `${number} dice que el primer pago fue el ${stated}, no el ${date}`,
+    why: "Una factura debe mostrar la fecha de un pago anticipado, y una ya emitida no se puede editar. Shoco puede reemplazarla por una correcta.",
+    credited:
+      "Una factura debe mostrar la fecha de un pago anticipado. Esta ya tiene una nota de crédito: acredita el resto y emite una factura nueva.",
+    start: "Corregir la factura",
+    title: (number) => `¿Reemplazar ${number}?`,
+    credit: (credit, number, total) =>
+      `La nota de crédito ${credit} anula ${number} entera: ${total}.`,
+    invoice: (number, paidOn) =>
+      paidOn
+        ? `La factura ${number}, igual pero con fecha de hoy, dice que te pagaron el ${paidOn}.`
+        : `La factura ${number}, igual pero con fecha de hoy, no menciona ningún anticipo.`,
+    paid: (amount) => `Lo que te pagaron, ${amount}, cuenta para la factura nueva.`,
+    final: "Los dos documentos reciben su número y no se pueden editar ni deshacer.",
+    confirm: "Reemplazar la factura",
+    done: (number) => `${number} quedó reemplazada`,
+    by: (number) => `Reemplazada por ${number}`,
+  },
   payment: {
     title: "Registrar cobro",
     refundTitle: "Registrar reembolso",
@@ -362,11 +380,6 @@ export const es: Dictionary = {
     toRefund: (amount) => `Quedan ${amount} por reembolsar`,
     tooMuch: "Es más que el saldo",
     invalid: "Escribe un importe, por ejemplo 1250,00",
-    omitted: (number, date) => `${number} no dice que te pagaron el ${date}`,
-    omittedText:
-      "Una factura debe mostrar la fecha de un pago anticipado, y una ya emitida no se puede editar. Para corregirlo, anúlala con una nota de crédito, emite una factura nueva con esa fecha y registra allí el cobro.",
-    omittedPaid: "Primero elimina los cobros registrados en esta.",
-    correct: "Corregir la factura",
     date: "Fecha del cobro",
     refundDate: "Fecha del reembolso",
     method: "Método",
@@ -459,6 +472,8 @@ export const es: Dictionary = {
     adjustment: "parte gravada corregida por una nota de crédito",
     export: "Exportar CSV",
     openBoi: "Abrir BOi",
+    noRates: (month) => `Shoco no tiene un cálculo anterior a ${month}`,
+    noRatesText: "Los impuestos y sus tarifas eran otros. Pregunta al DIMP cuáles se aplicaban.",
     disclaimer:
       "Es un cálculo con lo que registraste en Shoco. No incluye el impuesto de importación que puedas deducir ni los festivos que mueven la fecha. Compruébalo antes de declarar.",
     csv: ["Fecha", "Número", "Cliente", "Moneda", "Importe", "Importe AWG", "Gravado AWG"],

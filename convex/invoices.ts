@@ -1,7 +1,7 @@
 import { paginationOptsValidator } from "convex/server";
 import { type Infer, v } from "convex/values";
 import { addDays, monthOf, todayInAruba } from "../shared/dates";
-import { blockers, checkDocument, omitsAdvance } from "../shared/invoice/compliance";
+import { blockers, checkDocument, misstatesAdvance } from "../shared/invoice/compliance";
 import { DOCUMENT_LABELS } from "../shared/invoice/labels";
 import { LIMITS } from "../shared/limits";
 import {
@@ -35,8 +35,9 @@ import {
   getOwned,
 } from "./lib/functions";
 import * as input from "./lib/input";
-import { addEntry, addToMonth, trackOwed } from "./lib/ledger";
+import { addEntries, addToMonth, listEntries, removeEntries, trackOwed } from "./lib/ledger";
 import { limit } from "./lib/limits";
+import { vReceived } from "./payments";
 
 export const vDraftInput = v.object({
   clientId: v.optional(v.id("clients")),
@@ -184,15 +185,14 @@ export const listByClient = companyQuery({
   },
 });
 
-/** When it was first paid, if that was before its date and the document does not say so. */
-async function omittedAdvance(ctx: CompanyQueryCtx, invoice: Doc<"invoices">) {
-  const { paidCents, creditedCents, totals } = invoice;
-  if (paidCents <= 0 || creditedCents >= totals.totalCents) return null;
+/** The day of the earliest payment that is recorded. */
+async function firstPaidOn(ctx: CompanyQueryCtx, invoiceId: Id<"invoices">) {
   const first = await ctx.db
     .query("payments")
-    .withIndex("by_invoice_date", (q) => q.eq("invoiceId", invoice._id))
+    .withIndex("by_invoice_date", (q) => q.eq("invoiceId", invoiceId))
+    .filter((q) => q.eq(q.field("kind"), "payment"))
     .first();
-  return first && omitsAdvance(invoice, first.date) ? first.date : null;
+  return first?.date ?? null;
 }
 
 export const get = companyQuery({
@@ -208,10 +208,11 @@ export const get = companyQuery({
       logo: await logoView(ctx, invoice.logo),
       clientId: invoice.clientId ?? null,
       creditOf: invoice.creditOf ?? null,
+      replacedBy: invoice.replacedBy ?? null,
       issuedAt: invoice.issuedAt ?? null,
       paidCents: invoice.paidCents,
       creditedCents: invoice.creditedCents,
-      omittedAdvance: await omittedAdvance(ctx, invoice),
+      firstPaidOn: await firstPaidOn(ctx, invoice._id),
       shareToken: invoice.shareToken ?? null,
       pdfUrl: invoice.pdfId ? await ctx.storage.getUrl(invoice.pdfId) : null,
     };
@@ -464,15 +465,17 @@ async function applyCredit(
     left.taxableCents,
     Math.max(credit.totals.taxableCents, credit.totals.totalCents - left.exemptCents),
   );
-  await addEntry(ctx, original, {
-    requestId: credit.key,
-    kind: "credit",
-    date: credit.issueDate,
-    amountCents: 0,
-    creditedCents: credit.totals.totalCents,
-    creditedTaxableCents: taxable,
-    reference: number,
-  });
+  await addEntries(ctx, original, [
+    {
+      requestId: credit.key,
+      kind: "credit",
+      date: credit.issueDate,
+      amountCents: 0,
+      creditedCents: credit.totals.totalCents,
+      creditedTaxableCents: taxable,
+      reference: number,
+    },
+  ]);
   await ctx.db.insert("events", {
     companyId: ctx.company._id,
     invoiceId: original._id,
@@ -488,84 +491,87 @@ async function applyCredit(
   };
 }
 
-/**
- * Turns a draft into a legal document: checks it, numbers it and freezes it.
- * Calling it again returns the same document, so a retry never uses a second number.
- */
+/** Turns a draft into a legal document: checks it, numbers it and freezes it. */
+async function issueDraft(ctx: CompanyMutationCtx, id: Id<"invoices">): Promise<string> {
+  const { company } = ctx;
+  const invoice = (await ctx.db.get("invoices", id)) ?? fail("notFound");
+  const original = invoice.creditOf && (await getCredited(ctx, invoice.creditOf.invoiceId));
+  const number = nextNumber(company, Boolean(original));
+  const document = { ...(await documentOf(ctx, invoice, company)), number };
+  const now = Date.now();
+  const problems = blockers(
+    checkDocument(document, {
+      today: todayInAruba(now),
+      creditedIssueDate: original?.issueDate,
+    }),
+  );
+  if (problems.length > 0) fail("incomplete", problems.map(({ code }) => code).join(","));
+
+  await takeNumber(ctx, invoice);
+  const numberKey = number.toLowerCase();
+  const taken = await ctx.db
+    .query("invoices")
+    .withIndex("by_company_number", (q) =>
+      q.eq("companyId", company._id).eq("numberKey", numberKey),
+    )
+    .first();
+  if (taken) fail("numberTaken");
+
+  const status: InvoiceStatus = original ? "issued" : "open";
+  const month = monthOf(invoice.issueDate);
+  const saleMonth = original ? monthOf(original.issueDate) : month;
+  await ctx.db.patch("invoices", id, {
+    status,
+    number,
+    numberKey,
+    saleMonth,
+    issuedAt: now,
+    issuer: document.issuer,
+    client: document.client,
+    branding: document.branding,
+    footer: document.footer,
+    logo: company.logo,
+    searchText: searchTextOf(document.client.name, document),
+  });
+
+  const florins = original
+    ? await applyCredit(ctx, invoice, original, number)
+    : {
+        awgCents: toAwg(invoice.totals.totalCents, invoice.awgRate),
+        awgTaxableCents: toAwg(invoice.totals.taxableCents, invoice.awgRate),
+      };
+  await ctx.db.patch("invoices", id, florins);
+  await addToMonth(
+    ctx,
+    company._id,
+    { month, saleMonth },
+    { invoicedCents: florins.awgCents, invoicedTaxableCents: florins.awgTaxableCents },
+  );
+  if (!original) await trackOwed(ctx, invoice);
+
+  await ctx.db.insert("events", {
+    companyId: company._id,
+    invoiceId: id,
+    userId: ctx.userId,
+    type: "issued",
+    amountCents: invoice.totals.totalCents,
+  });
+  await ctx.scheduler.runAfter(0, internal.pdf.archive, { invoiceId: id, attempt: 1 });
+  return number;
+}
+
+const vIssued = v.object({ id: v.id("invoices"), number: v.string() });
+
+/** Calling it again returns the same document, so a retry never uses a second number. */
 export const issue = companyMutation({
   args: vDraftSave,
-  returns: v.object({ id: v.id("invoices"), number: v.string() }),
+  returns: vIssued,
   handler: async (ctx, args) => {
-    const { company } = ctx;
     const existing = await findByKey(ctx, args.key);
     if (existing?.number) return { id: existing._id, number: existing.number };
-    await limit(ctx, "issue", company._id);
-
+    await limit(ctx, "issue", ctx.company._id);
     const { _id: id } = await writeDraft(ctx, args);
-    const invoice = (await ctx.db.get("invoices", id)) ?? fail("notFound");
-    const original = invoice.creditOf && (await getCredited(ctx, invoice.creditOf.invoiceId));
-    const number = nextNumber(company, Boolean(original));
-    const document = { ...(await documentOf(ctx, invoice, company)), number };
-    const now = Date.now();
-    const problems = blockers(
-      checkDocument(document, {
-        today: todayInAruba(now),
-        creditedIssueDate: original?.issueDate,
-      }),
-    );
-    if (problems.length > 0) fail("incomplete", problems.map(({ code }) => code).join(","));
-
-    await takeNumber(ctx, invoice);
-    const numberKey = number.toLowerCase();
-    const taken = await ctx.db
-      .query("invoices")
-      .withIndex("by_company_number", (q) =>
-        q.eq("companyId", company._id).eq("numberKey", numberKey),
-      )
-      .first();
-    if (taken) fail("numberTaken");
-
-    const status: InvoiceStatus = original ? "issued" : "open";
-    const month = monthOf(invoice.issueDate);
-    const saleMonth = original ? monthOf(original.issueDate) : month;
-    await ctx.db.patch("invoices", id, {
-      status,
-      number,
-      numberKey,
-      saleMonth,
-      issuedAt: now,
-      issuer: document.issuer,
-      client: document.client,
-      branding: document.branding,
-      footer: document.footer,
-      logo: company.logo,
-      searchText: searchTextOf(document.client.name, document),
-    });
-
-    const florins = original
-      ? await applyCredit(ctx, invoice, original, number)
-      : {
-          awgCents: toAwg(invoice.totals.totalCents, invoice.awgRate),
-          awgTaxableCents: toAwg(invoice.totals.taxableCents, invoice.awgRate),
-        };
-    await ctx.db.patch("invoices", id, florins);
-    await addToMonth(
-      ctx,
-      company._id,
-      { month, saleMonth },
-      { invoicedCents: florins.awgCents, invoicedTaxableCents: florins.awgTaxableCents },
-    );
-    if (!original) await trackOwed(ctx, invoice);
-
-    await ctx.db.insert("events", {
-      companyId: company._id,
-      invoiceId: id,
-      userId: ctx.userId,
-      type: "issued",
-      amountCents: invoice.totals.totalCents,
-    });
-    await ctx.scheduler.runAfter(0, internal.pdf.archive, { invoiceId: id, attempt: 1 });
-    return { id, number };
+    return { id, number: await issueDraft(ctx, id) };
   },
 });
 
@@ -639,43 +645,81 @@ export const startCredit = companyMutation({
 });
 
 /**
- * Prepares the two documents that correct an invoice that should have said that it was
- * paid in advance: the credit note that cancels it, and a new invoice with the date.
+ * Corrects an invoice that is wrong about its advance payment: a credit note cancels it
+ * and a new invoice takes its place, with everything that was paid. All of it happens
+ * or none of it does, so there is never a moment when the client owes both.
  */
-export const startReplacement = companyMutation({
+export const replace = companyMutation({
   args: {
     id: v.id("invoices"),
     creditKey: v.string(),
     invoiceKey: v.string(),
-    prepaidDate: v.string(),
+    /** Received, and not recorded yet. */
+    payment: v.optional(vReceived),
   },
-  returns: v.null(),
-  handler: async (ctx, { id, creditKey, invoiceKey, prepaidDate }) => {
+  returns: vIssued,
+  handler: async (ctx, { id, creditKey, invoiceKey, payment }) => {
+    const done = await findByKey(ctx, input.clientKey(invoiceKey));
+    if (done?.number) return { id: done._id, number: done.number };
     const source = await getCredited(ctx, id);
-    // With money on it, the payments would stay on the cancelled invoice.
-    if (source.paidCents !== 0 || source.creditedCents > 0) fail("invalidInput", "prepaidDate");
-    if (!omitsAdvance(source, prepaidDate)) fail("invalidInput", "prepaidDate");
-    if (await findByKey(ctx, input.clientKey(creditKey))) return null;
-    if (await findByKey(ctx, input.clientKey(invoiceKey))) return null;
+    // What is left of it could not be told apart from what was already corrected.
+    if (source.creditedCents > 0) fail("creditTooLarge");
+    await limit(ctx, "issue", ctx.company._id);
+
     const today = todayInAruba(Date.now());
+    const received = payment && {
+      ...input.payment(payment, { today, left: balance(source) }),
+      kind: "payment" as const,
+    };
+    const recorded = await listEntries(ctx, source._id);
+    const paidOn = [...recorded, ...(received ? [received] : [])].map(({ date }) => date).sort()[0];
+    if (!paidOn || !misstatesAdvance(source, paidOn)) fail("invalidInput", "payment");
+
+    await removeEntries(ctx, source, recorded);
     const dates = { issueDate: today, supplyDate: source.supplyDate };
-    await copyLines(ctx, source, {
-      key: creditKey,
+    const creditId = await copyLines(ctx, source, {
+      key: input.clientKey(creditKey),
       kind: "credit",
       ...dates,
-      creditReason: DOCUMENT_LABELS[source.language].advanceMissing,
+      creditReason: DOCUMENT_LABELS[source.language].advanceCorrected,
       ...fromCredited(source),
     });
-    await copyLines(ctx, source, {
+    await issueDraft(ctx, creditId);
+    const newId = await copyLines(ctx, source, {
       key: invoiceKey,
       kind: "invoice",
       ...dates,
+      client: source.client,
       dueDate: source.dueDate && source.dueDate < today ? today : source.dueDate,
-      prepaidDate,
+      prepaidDate: paidOn < today ? paidOn : undefined,
       reference: source.reference,
       notes: source.notes,
     });
-    return null;
+    const number = await issueDraft(ctx, newId);
+
+    const replacement = (await ctx.db.get("invoices", newId)) ?? fail("notFound");
+    const moved = recorded.map(({ requestId, kind, date, amountCents, method, reference }) => ({
+      requestId,
+      kind,
+      date,
+      amountCents,
+      method,
+      reference,
+    }));
+    const entries = received ? [...moved, received] : moved;
+    await addEntries(ctx, replacement, entries);
+    await ctx.db.patch("invoices", source._id, { replacedBy: { invoiceId: newId, number } });
+    const event = { companyId: ctx.company._id, userId: ctx.userId };
+    await ctx.db.insert("events", {
+      ...event,
+      invoiceId: source._id,
+      type: "replaced",
+      detail: number,
+    });
+    for (const { amountCents } of entries) {
+      await ctx.db.insert("events", { ...event, invoiceId: newId, type: "payment", amountCents });
+    }
+    return { id: newId, number };
   },
 });
 

@@ -2,7 +2,7 @@ import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { RATE_SCALE, toAwg } from "../money";
 import { accentText, contrast, onColor, WHITE } from "./color";
-import { blockers, checkDocument, omitsAdvance } from "./compliance";
+import { blockers, checkDocument, misstatesAdvance } from "./compliance";
 import { documentFacts } from "./facts";
 import { sampleDocument } from "./fixture";
 import { layoutInvoice, type Operation } from "./layout";
@@ -168,15 +168,15 @@ describe("compliance", () => {
     ]);
   });
 
-  it("notices an advance payment that the invoice does not mention", () => {
-    const invoice = { issueDate: "2026-12-10", paidCents: 0 };
-    expect(omitsAdvance(invoice, "2026-12-09")).toBe(true);
-    expect(omitsAdvance(invoice, "2026-12-10")).toBe(false);
+  it("compares the advance payment on the invoice with the first one received", () => {
+    const invoice = { issueDate: "2026-12-10" };
+    expect(misstatesAdvance(invoice, "2026-12-09")).toBe(true);
+    expect(misstatesAdvance(invoice, "2026-12-10")).toBe(false);
     const declared = { ...invoice, prepaidDate: "2026-12-01" };
-    expect(omitsAdvance(declared, "2026-12-01")).toBe(false);
-    expect(omitsAdvance(declared, "2026-12-09")).toBe(true);
-    // The document has room for one date.
-    expect(omitsAdvance({ ...declared, paidCents: 100 }, "2026-12-09")).toBe(false);
+    expect(misstatesAdvance(declared, "2026-12-01")).toBe(false);
+    expect(misstatesAdvance(declared, "2026-12-09")).toBe(true);
+    // It says that there was an advance, and there was none.
+    expect(misstatesAdvance(declared, "2026-12-15")).toBe(true);
   });
 
   it("warns about invoices sent after the 15th of the next month", () => {

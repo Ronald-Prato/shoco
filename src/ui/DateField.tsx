@@ -7,8 +7,9 @@ import { color } from "./theme";
 import { control } from "./webControl";
 
 /**
- * Passes on a real date at once, and anything else only when the person leaves the
- * field: typing the year 2026 goes through the years 2, 20 and 202.
+ * Passes on a real date at once. While a person types anything else it is unfinished,
+ * and only once they leave the field is it wrong: typing the year 2026 goes through
+ * the years 2, 20 and 202.
  */
 export function DateField({
   id,
@@ -23,8 +24,19 @@ export function DateField({
 }: DateFieldProps) {
   const { t } = useI18n();
   const [typing, setTyping] = useState<string | null>(null);
+  const read = (target: HTMLInputElement) => {
+    if (isIsoDate(target.value)) {
+      setTyping(null);
+      if (target.value !== value) onChange(target.value);
+      return;
+    }
+    setTyping(target.value);
+    // Half a date looks empty to the page: only the browser knows that it is there.
+    const next = target.value || target.validity.badInput ? UNFINISHED_DATE : "";
+    if (next !== value) onChange(next);
+  };
   const unfinished = value === UNFINISHED_DATE;
-  const problem = unfinished ? t.common.unfinishedDate : error;
+  const problem = typing !== null ? undefined : unfinished ? t.common.unfinishedDate : error;
   return (
     <FieldFrame id={id} label={label} hint={hint} error={problem} optional={optional}>
       {({ inputId, describedBy }) => (
@@ -38,13 +50,10 @@ export function DateField({
           min={min}
           // Without it, browsers take years of six digits.
           max={max}
-          onChange={({ target }) => {
-            const ready = isIsoDate(target.value);
-            setTyping(ready ? null : target.value);
-            if (ready) onChange(target.value);
-          }}
+          onChange={({ target }) => read(target)}
+          // The first keys of a date change nothing that the browser tells about.
+          onKeyUp={({ currentTarget }) => read(currentTarget)}
           onBlur={({ target }) => {
-            // Half a date looks empty to the page: only the browser knows that it is there.
             const left = target.validity.badInput ? UNFINISHED_DATE : target.value;
             setTyping(null);
             if (left !== value) onChange(left);

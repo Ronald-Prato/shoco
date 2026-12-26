@@ -11,6 +11,7 @@ import { useI18n } from "@/i18n";
 import { Button } from "@/ui/Button";
 import { Checkbox, Segmented } from "@/ui/Choice";
 import { DateField } from "@/ui/DateField";
+import { UNFINISHED_DATE } from "@/ui/DateField.types";
 import { TextField } from "@/ui/Field";
 import { Notice } from "@/ui/Feedback";
 import { Icon } from "@/ui/Icon";
@@ -78,10 +79,14 @@ export function EditorFields({
     id: controlId(field),
     error: problems.find((problem) => problem.field === field)?.text,
   });
+  // Until another one is complete, the last date still counts for the ones next to it.
+  const [lastIssueDate, setLastIssueDate] = useState(form.issueDate);
+  const issueDate = form.issueDate === UNFINISHED_DATE ? lastIssueDate : form.issueDate;
   // Moving the invoice date keeps the days the customer has to pay.
   const setIssueDate = (issueDate: string) => {
-    const dates = [form.issueDate, form.dueDate, issueDate];
-    const days = dates.every(isIsoDate) ? daysBetween(form.issueDate, form.dueDate) : null;
+    const dates = [lastIssueDate, form.dueDate, issueDate];
+    const days = dates.every(isIsoDate) ? daysBetween(lastIssueDate, form.dueDate) : null;
+    if (isIsoDate(issueDate)) setLastIssueDate(issueDate);
     onChange((before) => ({
       ...before,
       issueDate,
@@ -120,17 +125,17 @@ export function EditorFields({
               <DateField
                 label={e.dueDate}
                 value={form.dueDate}
-                min={form.issueDate}
+                min={issueDate}
                 onChange={set("dueDate")}
                 {...at("dueDate")}
               />
             </Column>
           )}
         </Row>
-        {isCredit || !isIsoDate(form.issueDate) ? null : (
+        {isCredit || !isIsoDate(issueDate) ? null : (
           <View role="group" aria-label={e.termsLabel} style={styles.chips}>
             {DUE_IN_DAYS.map((days) => {
-              const date = addDays(form.issueDate, days);
+              const date = addDays(issueDate, days);
               const selected = date === form.dueDate;
               return (
                 <Pressable
@@ -166,7 +171,7 @@ export function EditorFields({
               label={e.prepaidDate}
               hint={e.prepaidHint}
               value={form.prepaidDate}
-              max={form.issueDate || undefined}
+              max={issueDate || undefined}
               onChange={set("prepaidDate")}
               {...at("prepaidDate")}
             />

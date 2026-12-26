@@ -4,7 +4,13 @@ import { isIsoDate } from "../../shared/dates";
 import { isEmail, isPersoonsnummer } from "../../shared/identity";
 import { isHexColor } from "../../shared/invoice/color";
 import { LIMITS } from "../../shared/limits";
-import type { Branding, ClientSnapshot, Issuer, Line } from "../../shared/invoice/model";
+import type {
+  Branding,
+  ClientSnapshot,
+  Issuer,
+  Line,
+  PaymentMethod,
+} from "../../shared/invoice/model";
 import { isBlank, unprintable } from "../../shared/invoice/text";
 import { isPrefix, withinLimit } from "../../shared/invoice/totals";
 import { BPS_SCALE, MAX_CENTS, QUANTITY_SCALE } from "../../shared/money";
@@ -122,6 +128,29 @@ export function lines(value: Line[]): Line[] {
 
 export function discount(value: number): number {
   return integer(value, "discount", 0, BPS_SCALE);
+}
+
+/** Money that came or went, up to today and to what is `left` to settle. */
+export function payment(
+  value: {
+    requestId: string;
+    amountCents: number;
+    date: string;
+    method: PaymentMethod;
+    reference?: string;
+  },
+  { today, left }: { today: string; left: number },
+) {
+  const amountCents = integer(value.amountCents, "amount", 1, MAX_CENTS);
+  if (date(value.date, "date") > today) fail("invalidInput", "date");
+  if (amountCents > left) fail("paymentTooLarge");
+  return {
+    requestId: clientKey(value.requestId),
+    amountCents,
+    date: value.date,
+    method: value.method,
+    reference: optional(value.reference, "reference", LIMITS.reference),
+  };
 }
 
 /** Between 1 and 5 florins to the dollar, in ten-thousandths. */

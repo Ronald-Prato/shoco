@@ -615,7 +615,7 @@ describe("the taxable part of what was collected", () => {
     const { id } = await issue(user, clientId, { issueDate: "2026-11-02" });
     await pay(user, id, 50_000, { date: "2026-11-05" });
     await pay(user, id, 50_000);
-    expect((await december(user)).tax.total).toBe(0);
+    expect((await december(user)).tax?.total).toBe(0);
 
     // From this month on: November stays exempt.
     await setRegime("standard", "now");
@@ -625,7 +625,7 @@ describe("the taxable part of what was collected", () => {
     expect(await november()).toMatchObject({ regime: "small", tax: { total: 0 } });
     // For every month: it was never exempt.
     await setRegime("standard", "always");
-    expect((await november()).tax.total).toBe(2_100);
+    expect((await november()).tax?.total).toBe(2_100);
   });
 });
 
@@ -856,44 +856,85 @@ describe("credit notes", () => {
     await expect(issue(user, clientId, { creditOf: note.id })).rejects.toThrow("notIssued");
   });
 
-  it("replaces an invoice that did not mention an advance payment", async () => {
+  it("replaces an invoice that is wrong about its advance payment, all at once", async () => {
     const { user, clientId } = await business(backend());
     const { id } = await issue(user, clientId, { reference: "PO-7", supplyDate: "2026-11-28" });
-    await pay(user, id, 30_000, { date: "2026-11-20" });
-    const omitted = async () => (await user.query(api.invoices.get, { id }))?.omittedAdvance;
-    expect(await omitted()).toBe("2026-11-20");
-    const [creditKey, invoiceKey] = [key(), key()];
-    const replace = (prepaidDate: string) =>
-      user.mutation(api.invoices.startReplacement, { id, creditKey, invoiceKey, prepaidDate });
-    // Its money would stay behind.
-    await expect(replace("2026-11-20")).rejects.toThrow("prepaidDate");
-    const [payment] = await paymentsOf(user, id);
-    await user.mutation(api.payments.remove, { id: payment!._id });
-    expect(await omitted()).toBeNull();
-    await expect(replace("2026-12-01")).rejects.toThrow("prepaidDate");
-    await replace("2026-11-20");
-    await replace("2026-11-20");
+    await pay(user, id, 30_000, { date: "2026-11-25", reference: "Deposit" });
+    expect(await user.query(api.invoices.get, { id })).toMatchObject({ firstPaidOn: "2026-11-25" });
+    const before = await overview(user);
+    const keys = { creditKey: key(), invoiceKey: key() };
+    const payment = (amountCents: number) => ({
+      requestId: key(),
+      amountCents,
+      date: "2026-11-20",
+      method: "cash" as const,
+    });
+    const replace = (amountCents: number) =>
+      user.mutation(api.invoices.replace, { id, ...keys, payment: payment(amountCents) });
+    // Refused as a whole: nothing of it is left behind.
+    await expect(replace(70_001)).rejects.toThrow("paymentTooLarge");
+    expect(await user.query(api.invoices.get, { id })).toMatchObject({
+      status: "open",
+      creditedCents: 0,
+    });
+    const made = await replace(20_000);
+    expect(made.number).toBe("INV-00002");
+    expect(await replace(20_000)).toEqual(made);
 
-    for (const draftKey of [creditKey, invoiceKey]) {
-      const { input, version } = (await user.query(api.invoices.draft, { key: draftKey }))!;
-      await user.mutation(api.invoices.issue, { key: draftKey, base: version, draft: input });
-    }
     expect(await user.query(api.invoices.get, { id })).toMatchObject({
       status: "credited",
       balanceCents: 0,
+      paidCents: 0,
+      firstPaidOn: null,
+      replacedBy: { invoiceId: made.id, number: "INV-00002" },
     });
-    const { page } = await user.query(api.invoices.list, {
-      search: "INV-00002",
+    expect(await user.query(api.invoices.get, { id: made.id })).toMatchObject({
+      status: "open",
+      paidCents: 50_000,
+      balanceCents: 50_000,
+      firstPaidOn: "2026-11-20",
+      document: {
+        issueDate: "2026-12-20",
+        supplyDate: "2026-11-28",
+        dueDate: "2026-12-20",
+        prepaidDate: "2026-11-20",
+        reference: "PO-7",
+        client: CLIENT,
+      },
+    });
+    expect(await paymentsOf(user, made.id)).toMatchObject([
+      { date: "2026-11-25", amountCents: 30_000, reference: "Deposit" },
+      { date: "2026-11-20", amountCents: 20_000, method: "cash" },
+    ]);
+    const { page: credits } = await user.query(api.invoices.listCredits, {
+      id,
       paginationOpts: FIRST_PAGE,
     });
-    const replacement = await user.query(api.invoices.get, { id: page[0]!._id });
-    expect(replacement?.document).toMatchObject({
-      prepaidDate: "2026-11-20",
-      supplyDate: "2026-11-28",
-      reference: "PO-7",
-    });
-    await pay(user, page[0]!._id, 30_000, { date: "2026-11-20" });
-    expect((await user.query(api.invoices.get, { id: page[0]!._id }))?.omittedAdvance).toBeNull();
+    expect(credits).toMatchObject([{ number: "CN-00001", totalCents: 100_000 }]);
+    // The client owes what is left, once, and what was collected is where it was.
+    expect(before.outstandingCents).toBe(70_000);
+    expect(await overview(user)).toMatchObject({ outstandingCents: 50_000, openCount: 1 });
+    const november = await user.query(api.reports.month, { month: "2026-11" });
+    expect(november).toMatchObject({ collectedCents: 50_000, taxableCents: 30_000 });
+    // Nothing is wrong with it any more, and nothing is left of the first one.
+    for (const again of [id, made.id]) {
+      const next = { id: again, creditKey: key(), invoiceKey: key() };
+      await expect(user.mutation(api.invoices.replace, next)).rejects.toThrow();
+    }
+  });
+
+  it("takes away an advance payment that never happened", async () => {
+    const { user, clientId } = await business(backend());
+    const { id } = await issue(user, clientId, { prepaidDate: "2026-11-20" });
+    const replace = () =>
+      user.mutation(api.invoices.replace, { id, creditKey: key(), invoiceKey: key() });
+    // Until something is paid, nobody knows that it is wrong.
+    await expect(replace()).rejects.toThrow("payment");
+    await pay(user, id, 100_000, { date: "2026-12-20" });
+    const made = await replace();
+    const replacement = await user.query(api.invoices.get, { id: made.id });
+    expect(replacement).toMatchObject({ status: "paid", balanceCents: 0 });
+    expect(replacement?.document.prepaidDate).toBeUndefined();
   });
 
   it("refunds a paid invoice and never credits more than was charged", async () => {

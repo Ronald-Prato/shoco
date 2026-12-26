@@ -13,7 +13,7 @@ export type DocumentLabels = {
   creditOf: string;
   creditReason: string;
   /** The reason of the credit note of an invoice that did not mention an advance payment. */
-  advanceMissing: string;
+  advanceCorrected: string;
   from: string;
   billTo: string;
   taxId: string;
@@ -46,7 +46,7 @@ export const DOCUMENT_LABELS: Record<DocumentLanguage, DocumentLabels> = {
     reference: "Reference",
     creditOf: "Corrects invoice",
     creditReason: "Reason",
-    advanceMissing: "Replaced by an invoice with the date of the advance payment",
+    advanceCorrected: "Replaced by an invoice that corrects the advance payment",
     from: "From",
     billTo: "Bill to",
     taxId: "Tax ID",
@@ -77,7 +77,7 @@ export const DOCUMENT_LABELS: Record<DocumentLanguage, DocumentLabels> = {
     reference: "Referentie",
     creditOf: "Correctie op factuur",
     creditReason: "Reden",
-    advanceMissing: "Vervangen door een factuur met de datum van de vooruitbetaling",
+    advanceCorrected: "Vervangen door een factuur met de juiste vooruitbetaling",
     from: "Van",
     billTo: "Factuur aan",
     taxId: "Fiscaal nummer",
@@ -108,7 +108,7 @@ export const DOCUMENT_LABELS: Record<DocumentLanguage, DocumentLabels> = {
     reference: "Referencia",
     creditOf: "Ta corigi factura",
     creditReason: "Motibo",
-    advanceMissing: "Remplasa pa un factura cu e fecha di e pago adelanta",
+    advanceCorrected: "Remplasa pa un factura cu ta corigi e pago adelanta",
     from: "Di",
     billTo: "Factura pa",
     taxId: "Number fiscal",

@@ -15,7 +15,7 @@ import {
   toAwg,
   toInput,
 } from "./money";
-import { taxOnTurnover } from "./tax";
+import { ratesForMonth, taxOnTurnover } from "./tax";
 
 describe("email", () => {
   it.each(["ap@example.com", "a.b+c@mail.example.co", "josé@peña.aw", "o'neil@a-b.example"])(
@@ -135,7 +135,14 @@ describe("tax", () => {
     });
   });
 
+  it("keeps the rates of every month, and guesses none", () => {
+    expect(taxOnTurnover(80_000, "2022-12", "standard")?.total).toBe(4_800);
+    expect(taxOnTurnover(80_000, "2023-01", "standard")?.total).toBe(5_600);
+    expect(ratesForMonth("2018-07")).toMatchObject({ bbo: 150, bavp: 150, bazv: 300 });
+    expect(taxOnTurnover(80_000, "2018-06", "standard")).toBeNull();
+  });
+
   it("charges nothing under the small business exemption", () => {
-    expect(taxOnTurnover(80_000, "2026-12", "small").total).toBe(0);
+    expect(taxOnTurnover(80_000, "2026-12", "small")?.total).toBe(0);
   });
 });
