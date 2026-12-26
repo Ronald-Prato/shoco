@@ -25,7 +25,7 @@ export function useVoiceNote({
 }: {
   /** What is on the paper when the note is sent. */
   sale: () => Sale;
-  onHeard: (changes: NoteChanges, transcript: string) => void;
+  onHeard: (changes: NoteChanges) => void;
 }): VoiceNote {
   const { t } = useI18n();
   const { notify, reportError } = useToast();
@@ -88,7 +88,7 @@ export function useVoiceNote({
       const { transcript, changes } = await listen({ ...note, sale: sale() });
       if (turn.current !== mine) return;
       setPhase("off");
-      if (changes) onHeard(changes, transcript);
+      if (changes) onHeard(changes);
       else notify(transcript ? t.voice.nothing(transcript) : t.voice.silence, "error");
     } catch (error) {
       if (turn.current === mine) fail(error);
