@@ -483,6 +483,8 @@ export const flows = {
     await page.getByRole("radio", { name: "Details" }).click();
     assert.equal(await field(page, "Reference").inputValue(), "PO-77");
     await page.setViewportSize(DESKTOP);
+    // The wide layout has other inputs: what is typed before they appear is lost.
+    await page.getByRole("radio", { name: "Preview" }).waitFor({ state: "detached" });
     await field(page, "Price, line 2").fill("0");
     await issue(page);
     await page.getByText("USD 200.00").first().waitFor();
