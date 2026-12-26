@@ -171,7 +171,6 @@ export default defineSchema({
   })
     .index("by_company", ["companyId"])
     .index("by_company_key", ["companyId", "key"])
-    .index("by_company_issued", ["companyId", "issuedAt"])
     .index("by_company_number", ["companyId", "numberKey"])
     .index("by_company_status_due", ["companyId", "status", "dueDate"])
     .index("by_company_issue_date", ["companyId", "issueDate"])
