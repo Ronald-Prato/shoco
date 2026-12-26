@@ -7,10 +7,12 @@ import { AccountSettings } from "./AccountSettings";
 import { BusinessSettings } from "./BusinessSettings";
 import { DesignSettings } from "./DesignSettings";
 import { InvoicingSettings } from "./InvoicingSettings";
+import { ReceiptSettings } from "./ReceiptSettings";
 import { TaxSettings } from "./TaxSettings";
 
 const SECTIONS = {
   business: BusinessSettings,
+  receipts: ReceiptSettings,
   design: DesignSettings,
   invoicing: InvoicingSettings,
   taxes: TaxSettings,
@@ -18,6 +20,8 @@ const SECTIONS = {
 } satisfies Record<string, ComponentType>;
 type SectionName = keyof typeof SECTIONS;
 const NAMES = Object.keys(SECTIONS) as SectionName[];
+/** The others are for invoicing, which is put away for now. */
+const LISTED: readonly SectionName[] = ["business", "receipts", "account"];
 
 export function SettingsScreen() {
   const { t } = useI18n();
@@ -28,7 +32,7 @@ export function SettingsScreen() {
     <Page title={t.settings.title}>
       <SectionLinks
         label={t.settings.title}
-        sections={NAMES.map((name) => ({
+        sections={LISTED.map((name) => ({
           label: t.settings.sections[name],
           href: { pathname: "/settings", params: { section: name } },
           current: name === section,

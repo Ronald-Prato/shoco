@@ -49,7 +49,7 @@ type CompanyScope = { userId: Id<"users">; company: Doc<"companies"> };
 export type CompanyQueryCtx = QueryCtx & CompanyScope;
 export type CompanyMutationCtx = MutationCtx & CompanyScope;
 
-type OwnedTable = "clients" | "items" | "invoices" | "payments";
+type OwnedTable = "clients" | "items" | "invoices" | "payments" | "receipts";
 
 /** Loads a row of the caller's company. Rows of other companies look like missing ones. */
 export async function getOwned<Table extends OwnedTable>(

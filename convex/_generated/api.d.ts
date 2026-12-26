@@ -25,6 +25,7 @@ import type * as lib_ledger from "../lib/ledger.js";
 import type * as lib_limits from "../lib/limits.js";
 import type * as payments from "../payments.js";
 import type * as pdf from "../pdf.js";
+import type * as receipts from "../receipts.js";
 import type * as reports from "../reports.js";
 import type * as sharedInvoices from "../sharedInvoices.js";
 import type * as users from "../users.js";
@@ -53,6 +54,7 @@ declare const fullApi: ApiFromModules<{
   "lib/limits": typeof lib_limits;
   payments: typeof payments;
   pdf: typeof pdf;
+  receipts: typeof receipts;
   reports: typeof reports;
   sharedInvoices: typeof sharedInvoices;
   users: typeof users;

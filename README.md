@@ -1,8 +1,10 @@
 # Shoco
 
-Invoicing for businesses in Aruba. Write an invoice, have it checked against the
-Aruban rules, issue it with a consecutive number, and share a PDF with your own
-design. Shoco also tracks payments and estimates the monthly BBO, BAVP and BAZV.
+Receipts for businesses in Aruba. Type what you sold right on the paper, and the
+receipt gets a consecutive number and a QR code the customer opens on a phone.
+
+Shoco also writes invoices, tracks payments and estimates the monthly BBO, BAVP and
+BAZV. That part is put away for now: see "Receipts first" below.
 
 The shoco is Aruba's burrowing owl.
 
@@ -27,15 +29,16 @@ bunx convex env set SITE_URL http://localhost:8081,https://<your-domain>
 
 To try everything without accounts or Google, `node e2e/stack.mjs` starts a local
 backend and the production build at http://localhost:4173, with a test sign-in.
+`E2E_PORT` and `E2E_CONVEX_PORT` move it to other ports.
 
 ## Check it
 
-| Command             | What it does                                        |
-| ------------------- | --------------------------------------------------- |
-| `bun run typecheck` | Types of the app and of the backend                 |
-| `bun run lint`      | ESLint, with no warnings allowed                    |
-| `bun run test`      | Money, tax, layout, PDF and backend rules           |
-| `bun run test:e2e`  | Six real journeys in Chrome against a local backend |
+| Command             | What it does                                    |
+| ------------------- | ----------------------------------------------- |
+| `bun run typecheck` | Types of the app and of the backend             |
+| `bun run lint`      | ESLint, with no warnings allowed                |
+| `bun run test`      | Money, tax, layout, PDF and backend rules       |
+| `bun run test:e2e`  | Real journeys in Chrome against a local backend |
 
 ## Where things are
 
@@ -51,6 +54,13 @@ backend and the production build at http://localhost:4173, with a test sign-in.
 
 ## Decisions worth knowing
 
+- **Receipts first.** The menu leads to receipts, items and settings. Invoices, clients and
+  taxes keep working at their addresses (`/home`, `/invoices`, `/clients`, `/taxes`), as do
+  their settings (`/settings?section=design`, `invoicing` and `taxes`), but nothing links to
+  them. To bring them back, list them in `Shell.tsx` and `SettingsScreen.tsx`.
+- **A receipt is made once.** It copies the details of the business and takes the next number
+  in one transaction. It can be voided, never edited or deleted. Receipts are not part of the
+  tax estimate, which is still made from invoices only.
 - **One layout for the preview and the PDF.** `layoutInvoice` turns a document into
   drawing operations. The preview draws them as SVG and `renderInvoicePdf` as PDF, so
   they cannot differ.

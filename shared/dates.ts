@@ -22,9 +22,16 @@ export function isIsoMonth(value: string): boolean {
   return /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 }
 
-/** Today in Aruba (UTC-4 all year). */
+/** Aruba is at UTC-4 all year. */
+const clockInAruba = (now: number) => new Date(now - 4 * 60 * 60 * 1000).toISOString();
+
 export function todayInAruba(now: number): string {
-  return new Date(now - 4 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return clockInAruba(now).slice(0, 10);
+}
+
+/** Hours and minutes, as in 14:05. */
+export function timeInAruba(now: number): string {
+  return clockInAruba(now).slice(11, 16);
 }
 
 /** The date has to be a valid one. */

@@ -32,6 +32,9 @@ export const font = {
   serifRegular: "SourceSerif-Regular",
   serifMedium: "SourceSerif-Medium",
   serifBold: "SourceSerif-SemiBold",
+  monoRegular: "JetBrainsMono-Regular",
+  monoMedium: "JetBrainsMono-Medium",
+  monoBold: "JetBrainsMono-Bold",
 } as const;
 
 export const type = StyleSheet.create({

@@ -12,6 +12,7 @@ import type {
   PaymentMethod,
 } from "../../shared/invoice/model";
 import { isBlank, unprintable } from "../../shared/invoice/text";
+import type { ReceiptLine } from "../../shared/receipt/model";
 import { isPrefix, withinLimit } from "../../shared/invoice/totals";
 import { BPS_SCALE, MAX_CENTS, QUANTITY_SCALE } from "../../shared/money";
 import { fail } from "./errors";
@@ -124,6 +125,16 @@ export function lines(value: Line[]): Line[] {
   }));
   if (!withinLimit(lines)) fail("totalTooLarge");
   return lines;
+}
+
+/** Nothing can be corrected later, so every line has to be complete. */
+export function receiptLines(value: ReceiptLine[]): ReceiptLine[] {
+  if (value.length === 0 || value.length > LIMITS.lines) fail("invalidInput", "lines");
+  return value.map((line) => ({
+    description: required(line.description, "description", LIMITS.description),
+    quantityMilli: integer(line.quantityMilli, "quantity", 1, 1_000_000 * QUANTITY_SCALE),
+    unitPriceCents: integer(line.unitPriceCents, "unitPrice", 0, MAX_CENTS),
+  }));
 }
 
 export function discount(value: number): number {

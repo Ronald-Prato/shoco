@@ -13,6 +13,7 @@ import {
   vTaxRegime,
   vTotals,
 } from "../shared/invoice/model";
+import { vReceiptLine } from "../shared/receipt/model";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
@@ -82,6 +83,8 @@ export default defineSchema({
     /** Consecutive numbering, as article 48(4)(a) requires. Moves only when a document is issued. */
     nextInvoice: v.number(),
     nextCredit: v.number(),
+    /** Businesses from before there were receipts do not have it: they start at 1. */
+    nextReceipt: v.optional(v.number()),
     lastInvoiceDate: v.optional(v.string()),
     lastCreditDate: v.optional(v.string()),
   }).index("by_owner", ["ownerId"]),
@@ -183,6 +186,28 @@ export default defineSchema({
       searchField: "searchText",
       filterFields: ["companyId", "status"],
     }),
+
+  /** Sales paid on the spot. Everything printed on them is frozen from the start. */
+  receipts: defineTable({
+    companyId: v.id("companies"),
+    /** Made by the client, so a retried request makes one receipt. */
+    key: v.string(),
+    number: v.string(),
+    issuedAt: v.number(),
+    currency: vCurrency,
+    language: vDocumentLanguage,
+    method: vPaymentMethod,
+    lines: v.array(vReceiptLine),
+    totalCents: v.number(),
+    issuer: vIssuer,
+    footer: v.optional(v.string()),
+    /** Of the page behind the QR code. Gone once it is turned off. */
+    shareToken: v.optional(v.string()),
+    voidedAt: v.optional(v.number()),
+  })
+    .index("by_company", ["companyId"])
+    .index("by_company_key", ["companyId", "key"])
+    .index("by_share_token", ["shareToken"]),
 
   /** Everything that changed what an invoice collected, credit notes included. */
   payments: defineTable({

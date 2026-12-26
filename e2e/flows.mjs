@@ -29,6 +29,124 @@ const LOGO = Buffer.from(
 );
 
 export const flows = {
+  async "makes a receipt that the customer opens with the QR code"({ browser, page }) {
+    await page.setViewportSize(PHONE);
+    await signIn(page);
+    await setUpBusiness(page);
+    // Invoicing is put away: nothing in the menu leads to it.
+    const menu = page.getByRole("navigation", { name: "Main menu" });
+    assert.deepEqual(await menu.getByRole("link").allInnerTexts(), [
+      "Receipts",
+      "Items",
+      "Settings",
+      "",
+    ]);
+    await menu.getByRole("link", { name: "New receipt" }).click();
+
+    // What is missing gets the focus.
+    await button(page, /^Make receipt/).click();
+    await page.getByText("Complete the highlighted fields").waitFor();
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute("aria-label") === "Description, line 1",
+    );
+    // From one blank to the next, and to another line, without leaving the keyboard.
+    await page.keyboard.type("Pan bati");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("3,50");
+    await field(page, "Qty, line 1").fill("2");
+    await field(page, "Price, line 1").press("Enter");
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute("aria-label") === "Description, line 2",
+    );
+    await fillLine(page, 2, "Batido di mango", "1.5", "7");
+    await page.getByRole("radio", { name: "Card" }).click();
+    // On leaving a number, it shows how it was read.
+    assert.equal(await field(page, "Price, line 1").inputValue(), "3.50");
+    assert.equal(await field(page, "Price, line 2").inputValue(), "7.00");
+    // Half a sale survives a reload, and says the same in another language.
+    await page.evaluate(() => localStorage.setItem("shoco.locale", "es"));
+    await page.reload();
+    assert.equal(await field(page, "Cant., línea 2").inputValue(), "1,5");
+    await page.evaluate(() => localStorage.setItem("shoco.locale", "en"));
+    await page.reload();
+    assert.equal(await field(page, "Description, line 2").inputValue(), "Batido di mango");
+    await button(page, "Make receipt · AWG 17.50").click();
+
+    await page.getByRole("heading", { name: "R-00001", level: 1 }).waitFor();
+    const paper = page.getByRole("region", { name: "Preview of R-00001" });
+    for (const text of ["CUNUCU STUDIO VBA", "RECEIPT: R-00001", "CARD", "AWG 17.50"]) {
+      await paper.getByText(text, { exact: true }).waitFor();
+    }
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    assert.ok(overflow <= 0, `The page is ${overflow}px too wide`);
+    const pdf = await downloadFrom(page, () => button(page, "PDF").click());
+    assert.equal(pdf.name, "R-00001.pdf");
+    assert.equal((await PDFDocument.load(pdf.bytes)).getPageCount(), 1);
+    const [chat] = await Promise.all([
+      page.context().waitForEvent("page"),
+      button(page, "WhatsApp").click(),
+    ]);
+    await chat.close();
+    await button(page, "Copy link").click();
+    await page.getByText("Link copied").waitFor();
+    const link = await page.evaluate(() => navigator.clipboard.readText());
+
+    // The customer has no account, and sees at once that it was voided.
+    const customer = await openPage(browser, PHONE);
+    await customer.page.goto(link);
+    await customer.page.getByText("AWG 17.50", { exact: true }).waitFor();
+    await button(page, "More actions").click();
+    await page.getByRole("menuitem", { name: "Void receipt" }).click();
+    await button(page.getByRole("dialog"), "Void receipt").click();
+    await customer.page.getByText("*** VOID ***").waitFor();
+    await button(page, "More actions").click();
+    await page.getByRole("menuitem", { name: "Turn off public link" }).click();
+    await customer.page.getByText("This link is not active").waitFor();
+    assert.deepEqual(customer.problems, []);
+    await customer.context.close();
+
+    // The next one is clean and has the next number.
+    await visit(page, "/receipts/new");
+    assert.equal(await field(page, "Description, line 1").inputValue(), "");
+    await fillLine(page, 1, "Coffee", "1", "4");
+    await button(page, "Make receipt · AWG 4.00").click();
+    await page.getByRole("heading", { name: "R-00002", level: 1 }).waitFor();
+    await visit(page, "/receipts");
+    await page.getByRole("link", { name: /Pan bati and 1 more.*Void/ }).waitFor();
+    await page.getByRole("link", { name: /Coffee/ }).waitFor();
+  },
+
+  async "sets up receipts and reuses saved items"({ page }) {
+    await signIn(page);
+    await setUpBusiness(page);
+    await visit(page, "/items");
+    await button(page, "New item").first().click();
+    const dialog = page.getByRole("dialog");
+    await field(dialog, "Description").fill("Keshi yena");
+    await field(dialog, "Price").fill("35.80");
+    await button(dialog, "Save").click();
+    await dialog.waitFor({ state: "detached" });
+    await visit(page, "/settings?section=receipts");
+    await page.getByRole("radio", { name: "Papiamento" }).click();
+    await page.getByRole("radio", { name: "USD" }).click();
+    await field(page, "Closing line").fill("Te aworo!");
+    await button(page, "Save").click();
+    await page.getByText("Saved", { exact: true }).waitFor();
+
+    await visit(page, "/receipts/new");
+    await button(page, "Saved items").click();
+    await page.getByRole("button", { name: /Keshi yena/ }).click();
+    // It takes the place of the empty line, in the currency of the receipt.
+    assert.equal(await field(page, "Price, line 1").inputValue(), "20.00");
+    assert.equal(await field(page, "Description, line 2").count(), 0);
+    await button(page, "Make receipt · USD 20.00").click();
+    for (const text of ["RECIBO: R-00001", "Te aworo!", "USD 20,00"]) {
+      await page.getByText(text, { exact: true }).waitFor();
+    }
+  },
+
   async "issues an invoice, shares it and gets paid"({ browser, page }) {
     await firstInvoice(page);
     await page.getByRole("heading", { name: "INV-00001", level: 1 }).waitFor();
@@ -143,7 +261,7 @@ export const flows = {
 
   async "asks a new business a few things at a time"({ page }) {
     await signIn(page);
-    const step = (number) => page.getByText(`Step ${number} of 5`, { exact: true }).waitFor();
+    const step = (number) => page.getByText(`Step ${number} of 4`, { exact: true }).waitFor();
     const focused = (label) =>
       page.waitForFunction(
         (name) => document.activeElement?.getAttribute("aria-label") === name,
@@ -198,9 +316,7 @@ export const flows = {
     await focused("I accept the terms and have read the privacy policy");
     await page.getByRole("checkbox").click();
     await button(page, "Continue").click();
-    await step(5);
-    await button(page, "Finish").click();
-    await page.getByRole("heading", { name: "Studio Ñandú", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Receipts", level: 1 }).waitFor();
     await visit(page, "/settings");
     assert.equal(await field(page, "Address").inputValue(), "Noord, Aruba");
     assert.equal(await field(page, "Email").inputValue(), "studio@example.com");
@@ -224,7 +340,7 @@ export const flows = {
     const classic = page.getByRole("radio", { name: "Classic", checked: true });
     await classic.waitFor();
     // Nothing is saved yet, so a link asks first.
-    await page.getByRole("link", { name: "Clients" }).click();
+    await page.getByRole("link", { name: "Items" }).click();
     await button(page.getByRole("dialog", { name: "Leave without saving?" }), "Cancel").click();
     await classic.waitFor();
     // So does the Back button of the browser, as many times as it is pressed.
@@ -249,8 +365,8 @@ export const flows = {
     await button(page, "Colour: #1F5FBF").waitFor();
     await button(page, "Save").click();
     await page.getByText("Saved", { exact: true }).waitFor();
-    await page.getByRole("link", { name: "Clients" }).click();
-    await page.getByRole("heading", { name: "Clients", level: 1 }).waitFor();
+    await page.getByRole("link", { name: "Items" }).click();
+    await page.getByRole("heading", { name: "Items", level: 1 }).waitFor();
     await visit(page, "/settings?section=design");
     await button(page, "Remove logo").waitFor();
     await classic.waitFor();
@@ -367,6 +483,8 @@ export const flows = {
     await page.getByRole("radio", { name: "Details" }).click();
     assert.equal(await field(page, "Reference").inputValue(), "PO-77");
     await page.setViewportSize(DESKTOP);
+    // The wide layout has other inputs: what is typed before they appear is lost.
+    await page.getByRole("radio", { name: "Preview" }).waitFor({ state: "detached" });
     await field(page, "Price, line 2").fill("0");
     await issue(page);
     await page.getByText("USD 200.00").first().waitFor();
@@ -905,9 +1023,11 @@ export const flows = {
       "data/invoices.json",
       "data/items.json",
       "data/payments.json",
+      "data/receipts.json",
       "invoices.csv",
       "payments.csv",
       "pdf/INV-00001.pdf",
+      "receipts.csv",
     ]);
     assert.match(strFromU8(files["invoices.csv"]), /INV-00001,invoice,open/);
     const [saved] = JSON.parse(strFromU8(files["data/invoices.json"]));
@@ -929,7 +1049,7 @@ export const flows = {
     await page.setViewportSize(PHONE);
     await page.goto(APP_URL);
     await button(page, "Español").click();
-    await page.getByRole("heading", { name: /Facturas para Aruba/ }).waitFor();
+    await page.getByRole("heading", { name: /Recibos para Aruba/ }).waitFor();
     // A copy of the legal texts says what it is, and that it is not final.
     for (const [path, name] of [
       ["/terms", /^shoco-terms-.*-es\.txt$/],
@@ -973,8 +1093,7 @@ export const flows = {
     await button(page, "English").click();
     await visit(page, "/home");
     await page.getByText("AWG 2,150.00").first().waitFor();
-    await button(page, "Menu").click();
-    await page.getByRole("menuitem", { name: "Taxes" }).click();
+    await visit(page, "/taxes");
     await page.getByRole("heading", { name: "Taxes" }).waitFor();
     // The document can be read without enlarging the page.
     await visit(page, "/invoices");

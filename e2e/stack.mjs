@@ -4,6 +4,8 @@
  *
  *   node e2e/stack.mjs          keeps it running, to click through by hand
  *   node e2e/stack.mjs --keep   the same, without rebuilding the web app
+ *
+ * With E2E_PORT and E2E_CONVEX_PORT, two copies of the project can run at the same time.
  */
 import { spawn } from "node:child_process";
 import { cp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
@@ -15,7 +17,9 @@ const ROOT = resolve(import.meta.dirname, "..");
 const WORK = join(ROOT, ".e2e");
 const BACKEND = join(WORK, "backend");
 const DIST = join(WORK, "dist");
-const PORT = 4173;
+const PORT = Number(process.env.E2E_PORT ?? 4173);
+/** The next one serves HTTP actions. */
+const CONVEX_PORT = Number(process.env.E2E_CONVEX_PORT ?? 3210);
 export const APP_URL = `http://localhost:${PORT}`;
 const CONVEX = join(ROOT, "node_modules/.bin/convex");
 
@@ -52,7 +56,9 @@ async function startBackend() {
   await cp(join(ROOT, "package.json"), join(BACKEND, "package.json"));
   await symlink(join(ROOT, "node_modules"), join(BACKEND, "node_modules"));
   const env = { ...process.env, CONVEX_AGENT_MODE: "anonymous" };
-  const child = spawn(CONVEX, ["dev", "--typecheck", "disable", "--tail-logs", "disable"], {
+  const ports = ["--local-cloud-port", CONVEX_PORT, "--local-site-port", CONVEX_PORT + 1];
+  const options = ["--typecheck", "disable", "--tail-logs", "disable", ...ports.map(String)];
+  const child = spawn(CONVEX, ["dev", ...options], {
     cwd: BACKEND,
     env,
     stdio: ["ignore", "pipe", "pipe"],
@@ -109,7 +115,7 @@ async function buildWeb() {
       cwd: ROOT,
       env: {
         ...process.env,
-        EXPO_PUBLIC_CONVEX_URL: "http://127.0.0.1:3210",
+        EXPO_PUBLIC_CONVEX_URL: `http://127.0.0.1:${CONVEX_PORT}`,
         EXPO_PUBLIC_TEST_SIGN_IN: "enabled",
       },
     },

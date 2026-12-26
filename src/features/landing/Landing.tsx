@@ -1,9 +1,7 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import { sampleDocument } from "@shared/invoice/fixture";
-import { DEFAULT_BRANDING } from "@shared/invoice/model";
-import { AccentPicker } from "@/features/company/DesignEditor";
-import { InvoicePreview } from "@/features/invoices/InvoicePreview";
+import { sampleReceipt } from "@shared/receipt/fixture";
+import { ReceiptPaper } from "@/features/receipts/ReceiptPaper";
 import { GoogleButton } from "@/features/session/GoogleButton";
 import { TestSignIn, testSignInEnabled } from "@/features/session/TestSignIn";
 import { LanguageSwitch } from "@/features/shell/LanguageSwitch";
@@ -69,22 +67,13 @@ export function Landing() {
   );
 }
 
-/** A real invoice from the real engine, to try a colour before signing in. */
+/** A real receipt from the real engine. */
 function Showcase({ wide }: { wide: boolean }) {
   const { t } = useI18n();
-  const [accent, setAccent] = useState(DEFAULT_BRANDING.accent);
-  const document = useMemo(
-    () => sampleDocument({ branding: { ...DEFAULT_BRANDING, template: "band", accent } }),
-    [accent],
-  );
+  const [document] = useState(() => sampleReceipt({ url: window.location.origin }));
   return (
     <View style={[styles.showcase, wide && styles.showcaseWide]}>
-      <View style={styles.dock}>
-        <AccentPicker value={accent} onChange={setAccent} />
-      </View>
-      <View style={[styles.sample, wide && styles.sampleWide]}>
-        <InvoicePreview document={document} logo={null} label={t.editor.preview} />
-      </View>
+      <ReceiptPaper document={document} label={t.receipts.sample} printing />
     </View>
   );
 }
@@ -118,19 +107,10 @@ const styles = StyleSheet.create({
   },
   legal: { flexDirection: "row", gap: space.xl },
   showcase: {
-    overflow: "hidden",
     backgroundColor: color.seaSoft,
     padding: space.xl,
-    gap: space.xl,
     alignItems: "center",
+    justifyContent: "center",
   },
-  showcaseWide: { flex: 1, paddingTop: space.xxl },
-  sample: { width: "100%", maxWidth: 620 },
-  sampleWide: { position: "absolute", top: 128, width: "88%" },
-  dock: {
-    padding: space.md,
-    borderRadius: radius.pill,
-    backgroundColor: color.surface,
-    boxShadow: "0 4px 16px rgba(19, 33, 30, 0.10)",
-  },
+  showcaseWide: { flex: 1 },
 });

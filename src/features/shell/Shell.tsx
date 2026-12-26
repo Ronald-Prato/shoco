@@ -8,19 +8,17 @@ import { useWide } from "@/lib/hooks";
 import { Button, type WebState } from "@/ui/Button";
 import { Icon, type IconName } from "@/ui/Icon";
 import { Logo } from "@/ui/Logo";
-import { Menu } from "@/ui/Menu";
 import { Text } from "@/ui/Text";
 import { color, radius, space } from "@/ui/theme";
 import { LanguageSwitch } from "./LanguageSwitch";
 
 type Destination = { name: keyof Dictionary["nav"]; href: Href & string; icon: IconName };
 
-const HOME: Destination = { name: "home", href: "/home", icon: "house" };
-const INVOICES: Destination = { name: "invoices", href: "/invoices", icon: "file-text" };
-const CLIENTS: Destination = { name: "clients", href: "/clients", icon: "users" };
+/** Invoicing is put away for now. Its pages still exist, but nothing leads to them. */
+const RECEIPTS: Destination = { name: "receipts", href: "/receipts", icon: "receipt" };
 const ITEMS: Destination = { name: "items", href: "/items", icon: "package" };
-const TAXES: Destination = { name: "taxes", href: "/taxes", icon: "percent" };
 const SETTINGS: Destination = { name: "settings", href: "/settings", icon: "settings" };
+const DESTINATIONS = [RECEIPTS, ITEMS, SETTINGS];
 
 export function Shell({ children }: { children: ReactNode }) {
   const wide = useWide();
@@ -48,9 +46,9 @@ function Sidebar() {
       <View style={styles.brand}>
         <Logo />
       </View>
-      <Button kind="brand" icon="plus" label={t.nav.newInvoice} href="/editor/new" stretch />
+      <Button kind="brand" icon="plus" label={t.nav.newReceipt} href="/receipts/new" stretch />
       <View role="navigation" aria-label={t.nav.main} style={styles.nav}>
-        {[HOME, INVOICES, CLIENTS, ITEMS, TAXES, SETTINGS].map(({ name, href, icon }) => {
+        {DESTINATIONS.map(({ name, href, icon }) => {
           const active = isActive(href);
           return (
             <Link key={name} href={href} asChild>
@@ -103,38 +101,16 @@ function TabBar() {
       </Link>
     );
   };
-  const rest = [ITEMS, TAXES, SETTINGS];
-  const inMenu = rest.some(({ href }) => isActive(href));
   return (
     <View role="navigation" aria-label={t.nav.main} style={styles.tabs}>
-      {tab(HOME)}
-      {tab(INVOICES)}
-      <Link href="/editor/new" asChild>
-        <Pressable role="link" aria-label={t.nav.newInvoice} style={styles.tab}>
+      {DESTINATIONS.map(tab)}
+      <Link href="/receipts/new" asChild>
+        <Pressable role="link" aria-label={t.nav.newReceipt} style={styles.tab}>
           <View style={styles.add}>
             <Icon name="plus" size={22} />
           </View>
         </Pressable>
       </Link>
-      {tab(CLIENTS)}
-      <View style={styles.tab}>
-        <Menu
-          label={t.nav.menu}
-          items={rest.map(({ name, href, icon }) => ({
-            label: t.nav[name],
-            icon,
-            href,
-          }))}
-          trigger={
-            <>
-              <Icon name="ellipsis" size={21} tint={inMenu ? color.sea : color.muted} />
-              <Text variant="label" tone={inMenu ? "sea" : "muted"} style={styles.tabText}>
-                {t.nav.menu}
-              </Text>
-            </>
-          }
-        />
-      </View>
     </View>
   );
 }

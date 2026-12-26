@@ -1,0 +1,153 @@
+import { useState } from "react";
+import { Pressable, StyleSheet, TextInput, type TextInputProps, View } from "react-native";
+import { LIMITS } from "@shared/limits";
+import { formatAmount, type NumberLocale } from "@shared/money";
+import { useI18n } from "@/i18n";
+import { Icon } from "@/ui/Icon";
+import { Text } from "@/ui/Text";
+import { color, font, space } from "@/ui/theme";
+import { amountOf, type LineField, type LineForm, tidyLine } from "./form";
+
+/** A blank to fill in on the paper. */
+function Blank({
+  invalid,
+  style,
+  onLeave,
+  ...input
+}: TextInputProps & { invalid: boolean; onLeave?: () => void }) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <TextInput
+      placeholderTextColor={color.faint}
+      autoComplete="off"
+      {...input}
+      aria-invalid={invalid}
+      onFocus={() => setFocused(true)}
+      onBlur={() => {
+        setFocused(false);
+        onLeave?.();
+      }}
+      style={[styles.blank, focused && styles.focused, invalid && styles.invalid, style]}
+    />
+  );
+}
+
+export const priceId = (line: LineForm) => `price-${line.id}`;
+
+/** One thing sold: what it is, and under it how many, at what price and how much. */
+export function PaperLine({
+  line,
+  locale,
+  position,
+  errors,
+  autoFocus,
+  onChange,
+  onRemove,
+  onNext,
+}: {
+  line: LineForm;
+  /** That the numbers are typed in. */
+  locale: NumberLocale;
+  /** From one. */
+  position: number;
+  errors: readonly LineField[];
+  autoFocus: boolean;
+  onChange: (change: Partial<LineForm>) => void;
+  /** Absent for the only line. */
+  onRemove?: () => void;
+  /** Enter in the last blank. */
+  onNext: () => void;
+}) {
+  const { t } = useI18n();
+  const r = t.receipts;
+  const amount = amountOf(line, locale);
+  // On leaving a number, it shows how it was read: 1.000 may be one or a thousand.
+  const { quantity, price } = tidyLine(line, locale);
+  const tidyQuantity = () => quantity !== line.quantity && onChange({ quantity });
+  const tidyPrice = () => price !== line.price && onChange({ price });
+  const label = (name: string) => `${name}, ${t.editor.line(position)}`;
+  return (
+    <View style={styles.line}>
+      <View style={styles.row}>
+        <Blank
+          aria-label={label(r.description)}
+          placeholder={r.descriptionPlaceholder}
+          value={line.description}
+          onChangeText={(description) => onChange({ description })}
+          onSubmitEditing={() => document.getElementById(priceId(line))?.focus()}
+          submitBehavior="submit"
+          invalid={errors.includes("description")}
+          maxLength={LIMITS.description}
+          autoFocus={autoFocus}
+          style={styles.description}
+        />
+        {onRemove ? (
+          <Pressable
+            role="button"
+            aria-label={t.editor.removeLine(position)}
+            onPress={onRemove}
+            hitSlop={8}
+            style={styles.remove}
+          >
+            <Icon name="x" size={16} tint={color.muted} />
+          </Pressable>
+        ) : null}
+      </View>
+      <View style={styles.row}>
+        <Blank
+          aria-label={label(r.quantity)}
+          value={line.quantity}
+          onChangeText={(quantity) => onChange({ quantity })}
+          onLeave={tidyQuantity}
+          invalid={errors.includes("quantity")}
+          inputMode="decimal"
+          selectTextOnFocus
+          style={styles.quantity}
+        />
+        <Text style={styles.mono}>x</Text>
+        <Blank
+          id={priceId(line)}
+          aria-label={label(r.price)}
+          placeholder={formatAmount(0, locale)}
+          value={line.price}
+          onChangeText={(price) => onChange({ price })}
+          onLeave={tidyPrice}
+          onSubmitEditing={onNext}
+          submitBehavior="submit"
+          invalid={errors.includes("price")}
+          inputMode="decimal"
+          style={styles.price}
+        />
+        <Text style={[styles.mono, styles.amount]} lines={1}>
+          {amount === null ? "-" : formatAmount(amount, locale)}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  line: { gap: space.xs },
+  row: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  mono: { fontFamily: font.monoRegular, fontSize: 15 },
+  amount: { flex: 1, textAlign: "right" },
+  blank: {
+    minWidth: 0,
+    height: 38,
+    paddingHorizontal: 6,
+    // Smaller than 16 and phones zoom in when it gets the focus.
+    fontFamily: font.monoRegular,
+    fontSize: 16,
+    color: color.ink,
+    borderBottomWidth: 1,
+    borderStyle: "dashed",
+    borderColor: color.outline,
+    outlineStyle: "none" as never,
+  },
+  focused: { borderStyle: "solid", borderColor: color.sea, backgroundColor: color.seaSoft },
+  invalid: { borderStyle: "solid", borderColor: color.danger, backgroundColor: color.dangerSoft },
+  description: { flex: 1 },
+  quantity: { width: 58, textAlign: "center" },
+  price: { width: 104, textAlign: "right" },
+  remove: { width: 32, height: 38, alignItems: "center", justifyContent: "center" },
+});

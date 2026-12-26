@@ -3,7 +3,7 @@ import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, type PDFFont, type PDFImage, rgb } from "pdf-lib";
 import { hexToRgb } from "./color";
 import { FONT_DATA } from "./fonts/data";
-import { layoutInvoice } from "./layout";
+import { type Layout, layoutInvoice } from "./layout";
 import type { InvoiceDocument } from "./model";
 import type { FontWeight } from "./text";
 
@@ -18,12 +18,8 @@ async function embedLogo(pdf: PDFDocument, bytes: Uint8Array): Promise<PDFImage>
   return bytes[0] === 0x89 ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes);
 }
 
-export async function renderInvoicePdf(
-  document: InvoiceDocument,
-  options: { logo?: Logo; createdAt: number },
-): Promise<Uint8Array> {
-  const layout = layoutInvoice(document, options.logo);
-  const pdf = await PDFDocument.create();
+/** Adds the pages of a layout, with the fonts they need. */
+export async function drawLayout(pdf: PDFDocument, layout: Layout, logo?: PDFImage) {
   pdf.registerFontkit(fontkit);
   const family = FONT_DATA[layout.font];
   const fonts: Record<FontWeight, PDFFont> = {
@@ -31,18 +27,6 @@ export async function renderInvoicePdf(
     medium: await pdf.embedFont(family.medium),
     bold: await pdf.embedFont(family.bold),
   };
-  const logo = options.logo ? await embedLogo(pdf, options.logo.bytes) : undefined;
-
-  const createdAt = new Date(options.createdAt);
-  pdf.setTitle(layout.title, { showInWindowTitleBar: true });
-  pdf.setAuthor(document.issuer.legalName);
-  pdf.setSubject(`${layout.title} · ${document.client.name}`);
-  pdf.setLanguage(document.language);
-  pdf.setProducer("Shoco");
-  pdf.setCreator("Shoco");
-  pdf.setCreationDate(createdAt);
-  pdf.setModificationDate(createdAt);
-
   for (const { operations } of layout.pages) {
     const page = pdf.addPage([layout.width, layout.height]);
     const flip = (y: number) => layout.height - y;
@@ -87,5 +71,37 @@ export async function renderInvoicePdf(
       }
     }
   }
+}
+
+export function describe(
+  pdf: PDFDocument,
+  about: { title: string; author: string; subject: string; language: string; createdAt: number },
+) {
+  const createdAt = new Date(about.createdAt);
+  pdf.setTitle(about.title, { showInWindowTitleBar: true });
+  pdf.setAuthor(about.author);
+  pdf.setSubject(about.subject);
+  pdf.setLanguage(about.language);
+  pdf.setProducer("Shoco");
+  pdf.setCreator("Shoco");
+  pdf.setCreationDate(createdAt);
+  pdf.setModificationDate(createdAt);
+}
+
+export async function renderInvoicePdf(
+  document: InvoiceDocument,
+  options: { logo?: Logo; createdAt: number },
+): Promise<Uint8Array> {
+  const layout = layoutInvoice(document, options.logo);
+  const pdf = await PDFDocument.create();
+  const logo = options.logo ? await embedLogo(pdf, options.logo.bytes) : undefined;
+  describe(pdf, {
+    title: layout.title,
+    author: document.issuer.legalName,
+    subject: `${layout.title} · ${document.client.name}`,
+    language: document.language,
+    createdAt: options.createdAt,
+  });
+  await drawLayout(pdf, layout, logo);
   return await pdf.save();
 }

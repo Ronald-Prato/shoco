@@ -1,6 +1,7 @@
 """Builds the static, Latin-only fonts shared by the app, the preview and the PDF.
 
 Usage: python scripts/build-fonts.py <HankenGrotesk[wght].ttf> <SourceSerif4[opsz,wght].ttf>
+                                     <JetBrainsMono[wght].ttf>
 Requires: pip install fonttools
 
 Emits:
@@ -14,7 +15,7 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SANS, SERIF = sys.argv[1:3]
+SANS, SERIF, MONO = sys.argv[1:4]
 # Basic Latin, Latin-1, Latin Extended-A and the punctuation people paste from Word.
 UNICODES = [*range(0x20, 0x7F), *range(0xA0, 0x180), 0x192, 0x2010, 0x2011, 0x2012, 0x2013,
             0x2014, 0x2018, 0x2019, 0x201A, 0x201C, 0x201D, 0x201E, 0x2022, 0x2026, 0x2030,
@@ -26,6 +27,9 @@ FACES = [
     ("serif", "regular", "SourceSerif-Regular", SERIF, {"wght": 400, "opsz": 14}),
     ("serif", "medium", "SourceSerif-Medium", SERIF, {"wght": 500, "opsz": 14}),
     ("serif", "bold", "SourceSerif-SemiBold", SERIF, {"wght": 650, "opsz": 14}),
+    ("mono", "regular", "JetBrainsMono-Regular", MONO, {"wght": 400}),
+    ("mono", "medium", "JetBrainsMono-Medium", MONO, {"wght": 500}),
+    ("mono", "bold", "JetBrainsMono-Bold", MONO, {"wght": 750}),
 ]
 metrics, data = {}, {}
 (ROOT / "assets/fonts").mkdir(parents=True, exist_ok=True)

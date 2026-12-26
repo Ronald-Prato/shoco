@@ -12,6 +12,9 @@ import { ToastProvider } from "@/ui/Toast";
 import hankenMedium from "../../assets/fonts/HankenGrotesk-Medium.ttf";
 import hankenRegular from "../../assets/fonts/HankenGrotesk-Regular.ttf";
 import hankenBold from "../../assets/fonts/HankenGrotesk-SemiBold.ttf";
+import monoBold from "../../assets/fonts/JetBrainsMono-Bold.ttf";
+import monoMedium from "../../assets/fonts/JetBrainsMono-Medium.ttf";
+import monoRegular from "../../assets/fonts/JetBrainsMono-Regular.ttf";
 import serifMedium from "../../assets/fonts/SourceSerif-Medium.ttf";
 import serifRegular from "../../assets/fonts/SourceSerif-Regular.ttf";
 import serifBold from "../../assets/fonts/SourceSerif-SemiBold.ttf";
@@ -24,6 +27,9 @@ export default function RootLayout() {
     [font.serifRegular]: serifRegular,
     [font.serifMedium]: serifMedium,
     [font.serifBold]: serifBold,
+    [font.monoRegular]: monoRegular,
+    [font.monoMedium]: monoMedium,
+    [font.monoBold]: monoBold,
   });
   if (!loaded && !error) return null;
   return (

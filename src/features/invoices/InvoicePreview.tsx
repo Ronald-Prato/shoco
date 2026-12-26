@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Svg, { Image, Line, Rect, Text as SvgText } from "react-native-svg";
-import { layoutInvoice, type Operation } from "@shared/invoice/layout";
+import { type Layout, layoutInvoice, type Operation, type Page } from "@shared/invoice/layout";
 import type { InvoiceDocument } from "@shared/invoice/model";
 import type { FontFamily, FontWeight } from "@shared/invoice/text";
 import { useI18n } from "@/i18n";
@@ -16,6 +16,7 @@ export type PreviewLogo = { url: string; width: number; height: number };
 const FACES: Record<FontFamily, Record<FontWeight, string>> = {
   sans: { regular: font.regular, medium: font.medium, bold: font.bold },
   serif: { regular: font.serifRegular, medium: font.serifMedium, bold: font.serifBold },
+  mono: { regular: font.monoRegular, medium: font.monoMedium, bold: font.monoBold },
 };
 
 type Props = {
@@ -31,24 +32,41 @@ type Props = {
  */
 export function InvoicePreview({ document, logo, label }: Props) {
   const layout = useMemo(() => layoutInvoice(document, logo ?? undefined), [document, logo]);
-  const faces = FACES[layout.font];
   return (
     <View role="img" aria-label={label} style={styles.pages}>
       {layout.pages.map((page, index) => (
         <View key={index} style={[styles.paper, { aspectRatio: layout.width / layout.height }]}>
-          <Svg
-            width="100%"
-            height="100%"
-            viewBox={`0 0 ${layout.width} ${layout.height}`}
-            aria-hidden
-          >
-            {page.operations.map((operation, order) => (
-              <Shape key={order} operation={operation} faces={faces} logoUrl={logo?.url} />
-            ))}
-          </Svg>
+          <LayoutPage layout={layout} page={page} logoUrl={logo?.url} hidden />
         </View>
       ))}
     </View>
+  );
+}
+
+/** One page of a layout, as wide and tall as what is around it. */
+export function LayoutPage({
+  layout,
+  page,
+  logoUrl,
+  hidden,
+}: {
+  layout: Layout;
+  page: Page;
+  logoUrl?: string;
+  /** From screen readers, when they get the same text somewhere else. */
+  hidden?: boolean;
+}) {
+  return (
+    <Svg
+      width="100%"
+      height="100%"
+      viewBox={`0 0 ${layout.width} ${layout.height}`}
+      aria-hidden={hidden}
+    >
+      {page.operations.map((operation, order) => (
+        <Shape key={order} operation={operation} faces={FACES[layout.font]} logoUrl={logoUrl} />
+      ))}
+    </Svg>
   );
 }
 
