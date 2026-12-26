@@ -1226,3 +1226,102 @@ describe("account", () => {
     await expect(alice.user.query(api.companies.get, {})).rejects.toThrow("signedOut");
   });
 });
+
+describe("receipts", () => {
+  const FIRST = { numItems: 10, cursor: null };
+  let nextToken = 0;
+  const sale = (overrides: Record<string, unknown> = {}) => ({
+    key: key(),
+    token: String(++nextToken).padStart(32, "t"),
+    currency: "AWG" as const,
+    method: "cash" as const,
+    lines: [
+      { description: "Pan bati", quantityMilli: 2000, unitPriceCents: 350 },
+      { description: "Batido", quantityMilli: 1500, unitPriceCents: 700 },
+    ],
+    ...overrides,
+  });
+
+  it("numbers every sale once, however often it is sent", async () => {
+    const { user } = await business(backend());
+    const first = sale();
+    const id = await user.mutation(api.receipts.create, first);
+    expect(await user.mutation(api.receipts.create, first)).toBe(id);
+    await user.mutation(api.receipts.create, sale());
+    const { page } = await user.query(api.receipts.list, { paginationOpts: FIRST });
+    expect(page.map(({ number }) => number)).toEqual(["R-00002", "R-00001"]);
+    expect(page[1]).toMatchObject({ totalCents: 1750, firstLine: "Pan bati", otherLines: 1 });
+  });
+
+  it("refuses a sale that is not complete, without using a number", async () => {
+    const { user } = await business(backend());
+    const line = { description: "Batido", quantityMilli: 1000, unitPriceCents: 700 };
+    for (const lines of [
+      [],
+      [{ ...line, description: " " }],
+      [{ ...line, description: "\u6f22" }],
+      [{ ...line, quantityMilli: 0 }],
+      [{ ...line, unitPriceCents: -1 }],
+      [{ ...line, unitPriceCents: 0 }],
+      [{ ...line, unitPriceCents: 10_000_000_000, quantityMilli: 2000 }],
+      Array.from({ length: 101 }, () => line),
+    ]) {
+      await expect(user.mutation(api.receipts.create, sale({ lines }))).rejects.toThrow();
+    }
+    await expect(user.mutation(api.receipts.create, sale({ token: "short" }))).rejects.toThrow();
+    const id = await user.mutation(api.receipts.create, sale());
+    expect((await user.query(api.receipts.get, { id }))?.document.number).toBe("R-00001");
+  });
+
+  it("freezes the details of the business", async () => {
+    const { user } = await business(backend());
+    const id = await user.mutation(api.receipts.create, sale());
+    await user.mutation(api.companies.updateIssuer, {
+      before: ISSUER,
+      after: { ...ISSUER, legalName: "Another name" },
+    });
+    const receipt = await user.query(api.receipts.get, { id });
+    expect(receipt?.document.issuer.legalName).toBe(ISSUER.legalName);
+  });
+
+  it("keeps a void receipt, and shows its page until the link is turned off", async () => {
+    const t = backend();
+    const { user } = await business(t);
+    const made = sale();
+    const id = await user.mutation(api.receipts.create, made);
+    const { token } = made;
+    expect(await t.query(api.receipts.shared, { token })).toMatchObject({ voided: false });
+    await user.mutation(api.receipts.cancel, { id });
+    expect(await t.query(api.receipts.shared, { token })).toMatchObject({ voided: true });
+    await user.mutation(api.receipts.unshare, { id });
+    expect(await t.query(api.receipts.shared, { token })).toBeNull();
+    expect(await user.query(api.receipts.get, { id })).toMatchObject({ shareToken: null });
+  });
+
+  it("is out of reach for other businesses", async () => {
+    const t = backend();
+    const { user } = await business(t);
+    const other = await business(t);
+    const id = await user.mutation(api.receipts.create, sale());
+    expect(await other.user.query(api.receipts.get, { id })).toBeNull();
+    expect(await user.query(api.receipts.get, { id: "nonsense" })).toBeNull();
+    await expect(other.user.mutation(api.receipts.cancel, { id })).rejects.toThrow();
+    await expect(other.user.mutation(api.receipts.unshare, { id })).rejects.toThrow();
+    await expect(t.query(api.receipts.get, { id })).rejects.toThrow();
+    const { page } = await other.user.query(api.receipts.list, { paginationOpts: FIRST });
+    expect(page).toEqual([]);
+  });
+
+  it("is erased with the account", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    const t = backend();
+    const { user } = await business(t);
+    const made = sale();
+    await user.mutation(api.receipts.create, made);
+    await user.mutation(api.account.remove, {});
+    expect(await t.query(api.receipts.shared, { token: made.token })).toBeNull();
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await t.run((ctx) => ctx.db.query("receipts").collect())).toEqual([]);
+  });
+});

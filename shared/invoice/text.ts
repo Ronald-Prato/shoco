@@ -2,7 +2,8 @@
 import { FONT_METRICS } from "./fonts/metrics";
 import type { Branding } from "./model";
 
-export type FontFamily = Branding["font"];
+/** The ones a business can choose for its invoices, and the one of the receipts. */
+export type FontFamily = Branding["font"] | "mono";
 export type FontWeight = "regular" | "medium" | "bold";
 
 const FALLBACK = "?";
@@ -22,7 +23,16 @@ function printable(char: string, widths: Record<string, number>): string | null 
 }
 
 function characters(text: string): string[] {
-  return [...text.normalize("NFC").replace(/\t/g, " ").replace(/\r/g, "").replace(INVISIBLE, "")];
+  return [
+    ...text
+      .normalize("NFC")
+      .replace(/\t/g, " ")
+      .replace(/\r/g, "")
+      .replace(INVISIBLE, "")
+      // Dutch, as one character. Not every font has it.
+      .replace(/\u0132/g, "IJ")
+      .replace(/\u0133/g, "ij"),
+  ];
 }
 
 /** Whether a text would print nothing at all. */
@@ -40,7 +50,7 @@ export function sanitize(text: string, family: FontFamily): string {
 
 /** The characters that would print as a question mark, in one font or in any of them. */
 export function unprintable(text: string, family?: FontFamily): string[] {
-  const families: FontFamily[] = family ? [family] : ["sans", "serif"];
+  const families: FontFamily[] = family ? [family] : ["sans", "serif", "mono"];
   const missing = (char: string) =>
     families.some((name) => printable(char, metricsFor(name, "regular")) === null);
   return [...new Set(characters(text).filter(missing))];

@@ -56,8 +56,7 @@ export async function setUpBusiness(page, name = "Cunucu Studio VBA") {
   await button(page, "Continue").click();
   await page.getByRole("checkbox").click();
   await button(page, "Continue").click();
-  await button(page, "Finish").click();
-  await page.getByRole("heading", { name, level: 1 }).waitFor();
+  await page.getByRole("heading", { name: "Receipts", level: 1 }).waitFor();
 }
 
 export async function addClient(page, name = "Playa Kitchen NV", contact = {}) {

@@ -1,0 +1,161 @@
+/** Receipts for sales paid on the spot. They stand on their own: no client, no ledger. */
+import { paginationOptsValidator } from "convex/server";
+import { v } from "convex/values";
+import { vCurrency, vPaymentMethod } from "../shared/invoice/model";
+import { formatNumber } from "../shared/invoice/totals";
+import {
+  RECEIPT_PREFIX,
+  type ReceiptDocument,
+  receiptTotal,
+  totalProblem,
+  vReceiptLine,
+} from "../shared/receipt/model";
+import type { Doc } from "./_generated/dataModel";
+import { fail } from "./lib/errors";
+import { companyMutation, companyQuery, getOwned, publicQuery } from "./lib/functions";
+import * as input from "./lib/input";
+import { limit } from "./lib/limits";
+
+/** What the receipt prints, except for the address of the QR code: only the app knows it. */
+function documentOf(receipt: Doc<"receipts">): Omit<ReceiptDocument, "url"> {
+  const { number, issuedAt, currency, language, method, issuer, lines, totalCents } = receipt;
+  return {
+    number,
+    issuedAt,
+    currency,
+    language,
+    method,
+    issuer,
+    lines,
+    totalCents,
+    footer: receipt.footer,
+    voided: receipt.voidedAt !== undefined,
+  };
+}
+
+/** Newest first. */
+export const list = companyQuery({
+  args: { paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts }) => {
+    const result = await ctx.db
+      .query("receipts")
+      .withIndex("by_company", (q) => q.eq("companyId", ctx.company._id))
+      .order("desc")
+      .paginate(paginationOpts);
+    return {
+      ...result,
+      page: result.page.map((receipt) => ({
+        _id: receipt._id,
+        number: receipt.number,
+        issuedAt: receipt.issuedAt,
+        currency: receipt.currency,
+        totalCents: receipt.totalCents,
+        voided: receipt.voidedAt !== undefined,
+        firstLine: receipt.lines[0]?.description ?? "",
+        otherLines: receipt.lines.length - 1,
+      })),
+    };
+  },
+});
+
+export const get = companyQuery({
+  args: { id: v.string() },
+  handler: async (ctx, args) => {
+    // The id comes from the address bar, so a mistyped one means "not found", not a crash.
+    const id = ctx.db.normalizeId("receipts", args.id);
+    const receipt = id && (await ctx.db.get("receipts", id));
+    if (!receipt || receipt.companyId !== ctx.company._id) return null;
+    return {
+      _id: receipt._id,
+      document: documentOf(receipt),
+      shareToken: receipt.shareToken ?? null,
+    };
+  },
+});
+
+/** What a customer sees behind the QR code. The token is 192 random bits and can be revoked. */
+export const shared = publicQuery({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    if (token.length < 32) return null;
+    const receipt = await ctx.db
+      .query("receipts")
+      .withIndex("by_share_token", (q) => q.eq("shareToken", token))
+      .unique();
+    // While an account is being erased, its receipts are already out of reach.
+    const company = receipt && (await ctx.db.get("companies", receipt.companyId));
+    return receipt && company ? documentOf(receipt) : null;
+  },
+});
+
+/**
+ * Numbers a sale and freezes it, all at once. Calling it again with the same key
+ * returns the same receipt, so a retry never uses a second number.
+ */
+export const create = companyMutation({
+  args: {
+    key: v.string(),
+    token: v.string(),
+    lines: v.array(vReceiptLine),
+    currency: vCurrency,
+    method: vPaymentMethod,
+  },
+  returns: v.id("receipts"),
+  handler: async (ctx, args) => {
+    const { company } = ctx;
+    const key = input.clientKey(args.key);
+    const existing = await ctx.db
+      .query("receipts")
+      .withIndex("by_company_key", (q) => q.eq("companyId", company._id).eq("key", key))
+      .unique();
+    if (existing) return existing._id;
+    await limit(ctx, "issue", company._id);
+
+    const lines = input.receiptLines(args.lines);
+    const totalCents = receiptTotal(lines);
+    const problem = totalProblem(totalCents);
+    if (problem === "tooLarge") fail("totalTooLarge");
+    if (problem) fail("invalidInput", "unitPrice");
+
+    const sequence = company.nextReceipt ?? 1;
+    await ctx.db.patch("companies", company._id, { nextReceipt: sequence + 1 });
+    return await ctx.db.insert("receipts", {
+      companyId: company._id,
+      key,
+      number: formatNumber(RECEIPT_PREFIX, sequence),
+      issuedAt: Date.now(),
+      currency: args.currency,
+      language: company.invoicing.language,
+      method: args.method,
+      lines,
+      totalCents,
+      issuer: company.issuer,
+      footer: company.invoicing.footer,
+      shareToken: input.shareToken(args.token),
+    });
+  },
+});
+
+/** A receipt is never deleted, so the numbers have no gaps. It says that it does not count. */
+export const cancel = companyMutation({
+  args: { id: v.id("receipts") },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    const receipt = await getOwned(ctx, "receipts", id);
+    if (receipt.voidedAt === undefined) {
+      await ctx.db.patch("receipts", id, { voidedAt: Date.now() });
+    }
+    return null;
+  },
+});
+
+/** The page behind the QR code stops working for good. */
+export const unshare = companyMutation({
+  args: { id: v.id("receipts") },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    await getOwned(ctx, "receipts", id);
+    await ctx.db.patch("receipts", id, { shareToken: undefined });
+    return null;
+  },
+});

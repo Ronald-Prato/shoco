@@ -16,6 +16,7 @@ export const exportPage = companyQuery({
       v.literal("items"),
       v.literal("invoices"),
       v.literal("payments"),
+      v.literal("receipts"),
     ),
     paginationOpts: paginationOptsValidator,
   },
@@ -116,7 +117,7 @@ export const purgeCompany = internalMutation({
       await ctx.db.delete("invoices", invoice._id);
       deleted++;
     }
-    for (const table of ["clients", "items", "events"] as const) {
+    for (const table of ["clients", "items", "events", "receipts"] as const) {
       const rows = await ctx.db
         .query(table)
         .withIndex("by_company", (q) => q.eq("companyId", companyId))

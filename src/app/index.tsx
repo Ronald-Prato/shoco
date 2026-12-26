@@ -13,6 +13,6 @@ export default function Index() {
     case "welcome":
       return <Redirect href="/welcome" />;
     case "ready":
-      return <Redirect href="/home" />;
+      return <Redirect href="/receipts" />;
   }
 }

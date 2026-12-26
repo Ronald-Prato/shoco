@@ -91,6 +91,22 @@ const PAYMENTS: Sheet = {
   },
 };
 
+const RECEIPTS: Sheet = {
+  header: ["number", "issued_at", "currency", "method", "total", "void", "items"],
+  row: ({ row, number }) => {
+    const receipt = row as Doc<"receipts">;
+    return [
+      number ?? "",
+      new Date(receipt.issuedAt).toISOString(),
+      receipt.currency,
+      receipt.method,
+      cents(receipt.totalCents),
+      receipt.voidedAt === undefined ? "" : "void",
+      receipt.lines.map(({ description }) => description).join("; "),
+    ];
+  },
+};
+
 /**
  * Numbers may hold characters that files cannot, and two of them may then look the
  * same, also to systems that ignore capitals. The id tells those apart.
@@ -131,6 +147,7 @@ async function readTables(convex: ConvexReactClient): Promise<Tables> {
     if (sheet) files.push({ name: `${table}.csv`, content: new Blob(csv) });
     files.push({ name: `data/${table}.json`, content: new Blob(json) });
   };
+  await read("receipts", RECEIPTS);
   await read("invoices", INVOICES);
   await read("payments", PAYMENTS);
   await read("clients");
