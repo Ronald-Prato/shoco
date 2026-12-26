@@ -10,6 +10,7 @@ import { createZip } from "@/lib/zip";
 export class PdfPendingError extends Error {}
 
 const PARALLEL_DOWNLOADS = 6;
+const MAX_READS = 5;
 
 type Table = FunctionArgs<typeof api.account.exportPage>["table"];
 type Entry = FunctionReturnType<typeof api.account.exportPage>["page"][number];
@@ -97,6 +98,54 @@ function fileName(number: string, id: string, taken: ReadonlySet<string>): strin
   return taken.has(`${safe}.pdf`.toLowerCase()) ? `${safe}-${id}.pdf` : `${safe}.pdf`;
 }
 
+const pages = (convex: ConvexReactClient, table: Table) =>
+  pagesOf<Entry>((paginationOpts) =>
+    convex.query(api.account.exportPage, { table, paginationOpts }),
+  );
+
+type Tables = {
+  files: { name: string; content: Blob }[];
+  /** The ids of the documents in them that have a PDF. */
+  issued: Set<string>;
+};
+
+async function readTables(convex: ConvexReactClient): Promise<Tables> {
+  const files: Tables["files"] = [];
+  const issued: Tables["issued"] = new Set();
+  const read = async (table: Table, sheet?: Sheet) => {
+    const json: Blob[] = [];
+    const csv: Blob[] = sheet ? [new Blob([toCsv([sheet.header])])] : [];
+    let separator = "[\n";
+    for await (const entries of pages(convex, table)) {
+      if (entries.length === 0) continue;
+      json.push(new Blob([separator, entries.map(({ row }) => JSON.stringify(row)).join(",\n")]));
+      separator = ",\n";
+      if (sheet)
+        csv.push(new Blob([csvLines(entries.map(sheet.row).filter((row) => row !== null))]));
+      if (table === "invoices")
+        for (const { row, number } of entries) if (number) issued.add(row._id);
+    }
+    json.push(new Blob([separator === "[\n" ? "[]\n" : "\n]\n"]));
+    if (sheet) files.push({ name: `${table}.csv`, content: new Blob(csv) });
+    files.push({ name: `data/${table}.json`, content: new Blob(json) });
+  };
+  await read("invoices", INVOICES);
+  await read("payments", PAYMENTS);
+  await read("clients");
+  await read("items");
+  return { files, issued };
+}
+
+/** Somebody may record a payment in between, so it reads again until nothing changed. */
+async function readSettledTables(convex: ConvexReactClient): Promise<Tables> {
+  for (let attempt = 0; attempt < MAX_READS; attempt++) {
+    const before = await convex.query(api.account.exportMark, {});
+    const tables = await readTables(convex);
+    if ((await convex.query(api.account.exportMark, {})) === before) return tables;
+  }
+  throw new Error("The records did not stop changing");
+}
+
 /**
  * Every record of the business in one ZIP: PDFs, readable tables and the complete
  * data. Works page by page and keeps the result in Blobs, so memory does not grow
@@ -107,13 +156,9 @@ export async function exportRecords(
   onProgress: (documents: number) => void,
 ): Promise<Blob> {
   const zip = createZip();
+  const { files, issued } = await readSettledTables(convex);
   const names = new Set<string>();
-  let issued = 0;
-
-  // Links to files expire, so each page is downloaded before asking for the next one.
-  const savePdfs = async (entries: readonly Entry[]) => {
-    const pending = entries.filter(({ number }) => number);
-    issued += pending.length;
+  const savePdfs = async (pending: Entry[]) => {
     const worker = async () => {
       for (let next = pending.shift(); next; next = pending.shift()) {
         const number = next.number ?? "";
@@ -128,37 +173,14 @@ export async function exportRecords(
     };
     await Promise.all(Array.from({ length: PARALLEL_DOWNLOADS }, worker));
   };
-
-  const addTable = async (
-    table: Table,
-    sheet?: Sheet,
-    onPage?: (entries: readonly Entry[]) => Promise<void>,
-  ) => {
-    const json: Blob[] = [];
-    const csv: Blob[] = sheet ? [new Blob([toCsv([sheet.header])])] : [];
-    let separator = "[\n";
-    const pages = pagesOf<Entry>((paginationOpts) =>
-      convex.query(api.account.exportPage, { table, paginationOpts }),
-    );
-    for await (const entries of pages) {
-      await onPage?.(entries);
-      if (entries.length === 0) continue;
-      json.push(new Blob([separator, entries.map(({ row }) => JSON.stringify(row)).join(",\n")]));
-      separator = ",\n";
-      if (sheet)
-        csv.push(new Blob([csvLines(entries.map(sheet.row).filter((row) => row !== null))]));
-    }
-    json.push(new Blob([separator === "[\n" ? "[]\n" : "\n]\n"]));
-    if (sheet) await zip.addText(`${table}.csv`, new Blob(csv));
-    await zip.addText(`data/${table}.json`, new Blob(json));
-  };
-
-  await addTable("invoices", INVOICES, savePdfs);
-  if (names.size !== issued) {
+  // Issued documents never change, so they can wait until the tables are ready. Links to
+  // files expire, so each page is downloaded before asking for the next one.
+  for await (const entries of pages(convex, "invoices")) {
+    await savePdfs(entries.filter(({ row }) => issued.has(row._id)));
+  }
+  if (names.size !== issued.size) {
     throw new Error("The archive does not have one PDF per issued document");
   }
-  await addTable("payments", PAYMENTS);
-  await addTable("clients");
-  await addTable("items");
+  for (const { name, content } of files) await zip.addText(name, content);
   return zip.finish();
 }

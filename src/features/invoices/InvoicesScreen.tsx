@@ -15,7 +15,7 @@ import { SearchField } from "@/ui/SearchField";
 import { space } from "@/ui/theme";
 import { InvoiceList } from "./InvoiceList";
 
-const FILTERS = ["all", "draft", "open", "overdue", "paid", "issued"] as const;
+const FILTERS = ["all", "draft", "open", "overdue", "paid", "refund", "issued"] as const;
 type Filter = (typeof FILTERS)[number];
 
 function toFilter(value: string | undefined): Filter {

@@ -1,7 +1,12 @@
 import { paginationOptsValidator } from "convex/server";
 import { type Infer, v } from "convex/values";
 import { addDays, monthOf, todayInAruba } from "../shared/dates";
-import { blockers, checkDocument, misstatesAdvance } from "../shared/invoice/compliance";
+import {
+  blockers,
+  checkDocument,
+  dueDateFrom,
+  misstatesAdvance,
+} from "../shared/invoice/compliance";
 import { DOCUMENT_LABELS } from "../shared/invoice/labels";
 import { LIMITS } from "../shared/limits";
 import {
@@ -656,9 +661,11 @@ export const replace = companyMutation({
     invoiceKey: v.string(),
     /** Received, and not recorded yet. */
     payment: v.optional(vReceived),
+    /** What the person agreed to: the day of the first payment, and all that was paid. */
+    expected: v.object({ paidOn: v.string(), paidCents: v.number() }),
   },
   returns: vIssued,
-  handler: async (ctx, { id, creditKey, invoiceKey, payment }) => {
+  handler: async (ctx, { id, creditKey, invoiceKey, payment, expected }) => {
     const done = await findByKey(ctx, input.clientKey(invoiceKey));
     if (done?.number) return { id: done._id, number: done.number };
     const source = await getCredited(ctx, id);
@@ -674,6 +681,8 @@ export const replace = companyMutation({
     const recorded = await listEntries(ctx, source._id);
     const paidOn = [...recorded, ...(received ? [received] : [])].map(({ date }) => date).sort()[0];
     if (!paidOn || !misstatesAdvance(source, paidOn)) fail("invalidInput", "payment");
+    const paidCents = source.paidCents + (received?.amountCents ?? 0);
+    if (expected.paidOn !== paidOn || expected.paidCents !== paidCents) fail("paymentsChanged");
 
     await removeEntries(ctx, source, recorded);
     const dates = { issueDate: today, supplyDate: source.supplyDate };
@@ -690,7 +699,7 @@ export const replace = companyMutation({
       kind: "invoice",
       ...dates,
       client: source.client,
-      dueDate: source.dueDate && source.dueDate < today ? today : source.dueDate,
+      dueDate: dueDateFrom(today, source.dueDate),
       prepaidDate: paidOn < today ? paidOn : undefined,
       reference: source.reference,
       notes: source.notes,

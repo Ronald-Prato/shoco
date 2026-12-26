@@ -170,7 +170,7 @@ function FirstSteps() {
     <View style={styles.columns}>
       {start}
       <View style={[styles.column, styles.sample]}>
-        <SamplePreview design={{ branding, logo }} />
+        <SamplePreview cropped design={{ branding, logo }} />
       </View>
     </View>
   );

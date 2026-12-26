@@ -50,6 +50,23 @@ export const exportPage = companyQuery({
   },
 });
 
+/**
+ * Changes with every document issued and every payment. Pages read before and after the
+ * same mark agree with each other.
+ */
+export const exportMark = companyQuery({
+  args: {},
+  returns: v.union(v.string(), v.null()),
+  handler: async (ctx) => {
+    const latest = await ctx.db
+      .query("events")
+      .withIndex("by_company", (q) => q.eq("companyId", ctx.company._id))
+      .order("desc")
+      .first();
+    return latest?._id ?? null;
+  },
+});
+
 /** Signs the user out everywhere and erases the account. The records go in batches. */
 export const remove = userMutation({
   args: {},

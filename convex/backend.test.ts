@@ -869,10 +869,17 @@ describe("credit notes", () => {
       date: "2026-11-20",
       method: "cash" as const,
     });
-    const replace = (amountCents: number) =>
-      user.mutation(api.invoices.replace, { id, ...keys, payment: payment(amountCents) });
+    const replace = (amountCents: number, paidCents = 30_000 + amountCents) =>
+      user.mutation(api.invoices.replace, {
+        id,
+        ...keys,
+        payment: payment(amountCents),
+        expected: { paidOn: "2026-11-20", paidCents },
+      });
     // Refused as a whole: nothing of it is left behind.
     await expect(replace(70_001)).rejects.toThrow("paymentTooLarge");
+    // The person agreed to something else than what would happen now.
+    await expect(replace(20_000, 20_000)).rejects.toThrow("paymentsChanged");
     expect(await user.query(api.invoices.get, { id })).toMatchObject({
       status: "open",
       creditedCents: 0,
@@ -918,7 +925,8 @@ describe("credit notes", () => {
     expect(november).toMatchObject({ collectedCents: 50_000, taxableCents: 30_000 });
     // Nothing is wrong with it any more, and nothing is left of the first one.
     for (const again of [id, made.id]) {
-      const next = { id: again, creditKey: key(), invoiceKey: key() };
+      const expected = { paidOn: "2026-11-20", paidCents: 50_000 };
+      const next = { id: again, creditKey: key(), invoiceKey: key(), expected };
       await expect(user.mutation(api.invoices.replace, next)).rejects.toThrow();
     }
   });
@@ -927,7 +935,12 @@ describe("credit notes", () => {
     const { user, clientId } = await business(backend());
     const { id } = await issue(user, clientId, { prepaidDate: "2026-11-20" });
     const replace = () =>
-      user.mutation(api.invoices.replace, { id, creditKey: key(), invoiceKey: key() });
+      user.mutation(api.invoices.replace, {
+        id,
+        creditKey: key(),
+        invoiceKey: key(),
+        expected: { paidOn: "2026-12-20", paidCents: 100_000 },
+      });
     // Until something is paid, nobody knows that it is wrong.
     await expect(replace()).rejects.toThrow("payment");
     await pay(user, id, 100_000, { date: "2026-12-20" });
@@ -955,7 +968,7 @@ describe("credit notes", () => {
       draft: { ...input, creditReason: "Cancelled" },
     });
     expect(await user.query(api.invoices.get, { id })).toMatchObject({
-      status: "credited",
+      status: "refund",
       balanceCents: -100_000,
     });
     await pay(user, id, 100_000, { kind: "refund" });

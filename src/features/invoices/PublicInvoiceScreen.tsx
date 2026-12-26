@@ -11,7 +11,7 @@ import { useI18n } from "@/i18n";
 import { saveFile } from "@/lib/browser";
 import { useTask } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
-import { EmptyState, Loading } from "@/ui/Feedback";
+import { EmptyState, Loading, Notice } from "@/ui/Feedback";
 import { Headline } from "@/ui/Headline";
 import { PageTitle } from "@/ui/Page";
 import { Text } from "@/ui/Text";
@@ -39,6 +39,7 @@ export function PublicInvoiceScreen() {
   }
   const { document, balanceCents, status, paidCents, creditedCents } = shared;
   const { issuer, currency, dueDate, number = "" } = document;
+  const from = issuer.tradeName ?? issuer.legalName;
   const { totalCents } = document.totals;
   const money = (cents: number) => formatMoney(cents, currency, locale);
   const state =
@@ -61,7 +62,7 @@ export function PublicInvoiceScreen() {
         <View style={styles.header}>
           <View style={styles.heading}>
             <Text variant="heading" level={1}>
-              {`${number} · ${t.publicInvoice.from(issuer.tradeName ?? issuer.legalName)}`}
+              {`${number} · ${t.publicInvoice.from(from)}`}
             </Text>
             <Headline variant="title">
               {money(balanceCents === 0 ? totalCents - creditedCents : Math.abs(balanceCents))}
@@ -79,6 +80,12 @@ export function PublicInvoiceScreen() {
             loading={downloading}
           />
         </View>
+        {shared.replacedBy ? (
+          <Notice tone="warning">
+            <Text variant="strong">{t.replace.by(shared.replacedBy)}</Text>
+            <Text>{t.publicInvoice.askForNew(from)}</Text>
+          </Notice>
+        ) : null}
         {creditedCents > 0 || (balanceCents !== 0 && paidCents > 0) ? (
           <View style={styles.settlement}>
             <Settlement {...{ totalCents, creditedCents, paidCents, currency }} />

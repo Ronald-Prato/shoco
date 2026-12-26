@@ -57,14 +57,23 @@ export function InvoicePreview({ document, logo, label }: Props) {
  * comes first. Elsewhere only screen readers get it. The page opens on the whole screen.
  */
 export function ReadablePreview(preview: Props) {
-  const { t } = useI18n();
   const wide = useWide();
-  const [open, setOpen] = useState(false);
   return (
     <View style={styles.readable}>
       <View style={wide ? styles.spoken : styles.card}>
         <InvoiceText document={preview.document} />
       </View>
+      <EnlargeablePreview {...preview} />
+    </View>
+  );
+}
+
+/** A page that opens on the whole screen. */
+export function EnlargeablePreview(preview: Props) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={styles.readable}>
       <Pressable onPress={() => setOpen(true)} aria-hidden tabIndex={-1} style={styles.enlarge}>
         <InvoicePreview {...preview} />
       </Pressable>
@@ -141,7 +150,7 @@ function Shape({
 }
 
 const styles = StyleSheet.create({
-  readable: { alignItems: "center", gap: space.sm },
+  readable: { width: "100%", alignItems: "center", gap: space.sm },
   enlarge: { width: "100%", cursor: "zoom-in" as never },
   /** Out of sight, but read by screen readers. */
   spoken: { position: "absolute", width: 1, height: 1, overflow: "hidden" },

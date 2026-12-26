@@ -117,6 +117,8 @@ describe("totals", () => {
     expect(statusOf({ totalCents: 100, paidCents: 0, creditedCents: 0 })).toBe("open");
     expect(statusOf({ totalCents: 100, paidCents: 60, creditedCents: 40 })).toBe("paid");
     expect(statusOf({ totalCents: 100, paidCents: 0, creditedCents: 100 })).toBe("credited");
+    expect(statusOf({ totalCents: 100, paidCents: 100, creditedCents: 40 })).toBe("refund");
+    expect(statusOf({ totalCents: 100, paidCents: 60, creditedCents: 100 })).toBe("refund");
     expect(balanceOf({ totalCents: 100, paidCents: 100, creditedCents: 40 })).toBe(-40);
   });
 });

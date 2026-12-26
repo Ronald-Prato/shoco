@@ -158,6 +158,11 @@ export function misstatesAdvance(
   return firstPaidOn !== prepaidDate && (Boolean(prepaidDate) || firstPaidOn < issueDate);
 }
 
+/** When the copy of an invoice is due if it is dated `issueDate`: never before that. */
+export function dueDateFrom(issueDate: string, dueDate: string | undefined): string | undefined {
+  return dueDate && dueDate < issueDate ? issueDate : dueDate;
+}
+
 export function blockers(findings: readonly Finding[]): Finding[] {
   return findings.filter((finding) => finding.severity === "blocker");
 }

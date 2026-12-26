@@ -14,20 +14,15 @@ const LOOKS: Record<keyof Dictionary["status"], Look> = {
   paid: { dot: color.sea, background: color.seaSoft },
   credited: NEUTRAL,
   issued: { dot: color.sea, background: color.seaSoft },
-  refundDue: { dot: color.sun, background: color.sunSoft },
+  refund: { dot: color.sun, background: color.sunSoft },
 };
 
-type Props = { status: InvoiceStatus; dueDate?: string | null; balanceCents: number };
+type Props = { status: InvoiceStatus; dueDate?: string | null };
 
-export function StatusTag({ status, dueDate, balanceCents }: Props) {
+export function StatusTag({ status, dueDate }: Props) {
   const { t } = useI18n();
   const today = useToday();
-  const shown =
-    balanceCents < 0
-      ? "refundDue"
-      : status === "open" && dueDate && dueDate < today
-        ? "overdue"
-        : status;
+  const shown = status === "open" && dueDate && dueDate < today ? "overdue" : status;
   const look = LOOKS[shown];
   return (
     <View style={[styles.tag, { backgroundColor: look.background }]}>

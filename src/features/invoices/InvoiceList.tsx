@@ -106,13 +106,7 @@ function Row({
       </Text>
     </View>
   );
-  const tag = (
-    <StatusTag
-      status={invoice.status}
-      dueDate={invoice.dueDate}
-      balanceCents={invoice.balanceCents}
-    />
-  );
+  const tag = <StatusTag status={invoice.status} dueDate={invoice.dueDate} />;
   if (!wide) {
     return (
       <>

@@ -42,9 +42,9 @@ export function balanceOf({ totalCents, paidCents, creditedCents }: Settlement):
 }
 
 export function statusOf(settlement: Settlement): Exclude<InvoiceStatus, "draft" | "issued"> {
-  if (settlement.creditedCents >= settlement.totalCents && settlement.totalCents > 0)
-    return "credited";
-  return balanceOf(settlement) > 0 ? "open" : "paid";
+  const balance = balanceOf(settlement);
+  if (balance !== 0) return balance > 0 ? "open" : "refund";
+  return settlement.creditedCents >= settlement.totalCents ? "credited" : "paid";
 }
 
 type TaxedSettlement = Settlement & { taxableCents: number; creditedTaxableCents: number };

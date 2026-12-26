@@ -156,7 +156,7 @@ export const es: Dictionary = {
     paid: "Pagada",
     credited: "Anulada",
     issued: "Nota de crédito",
-    refundDue: "Por reembolsar",
+    refund: "Por reembolsar",
   },
   invoices: {
     title: "Facturas",
@@ -367,6 +367,8 @@ export const es: Dictionary = {
         ? `La factura ${number}, igual pero con fecha de hoy, dice que te pagaron el ${paidOn}.`
         : `La factura ${number}, igual pero con fecha de hoy, no menciona ningún anticipo.`,
     paid: (amount) => `Lo que te pagaron, ${amount}, cuenta para la factura nueva.`,
+    due: (today, before) =>
+      `Vence hoy, ${today}: una factura no puede vencer antes de su fecha, y la anterior vencía el ${before}.`,
     final: "Los dos documentos reciben su número y no se pueden editar ni deshacer.",
     confirm: "Reemplazar la factura",
     done: (number) => `${number} quedó reemplazada`,
@@ -409,6 +411,7 @@ export const es: Dictionary = {
     paid: "Pagada",
     credited: "Anulada",
     toRefund: "Por reembolsarte",
+    askForNew: (issuer) => `Pide a ${issuer} la factura nueva antes de pagar.`,
     goneTitle: "Este enlace no está activo",
     goneText: "Pide uno nuevo al negocio que te lo envió.",
     madeWith: "Hecho con Shoco",
@@ -633,6 +636,7 @@ export const es: Dictionary = {
     refundedPayment: "Parte de este cobro se reembolsó. Quita antes el reembolso.",
     refundTooEarly: "En esa fecha el cliente aún no había pagado tanto. Revisa la fecha.",
     tooManyPayments: "Esta factura llegó a 500 cobros, el máximo que admite.",
+    paymentsChanged: "Los cobros acaban de cambiar. Revisa los datos antes de confirmar.",
     numberTaken: "Ese número ya está en uso. Cambia el prefijo en los ajustes.",
     linkChanged: "Otra ventana acaba de cambiar el enlace. Prueba otra vez.",
     invalidImage: "Usa una imagen PNG o JPG de menos de 1 MB.",
