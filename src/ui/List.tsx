@@ -1,15 +1,27 @@
 import { type Href, Link } from "expo-router";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { stagger } from "motion/react-sync";
 import type { WebState } from "./Button";
+import { BEAT, fade, MotionView, press } from "./motion";
 import { color, radius, space } from "./theme";
 
-/** Rows separated by hairlines. */
+const LIST = { shown: { transition: { delayChildren: stagger(BEAT / 2) } } };
+const ROW = { hidden: { opacity: 0, y: 12 }, shown: { opacity: 1, y: 0 } };
+
+/** Rows separated by hairlines, that come in one after the other. */
 export function List({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <View role="list" aria-label={label} style={styles.list}>
+    <MotionView
+      role="list"
+      aria-label={label}
+      style={styles.list}
+      initial="hidden"
+      animate="shown"
+      variants={LIST}
+    >
       {children}
-    </View>
+    </MotionView>
   );
 }
 
@@ -25,6 +37,7 @@ type RowProps = {
 export function ListRow({ href, onPress, children, after }: RowProps) {
   const body = (
     <Pressable
+      {...press("row")}
       role={href ? "link" : onPress ? "button" : undefined}
       disabled={!href && !onPress}
       onPress={onPress}
@@ -32,14 +45,14 @@ export function ListRow({ href, onPress, children, after }: RowProps) {
     >
       {(state: WebState) => (
         <>
-          {state.hovered || state.pressed ? <View style={styles.hover} /> : null}
+          <View style={[styles.hover, (state.hovered || state.pressed) && styles.hovered]} />
           {children}
         </>
       )}
     </Pressable>
   );
   return (
-    <View role="listitem" style={styles.row}>
+    <MotionView role="listitem" style={styles.row} variants={ROW}>
       {href ? (
         <Link href={href} asChild>
           {body}
@@ -48,7 +61,7 @@ export function ListRow({ href, onPress, children, after }: RowProps) {
         body
       )}
       {after}
-    </View>
+    </MotionView>
   );
 }
 
@@ -77,5 +90,8 @@ const styles = StyleSheet.create({
     right: -space.md,
     borderRadius: radius.md,
     backgroundColor: color.canvas,
+    opacity: 0,
+    ...fade,
   },
+  hovered: { opacity: 1 },
 });

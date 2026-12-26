@@ -13,6 +13,7 @@ import { useTask } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
 import { EmptyState, Loading, Notice } from "@/ui/Feedback";
 import { Headline } from "@/ui/Headline";
+import { Rise } from "@/ui/motion";
 import { PageTitle } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { TextLink } from "@/ui/TextLink";
@@ -58,7 +59,7 @@ export function PublicInvoiceScreen() {
       <Head>
         <meta name="robots" content="noindex" />
       </Head>
-      <View role="main" style={styles.main}>
+      <Rise role="main" style={styles.main}>
         <View style={styles.header}>
           <View style={styles.heading}>
             <Text variant="heading" level={1}>
@@ -102,7 +103,7 @@ export function PublicInvoiceScreen() {
           </TextLink>
           <LanguageSwitch />
         </View>
-      </View>
+      </Rise>
     </ScrollView>
   );
 }

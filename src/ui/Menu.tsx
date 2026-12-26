@@ -3,6 +3,7 @@ import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { IconButton, type WebState } from "./Button";
 import { Icon, type IconName } from "./Icon";
+import { fade, MotionView, press, TIME, useFarewell } from "./motion";
 import { Text } from "./Text";
 import { color, radius, space } from "./theme";
 
@@ -38,6 +39,7 @@ export function Menu({ label, items, trigger }: MenuProps) {
     <View ref={anchor} collapsable={false}>
       {trigger ? (
         <Pressable
+          {...press()}
           role="button"
           aria-label={label}
           aria-expanded={position !== null}
@@ -65,7 +67,7 @@ export function Menu({ label, items, trigger }: MenuProps) {
               >
                 {(state: WebState) => (
                   <>
-                    {state.hovered ? <View style={styles.hovered} /> : null}
+                    <View style={[styles.hover, state.hovered && styles.hovered]} />
                     <Icon name={item.icon} tint={item.danger ? color.danger : color.muted} />
                     <Text tone={item.danger ? "danger" : "ink"}>{item.label}</Text>
                   </>
@@ -104,6 +106,7 @@ function MenuList({
   children: ReactNode;
 }) {
   const list = useRef<ComponentRef<typeof View>>(null);
+  useFarewell(list);
   const items = () => {
     const element = list.current as unknown as HTMLElement | null;
     return [...(element?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
@@ -121,15 +124,18 @@ function MenuList({
     all[step(all.indexOf(document.activeElement as HTMLElement), all.length)]?.focus();
   };
   return (
-    <View
+    <MotionView
       ref={list}
       role="menu"
       aria-label={label}
+      initial={{ opacity: 0, scale: 0.92, y: -6 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      transition={{ duration: TIME.quick * 1.3 }}
       style={[styles.menu, style]}
       {...({ onKeyDown } as object)}
     >
       {children}
-    </View>
+    </MotionView>
   );
 }
 
@@ -137,6 +143,8 @@ const styles = StyleSheet.create({
   trigger: { minHeight: 60, alignItems: "center", justifyContent: "center", gap: 2 },
   menu: {
     position: "absolute",
+    // It grows from the button.
+    transformOrigin: "top right",
     width: WIDTH,
     padding: space.sm - 2,
     borderRadius: radius.md + 2,
@@ -153,10 +161,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     borderRadius: radius.sm + 2,
   },
-  hovered: {
+  hover: {
     position: "absolute",
     inset: 0,
     borderRadius: radius.sm + 2,
     backgroundColor: color.canvas,
+    opacity: 0,
+    ...fade,
   },
+  hovered: { opacity: 1 },
 });

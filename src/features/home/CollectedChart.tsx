@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { formatMonth } from "@shared/dates";
 import { formatMoney } from "@shared/money";
 import { useI18n } from "@/i18n";
+import { BEAT, fade, MotionView } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 import { color, radius, space } from "@/ui/theme";
 
@@ -56,7 +57,10 @@ export function CollectedChart({
               style={styles.slot}
             >
               <View style={styles.plot}>
-                <View
+                <MotionView
+                  initial={{ scaleY: 0, originY: below ? 0 : 1 }}
+                  animate={{ scaleY: 1 }}
+                  transition={{ delay: index * BEAT }}
                   style={[
                     styles.bar,
                     below ? styles.barBelow : styles.barAbove,
@@ -85,7 +89,7 @@ const styles = StyleSheet.create({
   bars: { flexDirection: "row" },
   slot: { flex: 1, gap: space.sm, minWidth: 0 },
   plot: { height: HEIGHT, alignItems: "center" },
-  bar: { position: "absolute", width: "46%", maxWidth: 40, backgroundColor: color.sea },
+  bar: { position: "absolute", width: "46%", maxWidth: 40, backgroundColor: color.sea, ...fade },
   barAbove: { borderTopLeftRadius: radius.sm - 2, borderTopRightRadius: radius.sm - 2 },
   barBelow: { borderBottomLeftRadius: radius.sm - 2, borderBottomRightRadius: radius.sm - 2 },
   zero: { position: "absolute", left: 0, right: 0, height: 1, backgroundColor: color.lineStrong },

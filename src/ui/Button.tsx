@@ -1,6 +1,7 @@
 import { type Href, Link } from "expo-router";
 import { ActivityIndicator, Pressable, type PressableProps, StyleSheet, View } from "react-native";
 import { Icon, type IconName } from "./Icon";
+import { fade, press } from "./motion";
 import { Text } from "./Text";
 import { color, CONTROL_HEIGHT, radius, space } from "./theme";
 
@@ -60,6 +61,7 @@ export function Button({
   const off = disabled || loading;
   const button = (
     <Pressable
+      {...press()}
       id={id}
       role={href ? "link" : "button"}
       aria-busy={loading}
@@ -75,9 +77,13 @@ export function Button({
     >
       {(state: WebState) => (
         <>
-          {(state.hovered || state.pressed) && !off ? (
-            <View style={[styles.hover, { backgroundColor: look.hover }]} />
-          ) : null}
+          <View
+            style={[
+              styles.hover,
+              { backgroundColor: look.hover },
+              (state.hovered || state.pressed) && !off && styles.hovered,
+            ]}
+          />
           {loading ? (
             <ActivityIndicator size="small" color={look.text} />
           ) : icon ? (
@@ -120,19 +126,28 @@ export function IconButton({
 }: IconButtonProps) {
   return (
     <Pressable
+      {...press("icon")}
       role="button"
       aria-label={label}
       aria-expanded={expanded}
       disabled={disabled}
       onPress={onPress}
       {...{ title: label }}
-      style={(state: WebState) => [
-        styles.iconButton,
-        state.hovered && { backgroundColor: dark ? color.panelHover : color.sunken },
-        disabled && styles.disabled,
-      ]}
+      style={[styles.iconButton, disabled && styles.disabled]}
     >
-      <Icon name={icon} tint={tint} />
+      {(state: WebState) => (
+        <>
+          <View
+            style={[
+              styles.hover,
+              styles.iconHover,
+              { backgroundColor: dark ? color.panelHover : color.sunken },
+              state.hovered && styles.hovered,
+            ]}
+          />
+          <Icon name={icon} tint={tint} />
+        </>
+      )}
     </Pressable>
   );
 }
@@ -151,7 +166,9 @@ const styles = StyleSheet.create({
   },
   small: { minHeight: 36, paddingHorizontal: space.md },
   stretch: { alignSelf: "stretch" },
-  hover: { position: "absolute", inset: 0 },
+  hover: { position: "absolute", inset: 0, opacity: 0, ...fade },
+  hovered: { opacity: 1 },
+  iconHover: { borderRadius: radius.md },
   disabled: { opacity: 0.5 },
   iconButton: {
     width: 40,

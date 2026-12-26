@@ -69,6 +69,10 @@ export async function addClient(page, name = "Playa Kitchen NV", contact = {}) {
   await page.getByRole("dialog").waitFor({ state: "detached" });
 }
 
+/** What was closed fades for a moment, as a copy that only the eye finds. */
+export const faded = (page) =>
+  page.locator("body > [inert]").first().waitFor({ state: "detached" });
+
 /** From the page of the client. */
 export async function editClient(page) {
   await button(page, "More actions").click();

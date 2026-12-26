@@ -1,4 +1,8 @@
 /* What React Native styles cannot express on the web. */
+:root {
+  /* The same as in ui/motion.tsx. */
+  --ease: cubic-bezier(0.5, 0, 0.2, 1);
+}
 html,
 body,
 #root {
@@ -20,6 +24,32 @@ textarea:focus-visible {
   outline: none;
 }
 
+/* What is pressed gives in a little. */
+[data-press] {
+  transition: transform 180ms var(--ease);
+}
+[data-press]:active:not([aria-disabled="true"]) {
+  transform: scale(0.97);
+}
+[data-press="icon"]:active:not([aria-disabled="true"]) {
+  transform: scale(0.88);
+}
+[data-press="row"]:active:not([aria-disabled="true"]) {
+  transform: scale(0.99);
+}
+
+/* From one theme to the other. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 360ms;
+  animation-timing-function: var(--ease);
+}
+
+.control {
+  transition:
+    border-color 180ms var(--ease),
+    box-shadow 180ms var(--ease);
+}
 .control:focus {
   outline: none;
   border-color: var(--sea) !important;

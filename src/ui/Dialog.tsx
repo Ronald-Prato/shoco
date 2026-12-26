@@ -4,6 +4,7 @@ import { useI18n } from "@/i18n";
 import { useLate } from "@/lib/online";
 import { Button, IconButton } from "./Button";
 import { Notice } from "./Feedback";
+import { MotionView, TIME, useFarewell } from "./motion";
 import { Text } from "./Text";
 import { color, radius, space } from "./theme";
 
@@ -23,9 +24,29 @@ type DialogProps = {
  * except while it is busy.
  */
 export function Dialog({ title, visible, onClose, busy = false, children, actions }: DialogProps) {
+  const close = busy ? undefined : onClose;
+  return (
+    // On the web, Modal already is the element with the dialog role: it only needs a name.
+    <Modal aria-label={title} visible={visible} transparent onRequestClose={close}>
+      <Panel title={title} busy={busy} close={close} actions={actions}>
+        {children}
+      </Panel>
+    </Modal>
+  );
+}
+
+/** Apart from the Modal because it exists only while the dialog is open. */
+function Panel({
+  title,
+  busy,
+  close,
+  children,
+  actions,
+}: Pick<DialogProps, "title" | "children" | "actions"> & { busy: boolean; close?: () => void }) {
   const { t } = useI18n();
   const late = useLate(busy);
-  const close = busy ? undefined : onClose;
+  const backdrop = useRef<ComponentRef<typeof View>>(null);
+  useFarewell(backdrop, { y: 12, scale: 0.98 });
   const fields = useRef<ComponentRef<typeof View>>(null);
   useEffect(() => {
     const element = fields.current as unknown as HTMLElement | null;
@@ -38,41 +59,42 @@ export function Dialog({ title, visible, onClose, busy = false, children, action
     };
   }, [busy]);
   return (
-    // On the web, Modal already is the element with the dialog role: it only needs a name.
-    <Modal
-      aria-label={title}
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={close}
+    <MotionView
+      ref={backdrop}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: TIME.quick }}
+      style={styles.backdrop}
     >
-      <View style={styles.backdrop}>
-        <View style={styles.panel}>
-          <View style={styles.header}>
-            <Text variant="heading" level={2} style={styles.title}>
-              {title}
-            </Text>
-            <IconButton icon="x" label={t.common.close} onPress={close} disabled={busy} />
-          </View>
-          <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-            {/* What was sent stays as it was: later changes would be lost without a word. */}
-            <View ref={fields} style={[styles.fields, busy && styles.frozen]}>
-              {children}
-            </View>
-          </ScrollView>
-          {late ? (
-            <View style={styles.late}>
-              <Notice tone="warning">
-                <Text live>{t.common.late}</Text>
-              </Notice>
-            </View>
-          ) : null}
-          {actions ? <View style={styles.actions}>{actions}</View> : null}
+      <MotionView
+        initial={{ y: 24, scale: 0.96 }}
+        animate={{ y: 0, scale: 1 }}
+        style={styles.panel}
+      >
+        <View style={styles.header}>
+          <Text variant="heading" level={2} style={styles.title}>
+            {title}
+          </Text>
+          <IconButton icon="x" label={t.common.close} onPress={close} disabled={busy} />
         </View>
-        {/* Last, because the dialog gives the focus to the first thing in it. */}
-        <Pressable style={StyleSheet.absoluteFill} onPress={close} aria-hidden tabIndex={-1} />
-      </View>
-    </Modal>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+          {/* What was sent stays as it was: later changes would be lost without a word. */}
+          <View ref={fields} style={[styles.fields, busy && styles.frozen]}>
+            {children}
+          </View>
+        </ScrollView>
+        {late ? (
+          <View style={styles.late}>
+            <Notice tone="warning">
+              <Text live>{t.common.late}</Text>
+            </Notice>
+          </View>
+        ) : null}
+        {actions ? <View style={styles.actions}>{actions}</View> : null}
+      </MotionView>
+      {/* Last, because the dialog gives the focus to the first thing in it. */}
+      <Pressable style={StyleSheet.absoluteFill} onPress={close} aria-hidden tabIndex={-1} />
+    </MotionView>
   );
 }
 

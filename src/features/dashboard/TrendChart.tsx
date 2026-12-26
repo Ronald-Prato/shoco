@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from "react-native-svg";
+import Svg, { Circle, Defs, Line, LinearGradient, Stop } from "react-native-svg";
 import { formatMoney } from "@shared/money";
 import { useI18n } from "@/i18n";
+import { motion, MotionView, TIME } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 import { color, font, radius, space } from "@/ui/theme";
 import { curve, type Point, shortAmount, ticksUpTo } from "./plot";
@@ -21,6 +22,18 @@ type TrendPoint = {
   long: string;
   cents: number;
   before: number;
+};
+
+const DRAWN = {
+  initial: { pathLength: 0 },
+  animate: { pathLength: 1 },
+  transition: { duration: TIME.draw },
+};
+/** Once the lines are nearly there. */
+const AFTER = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1 },
+  transition: { delay: TIME.draw * 0.6 },
 };
 
 /** What was sold over time, on top of the period before. The best moment reads itself. */
@@ -66,6 +79,8 @@ export function TrendChart({
   const x = xAt(shown);
   const y = yAt(chosen.cents);
   const every = Math.max(1, Math.ceil((points.length * labelWidth) / Math.max(1, inner)));
+  // Another period is another drawing. A sale that comes in only moves the line.
+  const drawing = `${points.length} ${points[0]!.long}`;
   const reading = largest > 0 || active !== null;
   return (
     <View style={styles.chart}>
@@ -93,15 +108,24 @@ export function TrendChart({
                   stroke={color.glassLine}
                 />
               ))}
-              <Path
+              <motion.path
+                key={`before ${drawing}`}
+                {...DRAWN}
                 d={line(({ before }) => before)}
                 fill="none"
                 stroke={color.nightFaint}
                 strokeWidth={1.5}
                 strokeLinecap="round"
               />
-              <Path d={`${now}V${yAt(0)}H${xAt(0)}Z`} fill="url(#sold)" />
-              <Path
+              <motion.path
+                key={`area ${drawing}`}
+                {...AFTER}
+                d={`${now}V${yAt(0)}H${xAt(0)}Z`}
+                fill="url(#sold)"
+              />
+              <motion.path
+                key={`now ${drawing}`}
+                {...DRAWN}
                 d={now}
                 fill="none"
                 stroke={color.sun}
@@ -110,7 +134,7 @@ export function TrendChart({
                 strokeLinejoin="round"
               />
               {reading ? (
-                <>
+                <motion.g key={`mark ${drawing}`} {...AFTER}>
                   <Line x1={x} x2={x} y1={TOP - 12} y2={yAt(0)} stroke={color.nightMuted} />
                   <Circle
                     cx={x}
@@ -120,7 +144,7 @@ export function TrendChart({
                     stroke={color.night}
                     strokeWidth={2.5}
                   />
-                </>
+                </motion.g>
               ) : null}
             </Svg>
             {ticks.map((tick) => (
@@ -145,7 +169,9 @@ export function TrendChart({
               ) : null,
             )}
             {reading ? (
-              <View
+              <MotionView
+                key={`reading ${drawing}`}
+                {...AFTER}
                 aria-hidden
                 style={[styles.pill, { left: Math.min(Math.max(0, x - PILL / 2), width - PILL) }]}
               >
@@ -158,7 +184,7 @@ export function TrendChart({
                 <Text align="center" lines={1} style={styles.when}>
                   {d.beforeWas(money(chosen.before))}
                 </Text>
-              </View>
+              </MotionView>
             ) : null}
           </>
         ) : null}

@@ -1,8 +1,9 @@
-import { type ReactNode, useState } from "react";
+import { type ComponentRef, type ReactNode, useRef, useState } from "react";
 import { Modal, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useI18n } from "@/i18n";
 import { useWide } from "@/lib/hooks";
 import { IconButton } from "./Button";
+import { Rise, useFarewell } from "./motion";
 import { Text } from "./Text";
 import { color, space } from "./theme";
 
@@ -21,13 +22,33 @@ export function DocumentViewer({
   /** Takes the width it is given. */
   children: ReactNode;
 }) {
+  return (
+    <Modal aria-label={title} visible transparent onRequestClose={onClose}>
+      <Viewer title={title} onClose={onClose}>
+        {children}
+      </Viewer>
+    </Modal>
+  );
+}
+
+function Viewer({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   const { t } = useI18n();
+  const screen = useRef<ComponentRef<typeof View>>(null);
+  useFarewell(screen);
   const window = useWindowDimensions();
   // The text of an A4 page is tiny on a phone until it is twice as wide as the screen.
   const [level, setLevel] = useState(useWide() ? 0 : 2);
   const width = Math.min(window.width - 2 * space.md, MAX_WIDTH) * LEVELS[level]!;
   return (
-    <Modal aria-label={title} visible animationType="fade" onRequestClose={onClose}>
+    <Rise ref={screen} from={24} style={styles.screen}>
       <View style={styles.bar}>
         <Text variant="heading" level={2} lines={1} style={styles.title}>
           {title}
@@ -49,11 +70,12 @@ export function DocumentViewer({
       <View style={styles.desk} tabIndex={0} aria-label={title} role="region">
         <View style={[styles.page, { width }]}>{children}</View>
       </View>
-    </Modal>
+    </Rise>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, minHeight: 0, backgroundColor: color.canvas },
   bar: {
     minHeight: 56,
     flexDirection: "row",

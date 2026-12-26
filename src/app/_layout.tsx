@@ -10,6 +10,7 @@ import { paintBrowserBar } from "@/lib/appearance";
 import { BackendProvider } from "@/lib/convex";
 import { Button } from "@/ui/Button";
 import { EmptyState } from "@/ui/Feedback";
+import { MotionProvider } from "@/ui/motion";
 import { font } from "@/ui/theme";
 import { ToastProvider } from "@/ui/Toast";
 import hankenMedium from "../../assets/fonts/HankenGrotesk-Medium.ttf";
@@ -38,12 +39,14 @@ export default function RootLayout() {
   if (!loaded && !error) return null;
   return (
     <I18nProvider>
-      <BackendProvider>
-        <ForgetUnsent />
-        <ToastProvider>
-          <Slot />
-        </ToastProvider>
-      </BackendProvider>
+      <MotionProvider>
+        <BackendProvider>
+          <ForgetUnsent />
+          <ToastProvider>
+            <Slot />
+          </ToastProvider>
+        </BackendProvider>
+      </MotionProvider>
     </I18nProvider>
   );
 }

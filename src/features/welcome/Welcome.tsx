@@ -19,6 +19,7 @@ import { useTask, useWide } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
 import { Checkbox } from "@/ui/Choice";
 import { Logo } from "@/ui/Logo";
+import { MotionView, Rise } from "@/ui/motion";
 import { PageTitle } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { TextLink } from "@/ui/TextLink";
@@ -71,7 +72,16 @@ function Frame({
               <View style={styles.progress}>
                 <View aria-hidden style={styles.bars}>
                   {Array.from({ length: STEPS }, (_, index) => (
-                    <View key={index} style={[styles.bar, index < step && styles.barDone]} />
+                    <View key={index} style={styles.bar}>
+                      {index < step ? (
+                        <MotionView
+                          // The ones before were there already.
+                          initial={index === step - 1 ? { width: "0%" } : false}
+                          animate={{ width: "100%" }}
+                          style={styles.barDone}
+                        />
+                      ) : null}
+                    </View>
                   ))}
                 </View>
                 <Text variant="label" tone="sea">
@@ -79,15 +89,17 @@ function Frame({
                 </Text>
               </View>
             ) : null}
-            <Text variant="title" level={1}>
-              {title}
-            </Text>
-            <Text tone="muted">{text}</Text>
+            <Rise style={styles.heading}>
+              <Text variant="title" level={1}>
+                {title}
+              </Text>
+              <Text tone="muted">{text}</Text>
+            </Rise>
           </View>
-          <View style={[styles.stack, wide && styles.form]}>
+          <Rise order={1} style={[styles.stack, wide && styles.form]}>
             {children}
             {wide ? <View style={styles.actions}>{actions}</View> : null}
-          </View>
+          </Rise>
         </View>
       </ScrollView>
       {wide ? null : (
@@ -272,7 +284,7 @@ const styles = StyleSheet.create({
   progress: { gap: space.sm, maxWidth: 320, marginBottom: space.md },
   bars: { flexDirection: "row", gap: space.xs },
   bar: { flex: 1, height: 4, borderRadius: radius.pill, backgroundColor: color.sunken },
-  barDone: { backgroundColor: color.sea },
+  barDone: { height: 4, borderRadius: radius.pill, backgroundColor: color.sea },
   form: { maxWidth: 640 },
   accept: { gap: space.sm },
   footer: {

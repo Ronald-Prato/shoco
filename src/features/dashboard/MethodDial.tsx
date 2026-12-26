@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import Svg, { Circle, Path } from "react-native-svg";
+import Svg, { Circle } from "react-native-svg";
 import type { PaymentMethod } from "@shared/invoice/model";
 import { formatMoney } from "@shared/money";
 import type { SalesSummary } from "@shared/receipt/sales";
 import { useI18n } from "@/i18n";
+import { BEAT, fade, motion, TIME } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 import { color, font, radius, space } from "@/ui/theme";
 import { Card } from "./Card";
@@ -60,15 +61,24 @@ export function MethodDial({ methods }: { methods: SalesSummary["methods"] }) {
               stroke={color.mist}
               strokeWidth={STROKE}
             />
-            {ring.map(({ method, round, path }) => (
-              <Path
+            {ring.map(({ method, round, path }, index) => (
+              <motion.path
                 key={method}
                 d={path}
+                // The round end of a stroke would show before the stroke does.
+                initial={{ pathLength: 0, strokeOpacity: 0 }}
+                whileInView={{ pathLength: 1, strokeOpacity: 1 }}
+                viewport={{ once: true }}
+                transition={{
+                  duration: TIME.draw,
+                  delay: index * 2 * BEAT,
+                  strokeOpacity: { duration: 0.01, delay: index * 2 * BEAT },
+                }}
                 fill="none"
                 stroke={TINTS[method]}
                 strokeWidth={STROKE}
                 strokeLinecap={round ? "round" : "butt"}
-                opacity={chosen === null || method === chosen ? 1 : 0.35}
+                style={{ ...fade, opacity: chosen === null || method === chosen ? 1 : 0.35 }}
               />
             ))}
           </Svg>
@@ -138,6 +148,7 @@ const styles = StyleSheet.create({
     gap: space.md,
     paddingHorizontal: space.sm,
     borderRadius: radius.md,
+    ...fade,
   },
   rowShown: { backgroundColor: color.mist },
   dot: { width: 10, height: 10, borderRadius: radius.pill },

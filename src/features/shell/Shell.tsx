@@ -1,5 +1,5 @@
 import { type Href, Link, usePathname } from "expo-router";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useCompany } from "@/features/company/CompanyContext";
 import { SignOutButton } from "@/features/session/SignOutButton";
@@ -8,6 +8,7 @@ import { useWide } from "@/lib/hooks";
 import { Button, type WebState } from "@/ui/Button";
 import { Icon, type IconName } from "@/ui/Icon";
 import { Logo } from "@/ui/Logo";
+import { fade, glide, press, Thumb } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 import { color, radius, space, TAB_BAR } from "@/ui/theme";
 import { LanguageSwitch } from "./LanguageSwitch";
@@ -47,6 +48,7 @@ function Sidebar() {
   const { t } = useI18n();
   const isActive = useIsActive();
   const { issuer } = useCompany();
+  const group = useId();
   return (
     <View style={styles.sidebar}>
       <View style={styles.brand}>
@@ -61,12 +63,18 @@ function Sidebar() {
               <Pressable
                 role="link"
                 aria-current={active ? "page" : undefined}
-                style={StyleSheet.flatten([styles.link, active && styles.linkActive])}
+                {...press()}
+                style={styles.link}
               >
                 {(state: WebState) => (
                   <>
+                    {active ? <Thumb group={group} at={name} style={styles.linkThumb} /> : null}
                     <Icon name={icon} tint={active || state.hovered ? color.ink : color.muted} />
-                    <Text variant="strong" tone={active || state.hovered ? "ink" : "muted"}>
+                    <Text
+                      variant="strong"
+                      tone={active || state.hovered ? "ink" : "muted"}
+                      style={fade}
+                    >
                       {t.nav[name]}
                     </Text>
                   </>
@@ -163,7 +171,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     borderRadius: radius.md,
   },
-  linkActive: { backgroundColor: color.thumb, boxShadow: "0 1px 2px rgba(19, 33, 30, 0.10)" },
+  linkThumb: {
+    position: "absolute",
+    inset: 0,
+    borderRadius: radius.md,
+    backgroundColor: color.thumb,
+    boxShadow: "0 1px 2px rgba(19, 33, 30, 0.10)",
+  },
   account: { gap: space.sm, borderTopWidth: 1, borderTopColor: color.line, paddingTop: space.lg },
   company: { paddingHorizontal: space.md },
   accountActions: { alignItems: "flex-start" },
@@ -188,15 +202,10 @@ const styles = StyleSheet.create({
     width: `calc((100% - ${2 * TAB_INSET}px) / ${DESTINATIONS.length + 1})` as never,
     borderRadius: radius.pill,
     backgroundColor: color.lens,
-    transitionProperty: "transform, opacity",
-    transitionDuration: "320ms",
-    transitionTimingFunction: "cubic-bezier(0.3, 1.2, 0.4, 1)",
-  } as object,
+    ...glide,
+  },
   tab: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: radius.pill },
-  tabIcon: {
-    transitionProperty: "transform",
-    transitionDuration: "160ms",
-  } as object,
+  tabIcon: glide,
   pressed: { transform: [{ scale: 0.88 }] },
   add: {
     width: 44,

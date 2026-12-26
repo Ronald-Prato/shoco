@@ -8,6 +8,7 @@ import {
   DESKTOP,
   downloadFrom,
   editClient,
+  faded,
   field,
   fillLine,
   firstInvoice,
@@ -315,6 +316,8 @@ export const flows = {
     const background = (locator) =>
       locator.evaluate((element) => getComputedStyle(element).backgroundColor);
     const option = (name) => page.getByRole("radio", { name });
+    // One theme dissolves into the other, from the next frame on.
+    const themed = (theme) => page.locator(`html[data-theme="${theme}"]`).waitFor();
     const light = "rgb(255, 255, 255)";
     const dark = "rgb(15, 23, 22)";
     assert.equal(await background(page.locator("body")), light);
@@ -327,6 +330,7 @@ export const flows = {
     assert.ok(Math.abs((await middle(option("Dark mode"))) - (await middle(section))) < 1);
     await option("Dark mode").click();
     assert.equal(await option("Dark mode").getAttribute("aria-checked"), "true");
+    await themed("dark");
     assert.equal(await background(page.locator("body")), dark);
     // It is remembered, and there before the app starts.
     await visit(page, "/receipts/new");
@@ -337,6 +341,7 @@ export const flows = {
     assert.equal(await background(paper), light);
     await visit(page, "/settings");
     await option("Light mode").click();
+    await themed("light");
     assert.equal(await background(page.locator("body")), light);
   },
 
@@ -550,6 +555,7 @@ export const flows = {
     await picker.getByText(/six digits/).waitFor();
     await button(picker, "Done").click();
     await picker.waitFor({ state: "detached" });
+    await faded(page);
     await page.getByText(/six digits/).waitFor();
     assert.ok(await button(page, "Save").isDisabled());
     await button(page, "Colour: #123").click();
@@ -742,6 +748,7 @@ export const flows = {
     assert.equal(await page.getByText("There is no answer yet").count(), 1);
     await page.goBack();
     await dialog.waitFor({ state: "detached" });
+    await faded(page);
     await page.getByText("There is no answer yet").waitFor();
     network.resume();
     await page.getByText("There is no answer yet").waitFor({ state: "detached" });
@@ -926,6 +933,7 @@ export const flows = {
     await field(page, "Price").fill("100");
     await page.keyboard.press("Enter");
     await page.getByRole("dialog").waitFor({ state: "detached" });
+    await faded(page);
     await visit(other, "/items");
     for (const window of [page, other]) await window.getByText("Hosting").click();
     await field(page, "Price").fill("200");

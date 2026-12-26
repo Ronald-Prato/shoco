@@ -1,8 +1,9 @@
 import { type Href, Link } from "expo-router";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 import { Pressable, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import { Icon } from "./Icon";
 import { choiceKeys } from "./keyboard";
+import { fade, MotionView, press, Thumb } from "./motion";
 import { shimmer } from "./shimmer";
 import { Text } from "./Text";
 import { color, radius, space } from "./theme";
@@ -52,6 +53,7 @@ export function Segmented<Value extends string>({
   paired,
   changing,
 }: SegmentedProps<Value>) {
+  const group = useId();
   return (
     <View style={styles.group}>
       {hideLabel ? null : <Text variant="label">{label}</Text>}
@@ -66,9 +68,12 @@ export function Segmented<Value extends string>({
               key={option.value}
               {...radio(selected)}
               onPress={() => onChange(option.value)}
-              style={[styles.segment, paired && styles.half, selected && styles.segmentSelected]}
+              style={[styles.segment, paired && styles.half]}
             >
-              <Text variant="label" tone={selected ? "ink" : "muted"}>
+              {selected ? (
+                <Thumb group={group} at={option.value} style={styles.segmentThumb} />
+              ) : null}
+              <Text variant="label" tone={selected ? "ink" : "muted"} style={fade}>
                 {option.label}
               </Text>
             </Pressable>
@@ -86,6 +91,7 @@ export function FilterChips<Value extends string>({
   options,
   onChange,
 }: SegmentedProps<Value>) {
+  const group = useId();
   return (
     <RadioGroup label={label} style={styles.chips}>
       {options.map((option) => {
@@ -95,9 +101,11 @@ export function FilterChips<Value extends string>({
             key={option.value}
             {...radio(selected)}
             onPress={() => onChange(option.value)}
-            style={[styles.chip, selected && styles.chipSelected]}
+            {...press()}
+            style={styles.chip}
           >
-            <Text variant="label" tone={selected ? "inverse" : "muted"}>
+            {selected ? <Thumb group={group} at={option.value} style={styles.chipThumb} /> : null}
+            <Text variant="label" tone={selected ? "inverse" : "muted"} style={fade}>
               {option.label}
             </Text>
           </Pressable>
@@ -115,6 +123,8 @@ export function SectionLinks({
   label: string;
   sections: readonly { label: string; href: Href; current: boolean }[];
 }) {
+  // Every section is a visit of its own, so the group is known by its name.
+  const group = `sections ${label}`;
   return (
     <View role="navigation" aria-label={label} style={styles.chips}>
       {sections.map((section) => (
@@ -122,9 +132,13 @@ export function SectionLinks({
           <Pressable
             role="link"
             aria-current={section.current ? "page" : undefined}
-            style={StyleSheet.flatten([styles.chip, section.current && styles.chipSelected])}
+            {...press()}
+            style={styles.chip}
           >
-            <Text variant="label" tone={section.current ? "inverse" : "muted"}>
+            {section.current ? (
+              <Thumb group={group} at={section.label} style={styles.chipThumb} />
+            ) : null}
+            <Text variant="label" tone={section.current ? "inverse" : "muted"} style={fade}>
               {section.label}
             </Text>
           </Pressable>
@@ -156,7 +170,11 @@ export function Checkbox({ checked, onChange, label, children, hint, invalid }: 
         hitSlop={10}
         style={[styles.box, checked && styles.boxChecked, invalid && styles.boxInvalid]}
       >
-        {checked ? <Icon name="check" size={14} tint={color.surface} /> : null}
+        {checked ? (
+          <MotionView initial={{ scale: 0 }} animate={{ scale: 1 }}>
+            <Icon name="check" size={14} tint={color.surface} />
+          </MotionView>
+        ) : null}
       </Pressable>
       <Pressable style={styles.checkText} tabIndex={-1} onPress={() => onChange(!checked)}>
         {children ?? <Text>{label}</Text>}
@@ -184,6 +202,7 @@ export function OptionCard({
 }) {
   return (
     <Pressable
+      {...press()}
       {...radio(selected)}
       aria-label={label}
       onPress={onPress}
@@ -214,7 +233,10 @@ const styles = StyleSheet.create({
   changing: { borderRadius: radius.md },
   pairs: { alignSelf: "stretch" },
   half: { flexGrow: 1, flexBasis: "45%", alignItems: "center" },
-  segmentSelected: {
+  segmentThumb: {
+    position: "absolute",
+    inset: 0,
+    borderRadius: radius.md - 3,
     backgroundColor: color.thumb,
     boxShadow: "0 1px 2px rgba(19, 33, 30, 0.12)",
   },
@@ -227,7 +249,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: color.line,
   },
-  chipSelected: { backgroundColor: color.ink, borderColor: color.ink },
+  /** Also over the border. */
+  chipThumb: {
+    position: "absolute",
+    inset: -1,
+    borderRadius: radius.pill,
+    backgroundColor: color.ink,
+  },
   checkRow: { flexDirection: "row", gap: space.md },
   box: {
     width: 22,
@@ -237,6 +265,7 @@ const styles = StyleSheet.create({
     borderColor: color.faint,
     alignItems: "center",
     justifyContent: "center",
+    ...fade,
   },
   boxChecked: { backgroundColor: color.sea, borderColor: color.sea },
   boxInvalid: { borderColor: color.danger },
@@ -249,6 +278,7 @@ const styles = StyleSheet.create({
     borderColor: color.line,
     padding: space.md,
     gap: space.sm,
+    ...fade,
   },
   cardSelected: { borderColor: color.sea, boxShadow: `0 0 0 1px ${color.sea}` },
 });

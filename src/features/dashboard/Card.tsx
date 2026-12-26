@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
+import { MotionView } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 import { color, radius, space } from "@/ui/theme";
 
-/** A raised sheet with one subject. */
+/** A raised sheet with one subject. It comes up when the page is scrolled to it. */
 export function Card({
   title,
   text,
@@ -14,7 +15,14 @@ export function Card({
   children: ReactNode;
 }) {
   return (
-    <View role="region" aria-label={title} style={styles.card}>
+    <MotionView
+      role="region"
+      aria-label={title}
+      style={styles.card}
+      initial={{ opacity: 0, y: 28 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.1 }}
+    >
       <View>
         <Text variant="heading" level={2}>
           {title}
@@ -26,7 +34,7 @@ export function Card({
         ) : null}
       </View>
       {children}
-    </View>
+    </MotionView>
   );
 }
 

@@ -2,6 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { formatMoney } from "@shared/money";
 import type { SalesSummary } from "@shared/receipt/sales";
 import { useI18n } from "@/i18n";
+import { fade } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 import { color, font, space } from "@/ui/theme";
 import { Card } from "./Card";
@@ -125,7 +126,7 @@ const styles = StyleSheet.create({
   grid: { flex: 1, touchAction: "pan-y", cursor: "crosshair" } as object,
   row: { flexDirection: "row", height: CELL },
   slot: { flex: 1, padding: 1.5 },
-  cell: { flex: 1, borderRadius: 7 },
+  cell: { flex: 1, borderRadius: 7, ...fade },
   cellShown: { boxShadow: `0 0 0 2px ${color.mistCard}, 0 0 0 3.5px ${color.ink}` },
   clock: { flexDirection: "row", paddingLeft: NAMES, paddingTop: space.xs },
   hour: { flex: 1 },

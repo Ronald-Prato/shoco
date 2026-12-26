@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { useI18n } from "@/i18n";
 import { IconButton } from "@/ui/Button";
 import { Icon } from "@/ui/Icon";
+import { MotionView, press, Rise } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 import { color, radius, space } from "@/ui/theme";
 import { PAPER_WIDTH } from "./Paper";
@@ -17,7 +18,7 @@ export function VoiceBar({ voice, hint }: { voice: VoiceNote; hint: string }) {
   const v = t.voice;
   const { phase } = voice;
   return (
-    <View style={styles.frame}>
+    <Rise style={styles.frame}>
       <View style={styles.bar} role="group" aria-label={v.button}>
         <IconButton icon="x" label={v.cancel} tint={color.onDark} onPress={voice.cancel} dark />
         {phase === "recording" ? (
@@ -31,7 +32,13 @@ export function VoiceBar({ voice, hint }: { voice: VoiceNote; hint: string }) {
           </View>
         )}
         {phase === "recording" ? (
-          <Pressable role="button" aria-label={v.send} onPress={voice.send} style={styles.send}>
+          <Pressable
+            {...press("icon")}
+            role="button"
+            aria-label={v.send}
+            onPress={voice.send}
+            style={styles.send}
+          >
             <Icon name="arrow-up" size={22} tint={color.onSun} />
           </Pressable>
         ) : null}
@@ -39,7 +46,7 @@ export function VoiceBar({ voice, hint }: { voice: VoiceNote; hint: string }) {
       <Text variant="small" tone="muted" align="center">
         {phase === "working" ? v.privacy : `${hint} ${v.privacy}`}
       </Text>
-    </View>
+    </Rise>
   );
 }
 
@@ -58,7 +65,11 @@ function Waves({ level }: { level: () => number }) {
   const time = `${Math.floor(steps / 60)}:${String(steps % 60).padStart(2, "0")}`;
   return (
     <>
-      <View style={styles.dot} />
+      <MotionView
+        style={styles.dot}
+        animate={{ opacity: [1, 0.3, 1] }}
+        transition={{ duration: 1.4, repeat: Infinity }}
+      />
       <Text variant="strong" tone="onDark" style={styles.time}>
         {time}
       </Text>
@@ -94,7 +105,14 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     overflow: "hidden",
   },
-  wave: { width: 3, borderRadius: radius.pill, backgroundColor: color.sun },
+  wave: {
+    width: 3,
+    borderRadius: radius.pill,
+    backgroundColor: color.sun,
+    // From one level to the next, with no stop in between.
+    transitionProperty: "height",
+    transitionDuration: `${STEP}ms`,
+  } as object,
   send: {
     width: 44,
     height: 44,

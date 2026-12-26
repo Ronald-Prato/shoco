@@ -2,6 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { formatMoney, formatQuantity } from "@shared/money";
 import type { SalesSummary } from "@shared/receipt/sales";
 import { useI18n } from "@/i18n";
+import { BEAT, MotionView, TIME } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 import { color, radius, space } from "@/ui/theme";
 import { Card } from "./Card";
@@ -28,7 +29,7 @@ export function TopProducts({ products }: { products: SalesSummary["products"] }
   return (
     <Card title={d.products} text={d.productsText}>
       <View role="list" aria-label={d.products} style={styles.products}>
-        {top.map(({ key, name, cents, quantityMilli }) => (
+        {top.map(({ key, name, cents, quantityMilli }, index) => (
           <View key={key} role="listitem" style={styles.product}>
             <View style={styles.row}>
               <Text variant="strong" lines={1} style={styles.name}>
@@ -40,7 +41,13 @@ export function TopProducts({ products }: { products: SalesSummary["products"] }
             </View>
             <View style={styles.row}>
               <View style={styles.track}>
-                <View style={[styles.bar, { width: `${(cents / largest) * 100}%` }]} />
+                <MotionView
+                  initial={{ width: "0%" }}
+                  whileInView={{ width: `${(cents / largest) * 100}%` }}
+                  viewport={{ once: true }}
+                  transition={{ duration: TIME.draw, delay: index * BEAT }}
+                  style={styles.bar}
+                />
               </View>
               <Text variant="small" tone="muted" style={styles.quantity} align="right">
                 {d.units(formatQuantity(quantityMilli, locale))}

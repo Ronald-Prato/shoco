@@ -1,5 +1,5 @@
 import { useQuery } from "convex/react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { api } from "@convex/_generated/api";
 import { formatDay, formatMonth, monthOf } from "@shared/dates";
@@ -13,6 +13,7 @@ import { radio, RadioGroup } from "@/ui/Choice";
 import { Headline } from "@/ui/Headline";
 import { Icon } from "@/ui/Icon";
 import { PageTitle } from "@/ui/Page";
+import { fade, press, Rise, Thumb } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 import { color, CONTROL_HEIGHT, radius, space, TAB_BAR } from "@/ui/theme";
 import { BusyHours } from "./BusyHours";
@@ -33,6 +34,7 @@ export function DashboardScreen() {
   const wide = useWide();
   const today = useToday();
   const [period, setPeriod] = useState<Period>("month");
+  const periods = useId();
   const [exporting, setExporting] = useState(false);
   const { sales, stale } = useSales(period, today);
   const latest = useQuery(api.receipts.list, { paginationOpts: { numItems: 1, cursor: null } });
@@ -48,7 +50,7 @@ export function DashboardScreen() {
       <View role="main">
         <View style={styles.night}>
           <View style={[frame, styles.top]}>
-            <View style={styles.header}>
+            <Rise style={styles.header}>
               <View style={styles.heading}>
                 <Text style={styles.quiet} lines={1}>
                   {issuer.tradeName ?? issuer.legalName}
@@ -58,10 +60,15 @@ export function DashboardScreen() {
                 </Text>
               </View>
               {latest && !none ? (
-                <Pressable role="button" onPress={() => setExporting(true)} style={styles.download}>
+                <Pressable
+                  {...press()}
+                  role="button"
+                  onPress={() => setExporting(true)}
+                  style={styles.download}
+                >
                   {(state: WebState) => (
                     <>
-                      {state.hovered ? <View style={styles.hover} /> : null}
+                      <View style={[styles.hover, state.hovered && styles.hovered]} />
                       <Icon name="download" tint={color.onDark} />
                       <Text variant="label" tone="onDark">
                         {t.history.open}
@@ -70,9 +77,9 @@ export function DashboardScreen() {
                   )}
                 </Pressable>
               ) : null}
-            </View>
+            </Rise>
             {none ? (
-              <View style={styles.empty}>
+              <Rise order={1} style={styles.empty}>
                 <Text variant="heading" tone="onDark" align="center" level={2}>
                   {d.emptyTitle}
                 </Text>
@@ -80,7 +87,7 @@ export function DashboardScreen() {
                   {d.emptyText}
                 </Text>
                 <Button kind="brand" icon="receipt" label={t.nav.newReceipt} href="/receipts/new" />
-              </View>
+              </Rise>
             ) : sales && latest ? (
               <>
                 <RadioGroup label={d.period} style={styles.periods}>
@@ -89,20 +96,25 @@ export function DashboardScreen() {
                       key={value}
                       {...radio(value === period)}
                       onPress={() => setPeriod(value)}
-                      style={[styles.period, value === period && styles.periodChosen]}
+                      style={styles.period}
                     >
+                      {value === period ? (
+                        <Thumb group={periods} at={value} style={styles.periodThumb} />
+                      ) : null}
                       <Text
                         variant="label"
-                        style={{ color: value === period ? color.night : color.nightMuted }}
+                        style={[fade, { color: value === period ? color.night : color.nightMuted }]}
                       >
                         {d.periods[value]}
                       </Text>
                     </Pressable>
                   ))}
                 </RadioGroup>
-                <View style={[styles.overview, stale && styles.stale]} aria-busy={stale}>
-                  <Overview sales={sales} />
-                </View>
+                <Rise order={1}>
+                  <View style={[styles.overview, stale && styles.stale]} aria-busy={stale}>
+                    <Overview sales={sales} />
+                  </View>
+                </Rise>
               </>
             ) : (
               <View style={styles.loading} role="status" aria-label={t.common.loading}>
@@ -271,7 +283,8 @@ const styles = StyleSheet.create({
     backgroundColor: color.glass,
     overflow: "hidden",
   },
-  hover: { position: "absolute", inset: 0, backgroundColor: color.glass },
+  hover: { position: "absolute", inset: 0, backgroundColor: color.glass, opacity: 0, ...fade },
+  hovered: { opacity: 1 },
   periods: {
     flexDirection: "row",
     alignSelf: "flex-start",
@@ -288,8 +301,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     borderRadius: radius.pill,
   },
-  periodChosen: { backgroundColor: color.onDark },
-  overview: { gap: space.lg },
+  periodThumb: {
+    position: "absolute",
+    inset: 0,
+    borderRadius: radius.pill,
+    backgroundColor: color.onDark,
+  },
+  overview: { gap: space.lg, ...fade },
   stale: { opacity: 0.55 },
   comparison: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space.sm },
   change: { flexDirection: "row", alignItems: "center", gap: 2 },
@@ -317,6 +335,7 @@ const styles = StyleSheet.create({
     gap: space.xl - 4,
     paddingTop: space.md,
     paddingBottom: space.xxxl,
+    ...fade,
   },
   nothing: { flex: 1, paddingVertical: space.xxl },
   loading: { minHeight: 420, alignItems: "center", justifyContent: "center" },

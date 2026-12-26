@@ -111,6 +111,10 @@ they say what the tests tell them to (`e2e/openai.mjs`).
 - **Money is whole cents.** Quantities are thousandths and rates ten-thousandths.
 - **There are two rates for the dollar.** Documents and tax reports always use the 1.79 of the
   tax office (`awgRateOf`). The one in the settings only converts prices.
+- **Everything moves on one curve.** `src/ui/motion.tsx` has the ease-in-out, the times and the
+  pieces (`Rise`, `Rows`, `Thumb`, `useFarewell`), made with [Motion](https://motion.dev). What
+  closes leaves React at once and only a copy fades, so the focus never waits for an animation.
+  With “reduce motion” on the device, nothing moves.
 - **Problems lead to their field.** `checkDocument` says where each one is, and the editor
   turns it into the message under the field and the entry of the list (`editor/problems.ts`).
 - **Every company function goes through `companyQuery` or `companyMutation`.** They load

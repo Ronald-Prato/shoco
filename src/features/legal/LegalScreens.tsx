@@ -7,6 +7,7 @@ import { saveFile } from "@/lib/browser";
 import { Button } from "@/ui/Button";
 import { Notice } from "@/ui/Feedback";
 import { Logo } from "@/ui/Logo";
+import { Rise } from "@/ui/motion";
 import { PageTitle } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { TextLink } from "@/ui/TextLink";
@@ -73,7 +74,7 @@ function LegalPage({
         <Logo />
         <LanguageSwitch />
       </View>
-      <View role="main" style={styles.main}>
+      <Rise role="main" style={styles.main}>
         <View style={styles.block}>
           <Text variant="title" level={1}>
             {text.title}
@@ -121,7 +122,7 @@ function LegalPage({
           <TextLink href={other.href}>{other.label}</TextLink>
           <TextLink href="/">{t.common.goHome}</TextLink>
         </View>
-      </View>
+      </Rise>
     </ScrollView>
   );
 }

@@ -14,6 +14,7 @@ import { useTask } from "@/lib/hooks";
 import { useMutation } from "@/lib/online";
 import { Button, IconButton } from "@/ui/Button";
 import { Segmented } from "@/ui/Choice";
+import { OpeningRow, Rows } from "@/ui/motion";
 import { Page, PageDock } from "@/ui/Page";
 import { shimmer } from "@/ui/shimmer";
 import { Text } from "@/ui/Text";
@@ -131,24 +132,27 @@ export function NewReceiptScreen() {
               />
             </View>
             <View style={styles.lines}>
-              {form.lines.map((line, index) => (
-                <PaperLine
-                  key={line.id}
-                  line={line}
-                  locale={form.locale}
-                  position={index + 1}
-                  errors={attempted ? (errors.get(line.id) ?? []) : []}
-                  changing={changingIn(line === emptyLine ? NEW_LINE : line.id)}
-                  autoFocus={line.id === added}
-                  onChange={(change) => changeLine(line.id, change)}
-                  onRemove={
-                    form.lines.length > 1
-                      ? () => updateLines((all) => all.filter(({ id }) => id !== line.id))
-                      : undefined
-                  }
-                  onNext={addLine}
-                />
-              ))}
+              <Rows>
+                {form.lines.map((line, index) => (
+                  <OpeningRow key={line.id}>
+                    <PaperLine
+                      line={line}
+                      locale={form.locale}
+                      position={index + 1}
+                      errors={attempted ? (errors.get(line.id) ?? []) : []}
+                      changing={changingIn(line === emptyLine ? NEW_LINE : line.id)}
+                      autoFocus={line.id === added}
+                      onChange={(change) => changeLine(line.id, change)}
+                      onRemove={
+                        form.lines.length > 1
+                          ? () => updateLines((all) => all.filter(({ id }) => id !== line.id))
+                          : undefined
+                      }
+                      onNext={addLine}
+                    />
+                  </OpeningRow>
+                ))}
+              </Rows>
             </View>
             <View style={styles.adders}>
               <View style={adding && shimmer}>
@@ -269,7 +273,8 @@ const styles = StyleSheet.create({
   rule: { borderTopWidth: 1, borderStyle: "dashed", borderColor: color.ink },
   customer: { flexDirection: "row", alignItems: "center", gap: space.sm },
   customerName: { flex: 1 },
-  lines: { gap: space.lg },
+  /** Every line has the space below it. */
+  lines: { marginBottom: -space.lg },
   adders: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -space.md },
   total: {
     flexDirection: "row",

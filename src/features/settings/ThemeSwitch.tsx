@@ -5,6 +5,7 @@ import { chooseTheme, currentTheme, type Theme, THEMES } from "@/lib/appearance"
 import type { WebState } from "@/ui/Button";
 import { radio, RadioGroup } from "@/ui/Choice";
 import { Icon, type IconName } from "@/ui/Icon";
+import { fade, press } from "@/ui/motion";
 import { color, radius } from "@/ui/theme";
 
 const ICONS: Record<Theme, IconName> = { light: "sun", dark: "moon" };
@@ -21,6 +22,7 @@ export function ThemeSwitch() {
         return (
           <Pressable
             key={theme}
+            {...press("icon")}
             {...radio(selected)}
             {...{ title: name }}
             aria-label={name}
@@ -54,6 +56,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: color.line,
+    ...fade,
   },
   hovered: { backgroundColor: color.sunken },
   selected: { backgroundColor: color.ink, borderColor: color.ink },

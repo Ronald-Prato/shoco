@@ -1,6 +1,7 @@
 import { type ReactNode, useId, useState } from "react";
 import { StyleSheet, TextInput, type TextInputProps, View } from "react-native";
 import { Icon, type IconName } from "./Icon";
+import { fade, MotionView } from "./motion";
 import { Text } from "./Text";
 import { color, CONTROL_HEIGHT, font, radius, space } from "./theme";
 
@@ -34,14 +35,21 @@ export function FieldFrame({ id: given, label, hint, error, optional, children }
       </View>
       {children({ inputId: id, describedBy: message ? messageId : undefined })}
       {message ? (
-        <Text
-          variant="small"
-          tone={error ? "danger" : "faint"}
-          id={messageId}
-          live={Boolean(error)}
+        // A hint is there from the start. An error comes in.
+        <MotionView
+          key={error ? "error" : "hint"}
+          initial={error ? { opacity: 0, y: -4 } : false}
+          animate={{ opacity: 1, y: 0 }}
         >
-          {message}
-        </Text>
+          <Text
+            variant="small"
+            tone={error ? "danger" : "faint"}
+            id={messageId}
+            live={Boolean(error)}
+          >
+            {message}
+          </Text>
+        </MotionView>
       ) : null}
     </View>
   );
@@ -145,6 +153,7 @@ export const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: color.surface,
     paddingHorizontal: space.md,
+    ...fade,
   },
   focused: { borderColor: color.sea, boxShadow: `0 0 0 3px ${color.seaSoft}` },
   invalid: { borderColor: color.danger },

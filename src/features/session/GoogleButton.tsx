@@ -6,6 +6,7 @@ import { api } from "@convex/_generated/api";
 import { useI18n } from "@/i18n";
 import type { WebState } from "@/ui/Button";
 import { Notice } from "@/ui/Feedback";
+import { fade, press } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 import { color, radius, space } from "@/ui/theme";
 
@@ -52,6 +53,7 @@ export function GoogleButton() {
   return (
     <View style={styles.stack}>
       <Pressable
+        {...press()}
         role="button"
         aria-busy={starting}
         disabled={starting}
@@ -79,6 +81,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: color.lineStrong,
     backgroundColor: color.surface,
+    ...fade,
   },
   hovered: { backgroundColor: color.canvas },
 });

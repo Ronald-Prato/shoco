@@ -9,6 +9,7 @@ import { useI18n } from "@/i18n";
 import { useTask } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
 import { EmptyState, Loading } from "@/ui/Feedback";
+import { Rise } from "@/ui/motion";
 import { PageTitle } from "@/ui/Page";
 import { TextLink } from "@/ui/TextLink";
 import { color, space } from "@/ui/theme";
@@ -40,8 +41,10 @@ export function PublicReceiptScreen() {
         <meta name="robots" content="noindex" />
       </Head>
       <View role="main" style={styles.main}>
-        <ReceiptPaper document={document} label={t.invoice.previewLabel(document.number)} />
-        <View style={styles.narrow}>
+        <Rise>
+          <ReceiptPaper document={document} label={t.invoice.previewLabel(document.number)} />
+        </Rise>
+        <Rise order={2} style={styles.narrow}>
           <Button
             icon="download"
             label={t.invoice.download}
@@ -55,7 +58,7 @@ export function PublicReceiptScreen() {
             </TextLink>
             <LanguageSwitch />
           </View>
-        </View>
+        </Rise>
       </View>
     </ScrollView>
   );

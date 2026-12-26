@@ -12,6 +12,7 @@ import { errorText, useI18n } from "@/i18n";
 import { useUntoldWait } from "@/lib/online";
 import { Notice } from "./Feedback";
 import { Icon } from "./Icon";
+import { AnimatePresence, MotionView, TIME } from "./motion";
 import { Text } from "./Text";
 import { color, radius, space, TAB_BAR } from "./theme";
 
@@ -59,17 +60,25 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         </View>
       ) : null}
       <View style={styles.area} pointerEvents="none" role="status" aria-live="polite">
-        {toast ? (
-          <View style={styles.toast}>
-            <Icon
-              name={toast.tone === "ok" ? "circle-check" : "circle-alert"}
-              tint={toast.tone === "ok" ? color.sun : "#FFB4AB"}
-            />
-            <Text variant="strong" tone="onDark" style={styles.text}>
-              {toast.text}
-            </Text>
-          </View>
-        ) : null}
+        <AnimatePresence mode="wait">
+          {toast ? (
+            <MotionView
+              key={toast.id}
+              initial={{ opacity: 0, y: 28, scale: 0.94 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 14, transition: { duration: TIME.quick } }}
+              style={styles.toast}
+            >
+              <Icon
+                name={toast.tone === "ok" ? "circle-check" : "circle-alert"}
+                tint={toast.tone === "ok" ? color.sun : "#FFB4AB"}
+              />
+              <Text variant="strong" tone="onDark" style={styles.text}>
+                {toast.text}
+              </Text>
+            </MotionView>
+          ) : null}
+        </AnimatePresence>
       </View>
     </ToastContext.Provider>
   );

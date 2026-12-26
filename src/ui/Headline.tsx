@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { measure } from "@shared/invoice/text";
+import { Rise } from "./motion";
 import { Text } from "./Text";
 import { type } from "./theme";
 
@@ -26,13 +27,16 @@ export function Headline({
       style={{ alignSelf: "stretch" }}
       onLayout={(event) => setRoom(event.nativeEvent.layout.width)}
     >
-      <Text
-        variant={variant}
-        tone={tone}
-        style={{ fontSize: size, lineHeight, letterSpacing: (letterSpacing * size) / fontSize }}
-      >
-        {children}
-      </Text>
+      {/* Another amount is another arrival. */}
+      <Rise key={children} from={10}>
+        <Text
+          variant={variant}
+          tone={tone}
+          style={{ fontSize: size, lineHeight, letterSpacing: (letterSpacing * size) / fontSize }}
+        >
+          {children}
+        </Text>
+      </Rise>
     </View>
   );
 }

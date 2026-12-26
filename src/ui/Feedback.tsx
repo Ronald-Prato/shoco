@@ -2,15 +2,24 @@ import type { ComponentRef, ReactNode, Ref } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useI18n } from "@/i18n";
 import { Icon, type IconName } from "./Icon";
+import { MotionView, Rise } from "./motion";
 import { Text } from "./Text";
 import { color, radius, space } from "./theme";
 
 export function Loading({ fill = false }: { fill?: boolean }) {
   const { t } = useI18n();
   return (
-    <View style={[styles.loading, fill && styles.fill]} role="status" aria-label={t.common.loading}>
+    // What arrives at once does not need a spinner, which would only flash.
+    <MotionView
+      style={[styles.loading, fill && styles.fill]}
+      role="status"
+      aria-label={t.common.loading}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ delay: 0.2 }}
+    >
       <ActivityIndicator color={color.sea} />
-    </View>
+    </MotionView>
   );
 }
 
@@ -26,7 +35,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <View style={styles.empty}>
+    <Rise style={styles.empty}>
       <View style={styles.emptyIcon}>
         <Icon name={icon} size={22} tint={color.sea} />
       </View>
@@ -39,7 +48,7 @@ export function EmptyState({
         </Text>
       ) : null}
       {action ? <View style={styles.emptyAction}>{action}</View> : null}
-    </View>
+    </Rise>
   );
 }
 
@@ -62,7 +71,8 @@ export function Notice({
 }) {
   const look = NOTICE[tone];
   return (
-    <View
+    <Rise
+      from={6}
       ref={ref}
       tabIndex={ref ? -1 : undefined}
       style={[styles.notice, { backgroundColor: look.background }]}
@@ -74,7 +84,7 @@ export function Notice({
       <View style={styles.noticeBody}>
         {typeof children === "string" ? <Text>{children}</Text> : children}
       </View>
-    </View>
+    </Rise>
   );
 }
 

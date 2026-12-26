@@ -3,6 +3,7 @@ import { createContext, type ReactNode, use, useLayoutEffect, useMemo, useState 
 import { createPortal } from "react-dom";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useWide } from "@/lib/hooks";
+import { Rise } from "./motion";
 import { Text } from "./Text";
 import { space, TAB_BAR } from "./theme";
 
@@ -33,6 +34,21 @@ export function PageDock({ children }: { children: ReactNode }) {
   return element && createPortal(content, element);
 }
 
+/** The title of the page on screen. */
+let onScreen: string | null = null;
+
+/** From one section of a page to another, what stays the same does not come in again. */
+function useArrival(title: string) {
+  const [stays] = useState(() => onScreen === title);
+  useLayoutEffect(() => {
+    onScreen = title;
+    return () => {
+      onScreen = null;
+    };
+  }, [title]);
+  return stays ? { initial: false } : {};
+}
+
 type PageProps = {
   title: string;
   /** Under the title. */
@@ -48,6 +64,7 @@ export function Page({ title, text, before, actions, children }: PageProps) {
   const wide = useWide();
   const [element, setElement] = useState<Element | null>(null);
   const [docked, setDocked] = useState(false);
+  const arrival = useArrival(title);
   const dock = useMemo(() => ({ element, setDocked }), [element]);
   // With a dock, it is the dock that keeps clear of the floating menu.
   const floating = !wide && !docked;
@@ -59,17 +76,21 @@ export function Page({ title, text, before, actions, children }: PageProps) {
         contentContainerStyle={[wide ? styles.wide : styles.narrow, floating && styles.endAbove]}
       >
         <View role="main" style={styles.content}>
-          {before}
-          <View style={styles.header}>
-            <View style={styles.heading}>
-              <Text variant="title" level={1}>
-                {title}
-              </Text>
-              {text ? <Text tone="muted">{text}</Text> : null}
+          <Rise {...arrival} style={styles.top}>
+            {before}
+            <View style={styles.header}>
+              <View style={styles.heading}>
+                <Text variant="title" level={1}>
+                  {title}
+                </Text>
+                {text ? <Text tone="muted">{text}</Text> : null}
+              </View>
+              {actions ? <View style={styles.actions}>{actions}</View> : null}
             </View>
-            {actions ? <View style={styles.actions}>{actions}</View> : null}
-          </View>
-          <Dock value={dock}>{children}</Dock>
+          </Rise>
+          <Rise order={1} {...arrival} style={styles.body}>
+            <Dock value={dock}>{children}</Dock>
+          </Rise>
         </View>
       </ScrollView>
       <div ref={setElement} />
@@ -90,6 +111,8 @@ const styles = StyleSheet.create({
   wide: { paddingHorizontal: space.xxxl, paddingTop: 40, paddingBottom: 80 },
   narrow: { paddingHorizontal: space.lg, paddingTop: space.xl, paddingBottom: space.xxxl },
   content: { width: "100%", maxWidth: 1080, alignSelf: "center", gap: space.xl },
+  top: { gap: space.xl },
+  body: { gap: space.xl },
   header: {
     flexDirection: "row",
     flexWrap: "wrap",

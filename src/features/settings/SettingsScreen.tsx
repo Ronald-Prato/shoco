@@ -3,6 +3,7 @@ import type { ComponentType } from "react";
 import { StyleSheet, View } from "react-native";
 import { useI18n } from "@/i18n";
 import { SectionLinks } from "@/ui/Choice";
+import { Rise } from "@/ui/motion";
 import { Page } from "@/ui/Page";
 import { space } from "@/ui/theme";
 import { AccountSettings } from "./AccountSettings";
@@ -44,7 +45,9 @@ export function SettingsScreen() {
         />
         <ThemeSwitch />
       </View>
-      <Section />
+      <Rise key={section}>
+        <Section />
+      </Rise>
     </Page>
   );
 }

@@ -5,6 +5,7 @@ import { formatAmount, type NumberLocale } from "@shared/money";
 import type { LineField } from "@shared/receipt/fields";
 import { useI18n } from "@/i18n";
 import { Icon } from "@/ui/Icon";
+import { fade, press, useIsPresent } from "@/ui/motion";
 import { shimmer } from "@/ui/shimmer";
 import { Text } from "@/ui/Text";
 import { color, font, space } from "@/ui/theme";
@@ -83,7 +84,10 @@ export function PaperLine({
   const { quantity, price } = tidyLine(line, locale);
   const tidyQuantity = () => quantity !== line.quantity && onChange({ quantity });
   const tidyPrice = () => price !== line.price && onChange({ price });
-  const label = (name: string) => `${name}, ${t.editor.line(position)}`;
+  // While it closes, the next line already has its number.
+  const here = useIsPresent();
+  const label = (name: string) => (here ? `${name}, ${t.editor.line(position)}` : undefined);
+  const wrong = (field: LineField) => here && errors.includes(field);
   return (
     <View style={styles.line}>
       <View style={styles.row}>
@@ -94,7 +98,7 @@ export function PaperLine({
           onChangeText={(description) => onChange({ description })}
           onSubmitEditing={() => document.getElementById(priceId(line))?.focus()}
           submitBehavior="submit"
-          invalid={errors.includes("description")}
+          invalid={wrong("description")}
           changing={changing.includes("description")}
           maxLength={LIMITS.description}
           autoFocus={autoFocus}
@@ -102,8 +106,9 @@ export function PaperLine({
         />
         {onRemove ? (
           <Pressable
+            {...press("icon")}
             role="button"
-            aria-label={t.editor.removeLine(position)}
+            aria-label={here ? t.editor.removeLine(position) : undefined}
             onPress={onRemove}
             hitSlop={8}
             style={styles.remove}
@@ -118,7 +123,7 @@ export function PaperLine({
           value={line.quantity}
           onChangeText={(quantity) => onChange({ quantity })}
           onLeave={tidyQuantity}
-          invalid={errors.includes("quantity")}
+          invalid={wrong("quantity")}
           changing={changing.includes("quantity")}
           inputMode="decimal"
           selectTextOnFocus
@@ -134,7 +139,7 @@ export function PaperLine({
           onLeave={tidyPrice}
           onSubmitEditing={onNext}
           submitBehavior="submit"
-          invalid={errors.includes("price")}
+          invalid={wrong("price")}
           changing={changing.includes("price")}
           inputMode="decimal"
           style={styles.price}
@@ -148,7 +153,7 @@ export function PaperLine({
 }
 
 const styles = StyleSheet.create({
-  line: { gap: space.xs },
+  line: { gap: space.xs, paddingBottom: space.lg },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm },
   mono: { fontFamily: font.monoRegular, fontSize: 15 },
   amount: { flex: 1, textAlign: "right" },
@@ -164,6 +169,7 @@ const styles = StyleSheet.create({
     borderStyle: "dashed",
     borderColor: color.outline,
     outlineStyle: "none" as never,
+    ...fade,
   },
   focused: { borderStyle: "solid", borderColor: color.sea, backgroundColor: color.seaSoft },
   invalid: { borderStyle: "solid", borderColor: color.danger, backgroundColor: color.dangerSoft },

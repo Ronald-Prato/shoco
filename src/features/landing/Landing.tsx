@@ -9,6 +9,7 @@ import { useI18n } from "@/i18n";
 import { useWide } from "@/lib/hooks";
 import { Icon } from "@/ui/Icon";
 import { Logo } from "@/ui/Logo";
+import { Rise } from "@/ui/motion";
 import { PageTitle } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { TextLink } from "@/ui/TextLink";
@@ -26,22 +27,26 @@ export function Landing() {
           <LanguageSwitch />
         </View>
         <View role="main" style={styles.main}>
-          <Text variant="display" level={1} style={wide ? undefined : styles.titleNarrow}>
-            {t.landing.title}
-          </Text>
-          <Text tone="muted" style={styles.text}>
-            {t.landing.text}
-          </Text>
-          <View style={styles.signIn}>
+          <Rise>
+            <Text variant="display" level={1} style={wide ? undefined : styles.titleNarrow}>
+              {t.landing.title}
+            </Text>
+          </Rise>
+          <Rise order={1}>
+            <Text tone="muted" style={styles.text}>
+              {t.landing.text}
+            </Text>
+          </Rise>
+          <Rise order={2} style={styles.signIn}>
             <GoogleButton />
             {testSignInEnabled ? <TestSignIn /> : null}
             <Text variant="small" tone="faint">
               {t.landing.agree}
             </Text>
-          </View>
+          </Rise>
           <View style={styles.points}>
-            {t.landing.points.map((point) => (
-              <View key={point.title} style={styles.point}>
+            {t.landing.points.map((point, index) => (
+              <Rise key={point.title} order={3 + index} style={styles.point}>
                 <View style={styles.check}>
                   <Icon name="check" size={14} tint={color.onSun} />
                 </View>
@@ -49,7 +54,7 @@ export function Landing() {
                   <Text variant="strong">{point.title}</Text>
                   <Text tone="muted">{point.text}</Text>
                 </View>
-              </View>
+              </Rise>
             ))}
           </View>
         </View>
