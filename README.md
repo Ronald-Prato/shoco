@@ -99,6 +99,8 @@ keep a copy of it.
 - **A short menu.** Receipts and invoices are two sections of one place, the sales, which opens on
   the receipts. On a phone, the inventory and the settings are behind “More”, and one button makes
   anything new. A new screen goes inside one of those places before it gets one of its own.
+  Making a receipt or an invoice has the whole screen, without the menu: their routes are outside
+  of `(main)`.
 - **The home and the taxes are put away.** They keep working at their addresses (`/home`, `/taxes`,
   `/settings?section=taxes`), but nothing links to them, because they only know about invoices. To
   bring them back, list them in `Shell.tsx` and `SettingsScreen.tsx`.

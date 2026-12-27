@@ -38,8 +38,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     () =>
       scopeOf(theme, {
         "safe-top": insets.top,
-        "tab-bottom": bottom,
-        // The menu hides while somebody types.
+        // The menu hides while somebody types, and the keyboard covers the bar of the system.
+        "tab-bottom": typing ? LEAST : bottom,
         "tab-clearance": typing ? LEAST : TAB_BAR.height + LEAST + bottom,
       }),
     [theme, insets.top, bottom, typing],

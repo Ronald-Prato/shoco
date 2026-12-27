@@ -140,6 +140,17 @@ export const flows = {
     await button(menu, "Create").click();
     await page.getByRole("menuitem", { name: "Make receipt" }).click();
 
+    // It has the whole screen, as an invoice does. Going back keeps what was typed.
+    await page.getByRole("heading", { name: "New receipt", level: 1 }).waitFor();
+    assert.equal(await menu.count(), 0);
+    await field(page, "Customer").fill("Jon Doe");
+    await button(page, "Back").click();
+    await page.getByRole("heading", { name: "Sales", level: 1 }).waitFor();
+    await button(menu, "Create").click();
+    await page.getByRole("menuitem", { name: "Make receipt" }).click();
+    assert.equal(await field(page, "Customer").inputValue(), "Jon Doe");
+    await field(page, "Customer").fill("");
+
     // What is missing gets the focus.
     await button(page, /^Make receipt/).click();
     await page.getByText("Complete the highlighted fields").waitFor();

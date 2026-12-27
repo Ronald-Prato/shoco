@@ -15,7 +15,7 @@ import { useMutation } from "@/lib/online";
 import { Button, IconButton } from "@/ui/Button";
 import { Segmented } from "@/ui/Choice";
 import { OpeningRow, Rows } from "@/ui/motion";
-import { Page, PageDock } from "@/ui/Page";
+import { PageDock, TaskPage } from "@/ui/Page";
 import { shimmer } from "@/ui/shimmer";
 import { Text } from "@/ui/Text";
 import { color, font, radius, space } from "@/ui/theme";
@@ -109,7 +109,12 @@ export function NewReceiptScreen() {
           ? t.errors.totalTooLarge
           : undefined;
   return (
-    <Page title={r.new} text={r.newText}>
+    <TaskPage
+      title={r.new}
+      text={r.newText}
+      // What is typed stays for the next time.
+      onBack={() => (router.canGoBack() ? router.back() : router.replace("/receipts"))}
+    >
       <Desk>
         <Paper>
           <View style={styles.paper}>
@@ -244,7 +249,7 @@ export function NewReceiptScreen() {
           }}
         />
       ) : null}
-    </Page>
+    </TaskPage>
   );
 }
 

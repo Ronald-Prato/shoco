@@ -28,6 +28,7 @@ import { Text } from "@/ui/Text";
 import { focusOn } from "@/ui/focus";
 import { color, SAFE_TOP, space } from "@/ui/theme";
 import { useToast } from "@/ui/Toast";
+import { TopBar } from "@/ui/TopBar";
 import { EditorFields } from "./EditorFields";
 import {
   type EditorForm,
@@ -302,31 +303,24 @@ function Editor(props: EditorProps) {
   return (
     <View style={styles.screen}>
       <PageTitle>{title}</PageTitle>
-      <View style={styles.bar}>
-        <Button
-          small
-          kind="ghost"
-          icon="chevron-left"
-          label={t.common.back}
-          onPress={() =>
-            guard.ask(() => (router.canGoBack() ? router.back() : router.replace("/invoices")))
-          }
-        />
-        <View style={styles.barTitle}>
-          <Text variant="heading" level={1} lines={1}>
-            {title}
-          </Text>
+      <TopBar
+        title={title}
+        onBack={() =>
+          guard.ask(() => (router.canGoBack() ? router.back() : router.replace("/invoices")))
+        }
+        status={
           <SaveStatus
             state={autosave.state}
             problem={invalid}
             onRetry={() => void autosave.retry()}
           />
-        </View>
+        }
+      >
         {autosave.deletable ? (
           <IconButton icon="trash-2" label={e.delete} onPress={() => setConfirmingDelete(true)} />
         ) : null}
         {wide ? issueButton : null}
-      </View>
+      </TopBar>
       {autosave.state === "conflict" ? (
         <View style={styles.conflict}>
           <Notice tone="warning">
@@ -481,16 +475,6 @@ function SaveStatus({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   screen: { flex: 1, paddingTop: SAFE_TOP as never, backgroundColor: color.surface },
-  bar: {
-    minHeight: 64,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sm,
-    paddingHorizontal: space.md,
-    borderBottomWidth: 1,
-    borderBottomColor: color.line,
-  },
-  barTitle: { flex: 1, minWidth: 0 },
   conflict: { padding: space.md, borderBottomWidth: 1, borderBottomColor: color.line },
   choices: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   failed: { flexDirection: "row", alignItems: "center" },

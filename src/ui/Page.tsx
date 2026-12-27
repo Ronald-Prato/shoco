@@ -1,5 +1,5 @@
 import Head from "expo-router/head";
-import { type ReactNode, useLayoutEffect, useState } from "react";
+import { createContext, type ReactNode, use, useLayoutEffect, useState } from "react";
 import { ScrollView, StyleSheet, View } from "./primitives";
 import { useWide } from "@/lib/hooks";
 import { Docked, DockProvider, useDock } from "./dock";
@@ -7,6 +7,7 @@ import { useMenuRoom } from "./menuRoom";
 import { Rise } from "./motion";
 import { Text } from "./Text";
 import { SAFE_TOP, space, TAB_BAR } from "./theme";
+import { TopBar } from "./TopBar";
 
 export function PageTitle({ children }: { children: string }) {
   return (
@@ -16,12 +17,16 @@ export function PageTitle({ children }: { children: string }) {
   );
 }
 
+/** Whether the page is one task, with nothing floating over it. */
+const Alone = createContext(false);
+
 /** Goes under the scrolling content of the page, so it never covers any of it. */
 export function PageDock({ children }: { children: ReactNode }) {
   const wide = useWide();
+  const alone = use(Alone);
   return (
     <Docked>
-      <View style={wide ? styles.dockWide : styles.dockNarrow}>
+      <View style={wide ? styles.dockWide : [styles.dockNarrow, alone && styles.dockAlone]}>
         <View style={styles.content}>{children}</View>
       </View>
     </Docked>
@@ -92,6 +97,35 @@ export function Page({ title, text, before, actions, children }: PageProps) {
   );
 }
 
+type TaskPageProps = Pick<PageProps, "title" | "text" | "children"> & { onBack: () => void };
+
+/** The frame of one task, which has the screen to itself. Its route is outside of the menu. */
+export function TaskPage({ title, text, onBack, children }: TaskPageProps) {
+  const wide = useWide();
+  const { place, slot } = useDock();
+  return (
+    <Alone value={true}>
+      <View style={styles.page}>
+        <PageTitle>{title}</PageTitle>
+        <TopBar title={title} onBack={onBack} />
+        <ScrollView style={styles.fill} contentContainerStyle={wide ? styles.wide : styles.narrow}>
+          <View role="main" style={styles.content}>
+            <Rise style={styles.body}>
+              {text ? (
+                <Text tone="muted" align="center">
+                  {text}
+                </Text>
+              ) : null}
+              <DockProvider value={place}>{children}</DockProvider>
+            </Rise>
+          </View>
+        </ScrollView>
+        {slot}
+      </View>
+    </Alone>
+  );
+}
+
 const styles = StyleSheet.create({
   page: { flex: 1, paddingTop: SAFE_TOP as never },
   fill: { flex: 1 },
@@ -101,6 +135,7 @@ const styles = StyleSheet.create({
     paddingTop: space.md,
     paddingBottom: TAB_BAR.clearance as never,
   },
+  dockAlone: { paddingBottom: TAB_BAR.bottom as never },
   stopAbove: { scrollPaddingBottom: TAB_BAR.clearance } as object,
   endAbove: { paddingBottom: `calc(${space.xl}px + ${TAB_BAR.clearance})` as never },
   wide: { paddingHorizontal: space.xxxl, paddingTop: 40, paddingBottom: 80 },
