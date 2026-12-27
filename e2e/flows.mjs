@@ -131,7 +131,14 @@ export const flows = {
     const names = await menu
       .getByRole("link")
       .evaluateAll((links) => links.map((link) => link.getAttribute("aria-label")));
-    assert.deepEqual(names, ["Receipts", "Invoices", "Dashboard", "Items", "Settings"]);
+    assert.deepEqual(names, [
+      "Receipts",
+      "Invoices",
+      "Clients",
+      "Dashboard",
+      "Inventory",
+      "Settings",
+    ]);
     await button(menu, "Create").click();
     await page.getByRole("menuitem", { name: "Make receipt" }).click();
 
@@ -299,7 +306,7 @@ export const flows = {
     await page.getByText("Saved", { exact: true }).waitFor();
 
     await visit(page, "/receipts/new");
-    await button(page, "Saved items").click();
+    await button(page, "From inventory").click();
     await page.getByRole("button", { name: /Keshi yena/ }).click();
     // It takes the place of the empty line, in the currency of the receipt.
     assert.equal(await field(page, "Price, line 1").inputValue(), "20.00");
@@ -308,6 +315,118 @@ export const flows = {
     for (const text of ["RECIBO: R-00001", "Te aworo!", "USD 20,00"]) {
       await page.getByText(text, { exact: true }).waitFor();
     }
+  },
+
+  async "keeps products and services in one inventory, each with its code"({ page }) {
+    await page.setViewportSize(PHONE);
+    await signIn(page);
+    await setUpBusiness(page);
+    const menu = page.getByRole("navigation", { name: "Main menu" });
+    await menu.getByRole("link", { name: "Inventory" }).click();
+    await page.getByText("Your inventory is empty").waitFor();
+    const dialog = page.getByRole("dialog");
+    const add = async (kind, code, name, price) => {
+      await button(page, "New item").first().click();
+      await dialog.getByRole("radio", { name: kind }).click();
+      await dialog.getByRole("heading", { name: `New ${kind.toLowerCase()}` }).waitFor();
+      await dialog.getByText(code, { exact: true }).waitFor();
+      await field(dialog, "Description").fill(name);
+      await field(dialog, "Price").fill(price);
+      await button(dialog, "Save").click();
+      await dialog.waitFor({ state: "detached" });
+    };
+    await add("Product", "0001", "Pan bati", "3.50");
+    await add("Service", "0002", "Haircut", "30");
+    await add("Product", "0003", "Shampoo", "18.50");
+    const row = (name) => page.getByRole("list").getByRole("button", { name });
+    await row(/Haircut.*0002 · Service.*AWG 30.00/).waitFor();
+    // The newest goes first.
+    assert.match(await page.getByRole("listitem").first().innerText(), /Shampoo/);
+
+    await page.getByRole("radio", { name: "Services" }).click();
+    await row(/Pan bati/).waitFor({ state: "detached" });
+    await row(/Haircut/).waitFor();
+    await page.getByRole("radio", { name: "All" }).click();
+    await field(page, "Search by name or code").fill("0003");
+    await row(/Haircut/).waitFor({ state: "detached" });
+    await row(/Shampoo/).waitFor();
+    await field(page, "Search by name or code").fill("");
+    // It changes in everything but its code, that goes with it to the archive.
+    await row(/Haircut/).click();
+    await dialog.getByRole("radio", { name: "Product" }).click();
+    await button(dialog, "Save").click();
+    await row(/Haircut.*0002 · Product/).waitFor();
+    await page
+      .getByRole("listitem")
+      .filter({ hasText: "Haircut" })
+      .getByRole("button", { name: "Archive" })
+      .click();
+    await page.getByRole("radio", { name: "Archived" }).click();
+    await row(/Haircut.*0002/).waitFor();
+
+    await visit(page, "/receipts/new");
+    await button(page, "From inventory").click();
+    await field(dialog, "Search by name or code").fill("0001");
+    await dialog.getByRole("button", { name: /Shampoo/ }).waitFor({ state: "detached" });
+    await dialog.getByRole("button", { name: /Pan bati/ }).click();
+    assert.equal(await field(page, "Description, line 1").inputValue(), "Pan bati");
+  },
+
+  async "saves the customers of the receipts as clients"({ page }) {
+    await page.setViewportSize(PHONE);
+    await signIn(page);
+    await setUpBusiness(page);
+    const main = page.getByRole("main");
+    const sell = async (number) => {
+      await fillLine(page, 1, "Pan bati", "2", "5");
+      await button(page, /^Make receipt/).click();
+      await page.getByRole("heading", { name: number, level: 1 }).waitFor();
+    };
+    await visit(page, "/receipts/new");
+    await field(page, "Customer").fill("José Croes");
+    await page.getByText("New: it will be saved in your clients").waitFor();
+    await sell("R-00001");
+    await button(page, "More actions").click();
+    await page.getByRole("menuitem", { name: "See client" }).click();
+    await page.getByRole("heading", { name: "José Croes", level: 1 }).waitFor();
+    // What was not known then is added later, and the address is not needed.
+    await editClient(page);
+    await field(page, "Phone").fill("593 0000");
+    await button(page, "Save").click();
+    await main.getByText("593 0000").waitFor();
+
+    // Typed in another way, it is the same client. With a part of it, it is offered.
+    await visit(page, "/receipts/new");
+    await field(page, "Customer").fill("jose croes");
+    await page.getByText("One of your clients").waitFor();
+    await field(page, "Customer").fill("José");
+    await button(page, "José Croes").click();
+    assert.equal(await field(page, "Customer").inputValue(), "José Croes");
+    await sell("R-00002");
+
+    // One who is registered apart, and buys from their own page.
+    await visit(page, "/clients");
+    await button(page, "New client").first().click();
+    await field(page, "Name").fill("Maria Kelly");
+    await button(page, "Save").click();
+    await page.getByRole("heading", { name: "Maria Kelly", level: 1 }).waitFor();
+    await page.getByText("No receipts or invoices for this client yet").waitFor();
+    await button(main, "Make receipt").click();
+    await page.getByText("One of your clients").waitFor();
+    assert.equal(await field(page, "Customer").inputValue(), "Maria Kelly");
+    await sell("R-00003");
+
+    await visit(page, "/clients");
+    await page.getByRole("link", { name: /Maria Kelly/ }).waitFor();
+    await page.getByRole("link", { name: /José Croes.*593 0000/ }).click();
+    await main.getByRole("link", { name: /R-00002/ }).waitFor();
+    await main.getByRole("link", { name: /R-00001/ }).waitFor();
+    assert.equal(await main.getByRole("link", { name: /R-00003/ }).count(), 0);
+    // Or chosen from the list, on the paper.
+    await visit(page, "/receipts/new");
+    await button(page, "Choose a client").click();
+    await page.getByRole("dialog").getByRole("button", { name: /Maria/ }).click();
+    assert.equal(await field(page, "Customer").inputValue(), "Maria Kelly");
   },
 
   async "turns dark and light again, and the paper stays white"({ page }) {
@@ -364,18 +483,17 @@ export const flows = {
     await issue(page);
     await page.getByRole("heading", { name: "INV-00001", level: 1 }).waitFor();
 
-    // The list says what is owed, and leads to the clients, that the menu has no place for.
+    // The list says what is owed, and the client has it too.
     await main.getByRole("link", { name: "Invoices" }).click();
     await main.getByText("1 open invoice").waitFor();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     );
     assert.ok(overflow <= 0, `The page is ${overflow}px too wide`);
-    await main.getByRole("link", { name: "Clients" }).click();
+    await menu.getByRole("link", { name: "Clients" }).click();
     await page.getByRole("link", { name: /Playa Kitchen NV/ }).click();
     await main.getByRole("link", { name: /INV-00001/ }).waitFor();
-    await main.getByRole("link", { name: "Clients" }).click();
-    await main.getByRole("link", { name: "Invoices" }).click();
+    await menu.getByRole("link", { name: "Invoices" }).click();
 
     await main.getByRole("link", { name: /INV-00001/ }).click();
     await recordPayment(page);
@@ -584,7 +702,7 @@ export const flows = {
     const classic = page.getByRole("radio", { name: "Classic", checked: true });
     await classic.waitFor();
     // Nothing is saved yet, so a link asks first.
-    await page.getByRole("link", { name: "Items" }).click();
+    await page.getByRole("link", { name: "Inventory" }).click();
     await button(page.getByRole("dialog", { name: "Leave without saving?" }), "Cancel").click();
     await classic.waitFor();
     // So does the Back button of the browser, as many times as it is pressed.
@@ -610,8 +728,8 @@ export const flows = {
     await button(page, "Colour: #1F5FBF").waitFor();
     await button(page, "Save").click();
     await page.getByText("Saved", { exact: true }).waitFor();
-    await page.getByRole("link", { name: "Items" }).click();
-    await page.getByRole("heading", { name: "Items", level: 1 }).waitFor();
+    await page.getByRole("link", { name: "Inventory" }).click();
+    await page.getByRole("heading", { name: "Inventory", level: 1 }).waitFor();
     await visit(page, "/settings?section=design");
     await button(page, "Remove logo").waitFor();
     await classic.waitFor();
@@ -686,7 +804,7 @@ export const flows = {
     await addClient(page);
     // How many was typed first, and an item does not say it.
     await field(page, "Qty, line 1").fill("20");
-    await button(page, "Saved items").click();
+    await button(page, "From inventory").click();
     await page.getByRole("dialog").getByText("Hosting").click();
     assert.equal(await field(page, "Qty, line 1").inputValue(), "20");
     await page.getByText("AWG 3,600.00").first().waitFor();
@@ -701,7 +819,7 @@ export const flows = {
     await field(dialog, "Florins per dollar").fill("1.7925");
     await button(dialog, "Convert prices").click();
     await dialog.waitFor({ state: "detached" });
-    await button(page, "Saved items").click();
+    await button(page, "From inventory").click();
     await dialog.getByText("Hosting").click();
     const prices = () =>
       Promise.all([1, 2, 3].map((line) => field(page, `Price, line ${line}`).inputValue()));
@@ -1382,7 +1500,7 @@ export const flows = {
     for (const [path, title] of [
       ["/receipts", "Recibonan"],
       ["/dashboard", "Dashboard"],
-      ["/items", "Productonan"],
+      ["/items", "Inventario"],
       ["/settings", "Ahuste"],
       ["/invoices", "Facturanan"],
       ["/clients", "Clientenan"],

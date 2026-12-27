@@ -1,4 +1,4 @@
-/** Receipts for sales paid on the spot. They stand on their own: no client, no ledger. */
+/** Receipts for sales paid on the spot. They stand on their own: no ledger. */
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { addDays, isIsoDate, startInAruba } from "../shared/dates";
@@ -14,6 +14,7 @@ import {
 } from "../shared/receipt/model";
 import { MAX_SPAN_DAYS, type Span, spanDays, summarizeSales } from "../shared/receipt/sales";
 import type { Doc } from "./_generated/dataModel";
+import { clientOrNew } from "./lib/clients";
 import { fail } from "./lib/errors";
 import {
   companyMutation,
@@ -43,6 +44,19 @@ function documentOf(receipt: Doc<"receipts">): Omit<ReceiptDocument, "url"> {
   };
 }
 
+/** What a list says about a receipt. */
+const summaryOf = (receipt: Doc<"receipts">) => ({
+  _id: receipt._id,
+  number: receipt.number,
+  issuedAt: receipt.issuedAt,
+  currency: receipt.currency,
+  totalCents: receipt.totalCents,
+  voided: receipt.voidedAt !== undefined,
+  customer: receipt.customer ?? null,
+  firstLine: receipt.lines[0]?.description ?? "",
+  otherLines: receipt.lines.length - 1,
+});
+
 /** Newest first. */
 export const list = companyQuery({
   args: { paginationOpts: paginationOptsValidator },
@@ -52,20 +66,21 @@ export const list = companyQuery({
       .withIndex("by_company", (q) => q.eq("companyId", ctx.company._id))
       .order("desc")
       .paginate(paginationOpts);
-    return {
-      ...result,
-      page: result.page.map((receipt) => ({
-        _id: receipt._id,
-        number: receipt.number,
-        issuedAt: receipt.issuedAt,
-        currency: receipt.currency,
-        totalCents: receipt.totalCents,
-        voided: receipt.voidedAt !== undefined,
-        customer: receipt.customer ?? null,
-        firstLine: receipt.lines[0]?.description ?? "",
-        otherLines: receipt.lines.length - 1,
-      })),
-    };
+    return { ...result, page: result.page.map(summaryOf) };
+  },
+});
+
+/** Newest first. */
+export const listByClient = companyQuery({
+  args: { clientId: v.id("clients"), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { clientId, paginationOpts }) => {
+    await getOwned(ctx, "clients", clientId);
+    const result = await ctx.db
+      .query("receipts")
+      .withIndex("by_client", (q) => q.eq("clientId", clientId))
+      .order("desc")
+      .paginate(paginationOpts);
+    return { ...result, page: result.page.map(summaryOf) };
   },
 });
 
@@ -126,6 +141,7 @@ export const get = companyQuery({
     return {
       _id: receipt._id,
       document: documentOf(receipt),
+      clientId: receipt.clientId ?? null,
       shareToken: receipt.shareToken ?? null,
     };
   },
@@ -148,7 +164,8 @@ export const shared = publicQuery({
 
 /**
  * Numbers a sale and freezes it, all at once. Calling it again with the same key
- * returns the same receipt, so a retry never uses a second number.
+ * returns the same receipt, so a retry never uses a second number. A customer who is not a
+ * client yet becomes one.
  */
 export const create = companyMutation({
   args: {
@@ -158,6 +175,8 @@ export const create = companyMutation({
     currency: vCurrency,
     method: vPaymentMethod,
     customer: v.optional(v.string()),
+    /** The client that was chosen. Without it, the customer is found by name. */
+    clientId: v.optional(v.id("clients")),
   },
   returns: v.id("receipts"),
   handler: async (ctx, args) => {
@@ -177,6 +196,8 @@ export const create = companyMutation({
     if (problem === "tooLarge") fail("totalTooLarge");
     if (problem) fail("invalidInput", "unitPrice");
 
+    const chosen = args.clientId && (await getOwned(ctx, "clients", args.clientId))._id;
+    const clientId = customer && (chosen ?? (await clientOrNew(ctx, customer)));
     const sequence = company.nextReceipt ?? 1;
     await ctx.db.patch("companies", company._id, { nextReceipt: sequence + 1 });
     return await ctx.db.insert("receipts", {
@@ -188,6 +209,7 @@ export const create = companyMutation({
       language: company.invoicing.language,
       method: args.method,
       customer,
+      clientId: clientId || undefined,
       lines,
       totalCents,
       issuer: company.issuer,

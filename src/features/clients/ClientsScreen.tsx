@@ -4,10 +4,9 @@ import { useState } from "react";
 import { View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import { useI18n } from "@/i18n";
-import { useDebounced, useWide } from "@/lib/hooks";
+import { useDebounced } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
 import { ArchiveFilter } from "@/ui/ArchiveFilter";
-import { BackLink } from "@/ui/BackLink";
 import { EmptyState, Loading } from "@/ui/Feedback";
 import { Icon } from "@/ui/Icon";
 import { List, ListRow } from "@/ui/List";
@@ -15,12 +14,12 @@ import { LoadMore, PAGE_SIZE } from "@/ui/LoadMore";
 import { Page } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { color } from "@/ui/theme";
+import { contactOf } from "./contact";
 import { ClientDialog } from "./ClientDialog";
 
 export function ClientsScreen() {
   const { t } = useI18n();
   const router = useRouter();
-  const wide = useWide();
   const [search, setSearch] = useState("");
   const [archived, setArchived] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -32,12 +31,7 @@ export function ClientsScreen() {
   );
   const add = <Button icon="plus" label={t.clients.new} onPress={() => setAdding(true)} />;
   return (
-    <Page
-      title={t.clients.title}
-      // On a phone the menu has no place for the clients: they are reached from the invoices.
-      before={wide ? null : <BackLink label={t.nav.invoices} href="/invoices" />}
-      actions={add}
-    >
+    <Page title={t.clients.title} actions={add}>
       <ArchiveFilter
         searchLabel={t.clients.search}
         search={search}
@@ -59,9 +53,11 @@ export function ClientsScreen() {
                   <Text variant="strong" lines={1}>
                     {client.name}
                   </Text>
-                  <Text variant="small" tone="muted" lines={1}>
-                    {client.address.replace(/\s*\n\s*/g, ", ")}
-                  </Text>
+                  {contactOf(client) ? (
+                    <Text variant="small" tone="muted" lines={1}>
+                      {contactOf(client)}
+                    </Text>
+                  ) : null}
                 </View>
                 <Icon name="chevron-right" tint={color.faint} />
               </ListRow>

@@ -1,13 +1,17 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { vClientSnapshot } from "../shared/invoice/model";
+import { LIMITS } from "../shared/limits";
+import { nameKey } from "../shared/names";
 import { internal } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
+import { clientNamed } from "./lib/clients";
 import { companyMutation, companyQuery, getOwned } from "./lib/functions";
 import { searchTextOf } from "./lib/documents";
 import * as input from "./lib/input";
 
 const DRAFT_BATCH = 100;
+const SUGGESTIONS = 3;
 
 export const list = companyQuery({
   args: { search: v.string(), archived: v.boolean(), paginationOpts: paginationOptsValidator },
@@ -29,6 +33,23 @@ export const list = companyQuery({
   },
 });
 
+/** Who a name typed on a receipt is: a client that is saved, or some that look like it. */
+export const match = companyQuery({
+  args: { name: v.string() },
+  handler: async (ctx, { name }) => {
+    const term = name.trim();
+    if (!term || term.length > LIMITS.name) return { known: false, similar: [] };
+    if (await clientNamed(ctx, term)) return { known: true, similar: [] };
+    const similar = await ctx.db
+      .query("clients")
+      .withSearchIndex("search_name", (q) =>
+        q.search("name", term).eq("companyId", ctx.company._id).eq("archived", false),
+      )
+      .take(SUGGESTIONS);
+    return { known: false, similar: similar.map(({ _id, name }) => ({ _id, name })) };
+  },
+});
+
 export const get = companyQuery({
   args: { id: v.string() },
   handler: async (ctx, args) => {
@@ -42,11 +63,13 @@ export const get = companyQuery({
 export const create = companyMutation({
   args: { client: vClientSnapshot },
   returns: v.id("clients"),
-  handler: async (ctx, { client }) => {
+  handler: async (ctx, args) => {
+    const client = input.client(args.client);
     return await ctx.db.insert("clients", {
       companyId: ctx.company._id,
       archived: false,
-      ...input.client(client),
+      ...client,
+      nameKey: nameKey(client.name),
     });
   },
 });
@@ -59,7 +82,7 @@ export const update = companyMutation({
     const { name, address, email, phone, taxId } = await getOwned(ctx, "clients", id);
     const current = { name, address, email, phone, taxId };
     const client = input.client(input.changed(current, change));
-    await ctx.db.patch("clients", id, client);
+    await ctx.db.patch("clients", id, { ...client, nameKey: nameKey(client.name) });
     if (client.name === name) return null;
     await ctx.scheduler.runAfter(0, internal.clients.renameInDrafts, { id, cursor: null });
     return null;

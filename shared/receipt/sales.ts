@@ -2,6 +2,7 @@
 import { addDays, addMonths, monthOf, timeInAruba, todayInAruba } from "../dates";
 import { awgRateOf, type Currency, type PaymentMethod } from "../invoice/model";
 import { lineTotal, toAwg } from "../money";
+import { nameKey } from "../names";
 import type { ReceiptLine } from "./model";
 
 type Sold = { cents: number; count: number };
@@ -30,12 +31,6 @@ export type SoldReceipt = {
   totalCents: number;
   voidedAt?: number;
 };
-
-/** The same thing is typed, or dictated, in more than one way. */
-export function nameKey(name: string): string {
-  const plain = name.normalize("NFD").replace(/\p{M}/gu, "");
-  return plain.toLowerCase().replace(/\s+/g, " ").trim();
-}
 
 /** 0 is Monday. */
 export function weekdayOf(day: string): number {

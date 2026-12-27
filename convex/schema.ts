@@ -13,6 +13,7 @@ import {
   vTaxRegime,
   vTotals,
 } from "../shared/invoice/model";
+import { vItemKind } from "../shared/items";
 import { vReceiptLine } from "../shared/receipt/model";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
@@ -85,6 +86,8 @@ export default defineSchema({
     nextCredit: v.number(),
     /** Businesses from before there were receipts do not have it: they start at 1. */
     nextReceipt: v.optional(v.number()),
+    /** The code of the next product or service. Absent until the first one. */
+    nextItem: v.optional(v.number()),
     lastInvoiceDate: v.optional(v.string()),
     lastCreditDate: v.optional(v.string()),
   }).index("by_owner", ["ownerId"]),
@@ -92,6 +95,9 @@ export default defineSchema({
   clients: defineTable({
     companyId: v.id("companies"),
     name: v.string(),
+    /** Of shared/names.ts, to know a client however the name is typed. */
+    nameKey: v.string(),
+    /** Empty for who was saved from a receipt. Only an invoice needs it. */
     address: v.string(),
     email: v.optional(v.string()),
     phone: v.optional(v.string()),
@@ -99,20 +105,28 @@ export default defineSchema({
     archived: v.boolean(),
   })
     .index("by_company", ["companyId", "archived", "name"])
+    .index("by_company_name", ["companyId", "nameKey"])
     .searchIndex("search_name", { searchField: "name", filterFields: ["companyId", "archived"] }),
 
+  /** The inventory: products and services. */
   items: defineTable({
     companyId: v.id("companies"),
+    kind: vItemKind,
+    /** Consecutive. Given once, and never to anything else. */
+    code: v.number(),
     description: v.string(),
     unitPriceCents: v.number(),
     currency: vCurrency,
     taxCategory: vTaxCategory,
     archived: v.boolean(),
+    searchText: v.string(),
   })
-    .index("by_company", ["companyId", "archived", "description"])
-    .searchIndex("search_description", {
-      searchField: "description",
-      filterFields: ["companyId", "archived"],
+    .index("by_company", ["companyId", "archived", "code"])
+    .index("by_company_kind", ["companyId", "archived", "kind", "code"])
+    /** Of shared/items.ts, itemSearchText. */
+    .searchIndex("search_text", {
+      searchField: "searchText",
+      filterFields: ["companyId", "archived", "kind"],
     }),
 
   /** Invoices and credit notes. Everything printed on them is frozen when issued. */
@@ -199,6 +213,8 @@ export default defineSchema({
     method: vPaymentMethod,
     /** Only a name, if the business wants it on the receipt. */
     customer: v.optional(v.string()),
+    /** Who that is. Absent in the receipts from before clients were saved with them. */
+    clientId: v.optional(v.id("clients")),
     lines: v.array(vReceiptLine),
     totalCents: v.number(),
     issuer: vIssuer,
@@ -210,6 +226,7 @@ export default defineSchema({
     .index("by_company", ["companyId"])
     .index("by_company_key", ["companyId", "key"])
     .index("by_company_issued", ["companyId", "issuedAt"])
+    .index("by_client", ["clientId"])
     .index("by_share_token", ["shareToken"]),
 
   /** Everything that changed what an invoice collected, credit notes included. */

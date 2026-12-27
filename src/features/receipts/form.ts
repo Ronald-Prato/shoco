@@ -30,6 +30,8 @@ export type ReceiptForm = {
   token: string;
   lines: LineForm[];
   customer: string;
+  /** Of the client that was chosen. A name that is typed is looked up with the receipt. */
+  clientId?: Id<"clients">;
   currency: Currency;
   method: PaymentMethod;
   /** A voice note filled it in, so what is missing shows at once. */
@@ -135,11 +137,24 @@ export function applyNote(
   return {
     ...form,
     customer: customer ?? form.customer,
+    clientId: (customer ?? form.customer) === form.customer ? form.clientId : undefined,
     currency: currency ?? form.currency,
     method: method ?? form.method,
     lines: lines.length > 0 ? lines : [newLine()],
     spoken: true,
   };
+}
+
+/** Leaves this client on the paper that opens next, with whatever was typed on it. */
+export function sellTo(
+  companyId: Id<"companies">,
+  client: { _id: Id<"clients">; name: string },
+  currency: Currency,
+  locale: NumberLocale,
+): void {
+  const store = saleStore(companyId);
+  const form = store.read(locale) ?? newForm(currency, locale);
+  store.write({ ...form, customer: client.name, clientId: client._id });
 }
 
 type Problem = "zero" | "tooLarge" | null;

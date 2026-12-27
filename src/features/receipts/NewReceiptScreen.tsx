@@ -30,9 +30,10 @@ import {
   saleStore,
   toSale,
 } from "./form";
+import { CustomerField } from "./CustomerField";
 import { Desk } from "./Desk";
 import { Paper, PAPER_WIDTH } from "./Paper";
-import { Blank, PaperLine } from "./PaperLine";
+import { PaperLine } from "./PaperLine";
 import { useVoiceNote } from "./useVoiceNote";
 import { VoiceBar } from "./VoiceBar";
 
@@ -92,8 +93,8 @@ export function NewReceiptScreen() {
   const [submit, busy] = useTask(async () => {
     setAttempted(true);
     if (!valid) return focusFirstError();
-    const { key, token, currency, method } = form;
-    const id = await create({ key, token, currency, method, customer, lines });
+    const { key, token, currency, method, clientId } = form;
+    const id = await create({ key, token, currency, method, customer, clientId, lines });
     store.clear();
     router.replace({ pathname: "/receipts/[id]", params: { id, new: "1" } });
   });
@@ -118,19 +119,13 @@ export function NewReceiptScreen() {
               {issuer.phone ? <Mono>{issuer.phone}</Mono> : null}
             </View>
             <Rule />
-            <View style={styles.customer}>
-              <Text style={styles.mono}>{`${r.customer}:`}</Text>
-              <Blank
-                aria-label={r.customer}
-                placeholder={r.customerPlaceholder}
-                value={form.customer}
-                onChangeText={(customer) => update({ customer })}
-                invalid={attempted && badCustomer}
-                changing={voice.fields.has("customer")}
-                maxLength={LIMITS.name}
-                style={styles.customerName}
-              />
-            </View>
+            <CustomerField
+              customer={form.customer}
+              clientId={form.clientId}
+              onChange={update}
+              invalid={badCustomer && attempted}
+              changing={voice.fields.has("customer")}
+            />
             <View style={styles.lines}>
               <Rows>
                 {form.lines.map((line, index) => (
@@ -271,8 +266,6 @@ const styles = StyleSheet.create({
   name: { fontFamily: font.monoBold, fontSize: 21, lineHeight: 28 },
   mono: { fontFamily: font.monoRegular, fontSize: 13, lineHeight: 19 },
   rule: { borderTopWidth: 1, borderStyle: "dashed", borderColor: color.ink },
-  customer: { flexDirection: "row", alignItems: "center", gap: space.sm },
-  customerName: { flex: 1 },
   /** Every line has the space below it. */
   lines: { marginBottom: -space.lg },
   adders: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -space.md },

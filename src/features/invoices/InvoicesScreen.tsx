@@ -5,7 +5,7 @@ import { StyleSheet, View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import type { InvoiceStatus } from "@shared/invoice/model";
 import { useI18n } from "@/i18n";
-import { useDebounced, useToday, useWide } from "@/lib/hooks";
+import { useDebounced, useToday } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
 import { FilterChips } from "@/ui/Choice";
 import { EmptyState, Loading } from "@/ui/Feedback";
@@ -27,7 +27,6 @@ export function InvoicesScreen() {
   const { t } = useI18n();
   const router = useRouter();
   const today = useToday();
-  const wide = useWide();
   const filter = toFilter(useLocalSearchParams<{ status?: string }>().status);
   const [search, setSearch] = useState("");
   const term = useDebounced(search);
@@ -51,17 +50,7 @@ export function InvoicesScreen() {
   // All at once, so that nothing moves down when what is owed arrives.
   if (!overview) return <Loading fill />;
   return (
-    <Page
-      title={t.invoices.title}
-      actions={
-        <>
-          {wide ? null : (
-            <Button kind="secondary" icon="users" label={t.nav.clients} href="/clients" />
-          )}
-          {empty ? null : create}
-        </>
-      }
-    >
+    <Page title={t.invoices.title} actions={empty ? null : create}>
       {overview.openCount > 0 ? <Owed overview={overview} /> : null}
       <View style={styles.tools}>
         <FilterChips

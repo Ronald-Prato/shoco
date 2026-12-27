@@ -27,8 +27,6 @@ const ITEMS: Destination = { name: "items", href: "/items", icon: "package" };
 const SETTINGS: Destination = { name: "settings", href: "/settings", icon: "settings" };
 /** The home and the taxes, which only know about invoices, are put away: nothing leads to them. */
 const DESTINATIONS = [RECEIPTS, INVOICES, CLIENTS, DASHBOARD, ITEMS, SETTINGS];
-/** On a phone, the page of the invoices leads to the clients. */
-const TABS = [RECEIPTS, INVOICES, DASHBOARD, ITEMS, SETTINGS];
 /** Between the edge of the glass and what is on it. */
 const TAB_INSET = 5;
 
@@ -118,9 +116,7 @@ function TabBar() {
   const { t } = useI18n();
   const isActive = useIsActive();
   const typing = useKeyboardOpen();
-  const current = TABS.findIndex(
-    (tab) => isActive(tab.href) || (tab === INVOICES && isActive(CLIENTS.href)),
-  );
+  const current = DESTINATIONS.findIndex(({ href }) => isActive(href));
   // It fades where it was on a page that is not in the menu, instead of leaving for the edge.
   const [last, setLast] = useState(Math.max(current, 0));
   if (current >= 0 && current !== last) setLast(current);
@@ -136,7 +132,7 @@ function TabBar() {
           ]}
         />
       </View>
-      {TABS.map(({ name, href, icon }, index) => {
+      {DESTINATIONS.map(({ name, href, icon }, index) => {
         const active = index === current;
         return (
           <Link key={name} href={href} asChild>
@@ -223,7 +219,7 @@ const styles = StyleSheet.create({
   lens: {
     height: "100%",
     // The places and the button that makes something new.
-    width: `${100 / (TABS.length + 1)}%`,
+    width: `${100 / (DESTINATIONS.length + 1)}%`,
     borderRadius: radius.pill,
     backgroundColor: color.lens,
     ...glide,

@@ -40,7 +40,7 @@ function Receipt({ receipt }: { receipt: Detail }) {
   const r = t.receipts;
   const { notify } = useToast();
   const { new: fresh } = useLocalSearchParams<{ new?: string }>();
-  const { shareToken } = receipt;
+  const { shareToken, clientId } = receipt;
   const url = shareToken ? receiptUrl(shareToken) : undefined;
   const document = useMemo(() => ({ ...receipt.document, url }), [receipt.document, url]);
   const { number, issuer, voided } = document;
@@ -60,6 +60,15 @@ function Receipt({ receipt }: { receipt: Detail }) {
     if (!openLink(whatsappLink(undefined, message))) notify(t.share.blocked, "error");
   };
   const menu: MenuItem[] = [
+    ...(clientId
+      ? [
+          {
+            label: r.seeClient,
+            icon: "users",
+            href: { pathname: "/clients/[id]", params: { id: clientId } },
+          } satisfies MenuItem,
+        ]
+      : []),
     ...(url
       ? [{ label: t.invoice.stopSharing, icon: "link", onPress: turnOff } satisfies MenuItem]
       : []),

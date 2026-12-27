@@ -117,6 +117,7 @@ export const allow = internalMutation({
     const items = await ctx.db
       .query("items")
       .withIndex("by_company", (q) => q.eq("companyId", company._id).eq("archived", false))
+      .order("desc")
       .take(MAX_ITEMS);
     return {
       usdRate: company.invoicing.usdRate,

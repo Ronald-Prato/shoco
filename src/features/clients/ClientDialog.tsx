@@ -21,16 +21,24 @@ type Props = {
   id?: Id<"clients">;
   client?: ClientSnapshot;
   initialName?: string;
+  /** The law wants the address on an invoice. A receipt goes without it. */
+  forInvoice?: boolean;
   onClose: () => void;
   /** Gets a new client. */
   onSaved?: (id: Id<"clients">, client: ClientSnapshot) => void;
 };
 
-const REQUIRED: readonly (keyof ClientSnapshot)[] = ["name", "address"];
-
-/** Mounted while it is open. Used from the client pages and from the invoice editor. */
-export function ClientDialog({ id, client, initialName = "", onClose, onSaved }: Props) {
+/** Mounted while it is open. Used from the client pages, the new receipt and the invoice editor. */
+export function ClientDialog({
+  id,
+  client,
+  initialName = "",
+  forInvoice = false,
+  onClose,
+  onSaved,
+}: Props) {
   const { t } = useI18n();
+  const required: readonly (keyof ClientSnapshot)[] = forInvoice ? ["name", "address"] : ["name"];
   const create = useMutation(api.clients.create);
   const update = useMutation(api.clients.update);
   const synced = useSyncedForm({
@@ -49,7 +57,7 @@ export function ClientDialog({ id, client, initialName = "", onClose, onSaved }:
     value: form[name],
     onChangeText: set(name),
     error:
-      attempted && REQUIRED.includes(name) && !form[name].trim()
+      attempted && required.includes(name) && !form[name].trim()
         ? t.common.required
         : name === "email" && attempted && badEmail
           ? t.common.invalidEmail
@@ -57,7 +65,7 @@ export function ClientDialog({ id, client, initialName = "", onClose, onSaved }:
   });
   const [submit, busy] = useTask(async () => {
     setAttempted(true);
-    const missing = REQUIRED.some((name) => !form[name].trim());
+    const missing = required.some((name) => !form[name].trim());
     if (missing || badEmail || Object.values(form).some(textError)) {
       focusFirstError();
       return;
@@ -89,7 +97,8 @@ export function ClientDialog({ id, client, initialName = "", onClose, onSaved }:
       />
       <TextField
         {...field("address")}
-        hint={t.clients.addressHint}
+        optional={forInvoice ? undefined : t.common.optional}
+        hint={forInvoice ? t.clients.addressHint : t.clients.addressForInvoices}
         placeholder={t.issuer.addressPlaceholder}
         multiline
         maxLength={LIMITS.address}

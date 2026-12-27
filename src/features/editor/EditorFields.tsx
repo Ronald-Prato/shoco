@@ -320,9 +320,11 @@ function ClientField({
           {error}
         </Text>
       ) : null}
-      {dialog === "pick" ? <ClientPicker onPick={onPick} onClose={() => setDialog(null)} /> : null}
+      {dialog === "pick" ? (
+        <ClientPicker forInvoice onPick={onPick} onClose={() => setDialog(null)} />
+      ) : null}
       {dialog === "edit" && client && clientId ? (
-        <ClientDialog id={clientId} client={client} onClose={() => setDialog(null)} />
+        <ClientDialog forInvoice id={clientId} client={client} onClose={() => setDialog(null)} />
       ) : null}
     </View>
   );

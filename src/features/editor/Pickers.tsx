@@ -4,9 +4,11 @@ import { View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import type { Doc, Id } from "@convex/_generated/dataModel";
 import type { ClientSnapshot, Currency } from "@shared/invoice/model";
-import { formatMoney, RATE_SCALE, toInput } from "@shared/money";
+import { RATE_SCALE, toInput } from "@shared/money";
 import { ClientDialog } from "@/features/clients/ClientDialog";
+import { contactOf } from "@/features/clients/contact";
 import { useCompany } from "@/features/company/CompanyContext";
+import { ItemSummary } from "@/features/items/ItemSummary";
 import { useI18n } from "@/i18n";
 import { useDebounced } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
@@ -19,9 +21,11 @@ import { Text } from "@/ui/Text";
 
 /** Pick a client or, with the same words, add a new one. Mounted while it is open. */
 export function ClientPicker({
+  forInvoice,
   onPick,
   onClose,
 }: {
+  forInvoice?: boolean;
   onPick: (id: Id<"clients">, client: ClientSnapshot) => void;
   onClose: () => void;
 }) {
@@ -38,7 +42,14 @@ export function ClientPicker({
   // the search would come back just to take the focus from whatever is typed next.
   if (nobodyYet && !adding) setAdding(true);
   if (adding || nobodyYet) {
-    return <ClientDialog initialName={search.trim()} onClose={onClose} onSaved={onPick} />;
+    return (
+      <ClientDialog
+        forInvoice={forInvoice}
+        initialName={search.trim()}
+        onClose={onClose}
+        onSaved={onPick}
+      />
+    );
   }
   return (
     <Dialog visible title={t.editor.chooseClient} onClose={onClose}>
@@ -72,9 +83,11 @@ export function ClientPicker({
                 <Text variant="strong" lines={1}>
                   {client.name}
                 </Text>
-                <Text variant="small" tone="muted" lines={1}>
-                  {client.address.replace(/\s*\n\s*/g, ", ")}
-                </Text>
+                {contactOf(client) ? (
+                  <Text variant="small" tone="muted" lines={1}>
+                    {contactOf(client)}
+                  </Text>
+                ) : null}
               </View>
             </ListRow>
           ))}
@@ -104,12 +117,12 @@ export function ItemPicker({
     { initialNumItems: PAGE_SIZE },
   );
   return (
-    <Dialog visible title={t.editor.savedItems} onClose={onClose}>
+    <Dialog visible title={t.items.title} onClose={onClose}>
       <SearchField label={t.items.search} value={search} onChange={setSearch} autoFocus stretch />
       {status === "LoadingFirstPage" ? (
         <Loading />
       ) : results.length > 0 ? (
-        <List label={t.editor.savedItems}>
+        <List label={t.items.title}>
           {results.map((item) => (
             <ListRow
               key={item._id}
@@ -118,10 +131,7 @@ export function ItemPicker({
                 onClose();
               }}
             >
-              <Text variant="strong" lines={1} style={{ flex: 1 }}>
-                {item.description}
-              </Text>
-              <Text>{formatMoney(item.unitPriceCents, item.currency, locale)}</Text>
+              <ItemSummary item={item} />
             </ListRow>
           ))}
         </List>

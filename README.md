@@ -96,17 +96,22 @@ keep a copy of it.
 
 ## Decisions worth knowing
 
-- **Receipts first.** The app opens on the receipts, and invoices come next in the menu. On a phone the
-  clients have no place in it: the page of the invoices leads to them. The home and the taxes
+- **Receipts first.** The app opens on the receipts, and invoices come next in the menu. The home and the taxes
   keep working at their addresses (`/home`, `/taxes`, `/settings?section=taxes`), but nothing
   links to them, because they only know about invoices. To bring them back, list them in
   `Shell.tsx` and `SettingsScreen.tsx`.
 - **Receipts and invoices are apart.** Each has its own numbers, and the dashboard adds up receipts
-  only. A paid invoice does not make a receipt. They share the language, the currency and the
-  last line of the settings.
+  only. A paid invoice does not make a receipt. They share the clients, the inventory and, in
+  the settings, the language, the currency and the last line.
 - **A receipt is made once.** It copies the details of the business and takes the next number
   in one transaction. It can be voided, never edited or deleted. Receipts are not part of the
   tax estimate, which is still made from invoices only.
+- **One inventory, one sequence of codes.** Products and services take the next number when they are
+  registered (`shared/items.ts`). The code never changes and is never used again, not even if the
+  item is archived or becomes the other kind. The inventory does not count how many are left.
+- **A receipt saves its customer.** If no client has that name, one is made in the same transaction
+  (`convex/lib/clients.ts`). Capitals, accents and spaces do not make another person. The receipt
+  keeps the name as it was printed, and points to the client.
 - **The dashboard adds up receipts when it is read.** `receipts.sales` sums a month at most
   (`shared/receipt/sales.ts`) and the app joins the months, so nothing has to be kept in
   step when a receipt is voided. Months that are over come from the cache of Convex. A

@@ -99,6 +99,10 @@ export const ICONS = {
     ["path", { d: "M3.29 7L12 12L20.71 7" }],
     ["path", { d: "m7.5 4.27 9 5.15" }],
   ],
+  briefcase: [
+    ["path", { d: "M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" }],
+    ["rect", { width: "20", height: "14", x: "2", y: "6", rx: "2" }],
+  ],
   percent: [
     ["line", { x1: "19", x2: "5", y1: "5", y2: "19" }],
     ["circle", { cx: "6.5", cy: "6.5", r: "2.5" }],

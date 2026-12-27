@@ -20,7 +20,7 @@ export const privacyPap: LegalText = {
           "Bo cuenta: e nomber, adres di email y potret di perfil cu Google ta duna nos ora bo drenta. Nos ta usa nan pa reconoce bo, pa mustra di ken e cuenta ta y pa tuma contacto cu bo tocante e servicio.",
           "Bo negoshi: nomber legal y comercial, adres, persoonsnummer, number di Camara di Comercio, datonan di contacto, logo y datonan di banco. Nos ta usa nan pa traha bo facturanan.",
           "Bo clientenan, facturanan y pagonan: loke bo ta yena pa traha factura y tene cuenta di nan, y un historia di loke a pasa cu cada documento.",
-          "Bo recibonan y notanan di voz: loke bo ta yena pa traha un recibo, e nomber di e cliente si bo agreg'e, y loke bo ta bisa ora bo graba un nota di voz. Un nota di voz ta bira texto y ta yena e recibo. Nos no ta warda ni e grabacion ni e texto, solamente e recibo cu bo aproba.",
+          "Bo recibonan y notanan di voz: loke bo ta yena pa traha un recibo, e nomber di e cliente si bo agreg'e, cu tambe ta keda warda den bo clientenan, y loke bo ta bisa ora bo graba un nota di voz. Un nota di voz ta bira texto y ta yena e recibo. Nos no ta warda ni e grabacion ni e texto, solamente e recibo cu bo aproba.",
           "Bo aceptacion di e condicionnan: e version, e fecha y e ora, como prueba di e acuerdo.",
           "Dato tecnico: nos proveedornan di hosting ta registra dato manera e adres IP, e tipo di browser y e ora di un peticion, pa duna e servicio, ten'e safe y drecha fayo.",
         ],

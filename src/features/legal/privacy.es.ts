@@ -20,7 +20,7 @@ export const privacyEs: LegalText = {
           "Tu cuenta: el nombre, el correo y la foto de perfil que Google nos da cuando entras. Los usamos para reconocerte, mostrar de quién es la cuenta y escribirte sobre el servicio.",
           "Tu negocio: nombre legal y comercial, dirección, persoonsnummer, número de la Cámara de Comercio, datos de contacto, logo y datos bancarios. Los usamos para hacer tus facturas.",
           "Tus clientes, facturas y cobros: lo que escribes para hacer facturas y darles seguimiento, y un historial de lo que pasó con cada documento.",
-          "Tus recibos y notas de voz: lo que escribes para hacer un recibo, el nombre del cliente si lo añades y lo que dices cuando grabas una nota de voz. La nota se pasa a texto y completa el recibo. No guardamos la grabación ni el texto, solo el recibo que apruebas.",
+          "Tus recibos y notas de voz: lo que escribes para hacer un recibo, el nombre del cliente si lo añades, que también se guarda en tus clientes, y lo que dices cuando grabas una nota de voz. La nota se pasa a texto y completa el recibo. No guardamos la grabación ni el texto, solo el recibo que apruebas.",
           "Tu aceptación de los términos: la versión, la fecha y la hora, como prueba del acuerdo.",
           "Datos técnicos: nuestros proveedores de alojamiento registran datos como la dirección IP, el tipo de navegador y la hora de cada solicitud, para prestar el servicio, protegerlo y resolver fallos.",
         ],

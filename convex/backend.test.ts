@@ -1227,6 +1227,72 @@ describe("account", () => {
   });
 });
 
+describe("inventory", () => {
+  const PAGE = { numItems: 50, cursor: null };
+  const item = (description: string, overrides: Record<string, unknown> = {}) => ({
+    kind: "product" as const,
+    description,
+    unitPriceCents: 500,
+    currency: "AWG" as const,
+    taxCategory: "taxable" as const,
+    ...overrides,
+  });
+  const codes = async (user: User, filter: Record<string, unknown> = {}) => {
+    const { page } = await user.query(api.items.list, {
+      search: "",
+      archived: false,
+      paginationOpts: PAGE,
+      ...filter,
+    });
+    return page.map(({ code }) => code);
+  };
+
+  it("gives products and services one sequence, that is never used twice", async () => {
+    const t = backend();
+    const { user } = await business(t);
+    const other = await business(t);
+    const add = (row: ReturnType<typeof item>) => user.mutation(api.items.create, { item: row });
+    const first = await add(item("Pan bati"));
+    await add(item("Haircut", { kind: "service" }));
+    await expect(add(item(" "))).rejects.toThrow("invalidInput");
+    await user.mutation(api.items.setArchived, { id: first, archived: true });
+    await add(item("Batido"));
+    expect(await codes(user)).toEqual([3, 2]);
+    expect(await codes(user, { archived: true })).toEqual([1]);
+    expect(await codes(user, { kind: "service" })).toEqual([2]);
+    expect((await user.query(api.companies.get, {})).nextItem).toBe(4);
+    await other.user.mutation(api.items.create, { item: item("Coffee") });
+    expect(await codes(other.user)).toEqual([1]);
+  });
+
+  it("keeps the code when anything else changes, and is found by both", async () => {
+    const { user } = await business(backend());
+    const before = item("Pan bati");
+    const id = await user.mutation(api.items.create, { item: before });
+    await user.mutation(api.items.create, { item: item("Haircut", { kind: "service" }) });
+    await user.mutation(api.items.update, {
+      id,
+      before,
+      after: { ...before, kind: "service", description: "Keshi yena" },
+    });
+    for (const search of ["0001", "1", "keshi"]) expect(await codes(user, { search })).toEqual([1]);
+    expect(await codes(user, { search: "Pan" })).toEqual([]);
+    expect(await codes(user, { search: "keshi", kind: "product" })).toEqual([]);
+  });
+
+  it("takes what an app from before there were kinds sends", async () => {
+    const { user } = await business(backend());
+    const { kind: _, ...old } = item("Pan bati");
+    const id = await user.mutation(api.items.create, { item: old });
+    await user.mutation(api.items.update, {
+      id,
+      before: old,
+      after: { ...old, unitPriceCents: 1 },
+    });
+    expect(await codes(user, { kind: "product" })).toEqual([1]);
+  });
+});
+
 describe("receipts", () => {
   const FIRST = { numItems: 10, cursor: null };
   let nextToken = 0;
@@ -1271,6 +1337,49 @@ describe("receipts", () => {
     await expect(user.mutation(api.receipts.create, sale({ token: "short" }))).rejects.toThrow();
     const id = await user.mutation(api.receipts.create, sale());
     expect((await user.query(api.receipts.get, { id }))?.document.number).toBe("R-00001");
+  });
+
+  it("saves the customer once, however the name is typed", async () => {
+    const t = backend();
+    const { user, clientId } = await business(t);
+    const make = async (overrides: Record<string, unknown>) => {
+      const id = await user.mutation(api.receipts.create, sale(overrides));
+      return (await user.query(api.receipts.get, { id }))!.clientId;
+    };
+    const names = async () =>
+      (await t.run((ctx) => ctx.db.query("clients").collect())).map(({ name }) => name);
+    expect(await make({})).toBeNull();
+    expect(await make({ customer: "  " })).toBeNull();
+    expect(await names()).toEqual([CLIENT.name]);
+
+    expect(await user.query(api.clients.match, { name: "José" })).toEqual({
+      known: false,
+      similar: [],
+    });
+    const jose = await make({ customer: "José Croes" });
+    expect(await make({ customer: "jose  croes" })).toBe(jose);
+    expect(await names()).toEqual([CLIENT.name, "José Croes"]);
+    expect((await user.query(api.clients.match, { name: "JOSE CROES" })).known).toBe(true);
+    expect((await user.query(api.clients.match, { name: "José" })).similar).toEqual([
+      { _id: jose, name: "José Croes" },
+    ]);
+    // An archived one is not saved again, and the one that was chosen wins.
+    await user.mutation(api.clients.setArchived, { id: jose!, archived: true });
+    expect(await make({ customer: "José Croes" })).toBe(jose);
+    expect(await make({ customer: "José Croes", clientId })).toBe(clientId);
+    const { page } = await user.query(api.receipts.listByClient, {
+      clientId: jose!,
+      paginationOpts: FIRST,
+    });
+    expect(page.map(({ number }) => number)).toEqual(["R-00005", "R-00004", "R-00003"]);
+
+    const other = await business(t);
+    await expect(
+      other.user.mutation(api.receipts.create, sale({ customer: "José", clientId })),
+    ).rejects.toThrow("notFound");
+    await expect(
+      other.user.query(api.receipts.listByClient, { clientId, paginationOpts: FIRST }),
+    ).rejects.toThrow("notFound");
   });
 
   it("freezes the details of the business", async () => {

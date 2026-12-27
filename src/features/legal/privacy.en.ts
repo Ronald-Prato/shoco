@@ -20,7 +20,7 @@ export const privacyEn: LegalText = {
           "Your account: the name, email address and profile picture that Google gives us when you sign in. We use them to recognise you, to show whose account it is and to contact you about the service.",
           "Your business: legal and trade name, address, persoonsnummer, Chamber of Commerce number, contact details, logo and bank details. We use them to make your invoices.",
           "Your clients, invoices and payments: what you enter to make invoices and keep track of them, and a history of what happened to each document.",
-          "Your receipts and voice notes: what you enter to make a receipt, the name of the customer if you add it, and what you say when you record a voice note. A voice note is turned into text and fills in the receipt. We keep neither the recording nor the text, only the receipt that you approve.",
+          "Your receipts and voice notes: what you enter to make a receipt, the name of the customer if you add it, which is also saved in your clients, and what you say when you record a voice note. A voice note is turned into text and fills in the receipt. We keep neither the recording nor the text, only the receipt that you approve.",
           "Your acceptance of the terms: the version, the date and the time, as proof of the agreement.",
           "Technical data: our hosting providers record data such as the IP address, the type of browser and the time of a request, to deliver the service, keep it secure and solve faults.",
         ],

@@ -41,6 +41,7 @@ export const get = companyQuery({
       taxHistory: company.taxHistory,
       nextInvoice,
       nextCredit,
+      nextItem: company.nextItem ?? 1,
       lastInvoiceDate: company.lastInvoiceDate ?? null,
       lastCreditDate: company.lastCreditDate ?? null,
       logo: await logoView(ctx, company.logo),
