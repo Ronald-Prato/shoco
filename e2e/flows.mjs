@@ -463,6 +463,37 @@ export const flows = {
     assert.equal(await background(page.locator("body")), light);
   },
 
+  async "has a smaller menu on a phone while a page is read down"({ page }) {
+    await page.setViewportSize({ ...PHONE, height: 500 });
+    await signIn(page);
+    await setUpBusiness(page);
+    await visit(page, "/settings");
+    await page.getByRole("heading", { name: "Settings", level: 1 }).waitFor();
+    const menu = page.getByRole("navigation", { name: "Main menu" });
+    /** Waits until it has this size, and says where its lower edge is. */
+    const settle = async (height) => {
+      const element = await menu.elementHandle();
+      await page.waitForFunction(
+        ([bar, expected]) => Math.abs(bar.getBoundingClientRect().height - expected) < 0.1,
+        [element, height],
+      );
+      const box = await menu.boundingBox();
+      return box.y + box.height;
+    };
+    const edge = await settle(60);
+    await page.mouse.move(195, 200);
+    await page.mouse.wheel(0, 200);
+    assert.ok(Math.abs((await settle(48)) - edge) < 1);
+    await page.mouse.wheel(0, -60);
+    await settle(60);
+    // It works while it is small, and the next page starts with all of it.
+    await page.mouse.wheel(0, 100);
+    await settle(48);
+    await menu.getByRole("link", { name: "Clients" }).click();
+    await page.getByRole("heading", { name: "Clients", level: 1 }).waitFor();
+    await settle(60);
+  },
+
   async "makes an invoice from the menu of a phone and sees what is owed"({ page }) {
     await page.setViewportSize(PHONE);
     await signIn(page);

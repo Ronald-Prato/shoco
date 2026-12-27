@@ -3,6 +3,7 @@ import { type ReactNode, useLayoutEffect, useState } from "react";
 import { ScrollView, StyleSheet, View } from "./primitives";
 import { useWide } from "@/lib/hooks";
 import { Docked, DockProvider, useDock } from "./dock";
+import { useMenuRoom } from "./menuRoom";
 import { Rise } from "./motion";
 import { Text } from "./Text";
 import { SAFE_TOP, space, TAB_BAR } from "./theme";
@@ -57,12 +58,14 @@ export function Page({ title, text, before, actions, children }: PageProps) {
   const wide = useWide();
   const { place, docked, slot } = useDock();
   const arrival = useArrival(title);
+  const room = useMenuRoom();
   // With a dock, it is the dock that keeps clear of the floating menu.
   const floating = !wide && !docked;
   return (
     <View style={styles.page}>
       <PageTitle>{title}</PageTitle>
       <ScrollView
+        {...room}
         style={[styles.fill, floating && styles.stopAbove]}
         contentContainerStyle={[wide ? styles.wide : styles.narrow, floating && styles.endAbove]}
       >

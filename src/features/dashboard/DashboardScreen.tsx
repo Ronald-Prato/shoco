@@ -13,6 +13,7 @@ import { radio, RadioGroup } from "@/ui/Choice";
 import { Headline } from "@/ui/Headline";
 import { Icon } from "@/ui/Icon";
 import { PageTitle } from "@/ui/Page";
+import { useMenuRoom } from "@/ui/menuRoom";
 import { fade, press, Rise, Thumb } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 import { NightStatusBar } from "@/ui/ThemeProvider";
@@ -33,6 +34,7 @@ export function DashboardScreen() {
   const d = t.dashboard;
   const { issuer } = useCompany();
   const wide = useWide();
+  const room = useMenuRoom();
   const today = useToday();
   const [period, setPeriod] = useState<Period>("month");
   const periods = useId();
@@ -46,6 +48,7 @@ export function DashboardScreen() {
     <View style={styles.screen}>
       <NightStatusBar />
       <ScrollView
+        {...room}
         style={[styles.page, !wide && styles.pageNarrow]}
         contentContainerStyle={[styles.pageContent, !wide && styles.pageContentNarrow]}
       >

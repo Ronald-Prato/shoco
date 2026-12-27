@@ -11,6 +11,7 @@ import { Glass } from "@/ui/Glass";
 import { Icon, type IconName } from "@/ui/Icon";
 import { Logo } from "@/ui/Logo";
 import { Menu, type MenuItem } from "@/ui/Menu";
+import { MenuRoomProvider, useMenuSmall } from "@/ui/menuRoom";
 import { fade, glide, press, Thumb } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 import { useKeyboardOpen } from "@/ui/ThemeProvider";
@@ -39,16 +40,20 @@ const DESTINATIONS = [...DAILY, ...OCCASIONAL];
 const TABS = DAILY.length + 2;
 /** Between the edge of the glass and what is on it. */
 const TAB_INSET = 5;
+/** Its size while the page is read down. */
+const SMALL = 0.8;
 
 export function Shell({ children }: { children: ReactNode }) {
   const wide = useWide();
   // The page keeps its place in the tree, and what is typed in it, when a tablet turns.
   return (
-    <View style={wide ? styles.row : styles.column}>
-      {wide ? <Sidebar /> : null}
-      <View style={styles.content}>{children}</View>
-      {wide ? null : <TabBar />}
-    </View>
+    <MenuRoomProvider>
+      <View style={wide ? styles.row : styles.column}>
+        {wide ? <Sidebar /> : null}
+        <View style={styles.content}>{children}</View>
+        {wide ? null : <TabBar />}
+      </View>
+    </MenuRoomProvider>
   );
 }
 
@@ -127,11 +132,12 @@ function Sidebar() {
   );
 }
 
-/** Floats over the page, which is seen through its glass. */
+/** Floats over the page, which is seen through its glass. It gets smaller while it is read down. */
 function TabBar() {
   const { t } = useI18n();
   const isActive = useIsActive();
   const typing = useKeyboardOpen();
+  const small = useMenuSmall();
   const creations = useCreations();
   const more = OCCASIONAL.some(isActive);
   const current = more ? DAILY.length : DAILY.findIndex(isActive);
@@ -140,7 +146,11 @@ function TabBar() {
   if (current >= 0 && current !== last) setLast(current);
   if (typing) return null;
   return (
-    <View role="navigation" aria-label={t.nav.main} style={styles.tabs}>
+    <View
+      role="navigation"
+      aria-label={t.nav.main}
+      style={[styles.tabs, { transform: [{ scale: small ? SMALL : 1 }] }]}
+    >
       <Glass />
       <View aria-hidden style={styles.track}>
         <View
@@ -242,6 +252,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     padding: TAB_INSET,
     borderRadius: radius.pill,
+    // It stays at the same distance from the edge of the screen.
+    transformOrigin: "bottom center",
+    ...glide,
   },
   track: { position: "absolute", inset: TAB_INSET },
   lens: {
