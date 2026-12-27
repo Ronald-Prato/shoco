@@ -38,6 +38,7 @@ export const pap: Dictionary = {
   },
   nav: {
     home: "Inicio",
+    sales: "Benta",
     receipts: "Recibonan",
     dashboard: "Dashboard",
     invoices: "Facturanan",
@@ -45,6 +46,7 @@ export const pap: Dictionary = {
     items: "Inventario",
     taxes: "Impuesto",
     settings: "Ahuste",
+    more: "Mas",
     create: "Traha",
     newReceipt: "Traha recibo",
     newInvoice: "Factura nobo",

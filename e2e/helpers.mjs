@@ -40,6 +40,12 @@ export const button = (page, name) =>
   page.getByRole("button", { name, exact: typeof name === "string" });
 export const field = (page, name) => page.getByLabel(name, { exact: true });
 
+/** What is behind the "More" of the menu of a phone. */
+export async function openMore(page, name) {
+  await button(page.getByRole("navigation", { name: "Main menu" }), "More").click();
+  await page.getByRole("menuitem", { name }).click();
+}
+
 /** The button says which language is in use, so it is found by any of them. */
 export async function chooseLanguage(page, name) {
   await button(page, /: (English|Español|Papiamento)$/).click();
@@ -62,7 +68,7 @@ export async function setUpBusiness(page, name = "Cunucu Studio VBA") {
   await button(page, "Continue").click();
   await page.getByRole("checkbox").click();
   await button(page, "Continue").click();
-  await page.getByRole("heading", { name: "Receipts", level: 1 }).waitFor();
+  await page.getByRole("heading", { name: "Sales", level: 1 }).waitFor();
 }
 
 export async function addClient(page, name = "Playa Kitchen NV", contact = {}) {

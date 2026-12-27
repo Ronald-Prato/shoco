@@ -6,27 +6,37 @@ import { useCompany } from "@/features/company/CompanyContext";
 import { SignOutButton } from "@/features/session/SignOutButton";
 import { type Dictionary, useI18n } from "@/i18n";
 import { useWide } from "@/lib/hooks";
-import { Button, type WebState } from "@/ui/Button";
+import { type WebState } from "@/ui/Button";
 import { Glass } from "@/ui/Glass";
 import { Icon, type IconName } from "@/ui/Icon";
 import { Logo } from "@/ui/Logo";
-import { Menu } from "@/ui/Menu";
+import { Menu, type MenuItem } from "@/ui/Menu";
 import { fade, glide, press, Thumb } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 import { useKeyboardOpen } from "@/ui/ThemeProvider";
 import { color, radius, space, TAB_BAR } from "@/ui/theme";
 import { LanguageSwitch } from "./LanguageSwitch";
 
-type Destination = { name: keyof Dictionary["nav"]; href: Href & string; icon: IconName };
+type Destination = {
+  name: keyof Dictionary["nav"];
+  href: Href & string;
+  icon: IconName;
+  /** Another list that is reached from inside of it. */
+  also?: string;
+};
 
-const RECEIPTS: Destination = { name: "receipts", href: "/receipts", icon: "receipt" };
-const INVOICES: Destination = { name: "invoices", href: "/invoices", icon: "file-text" };
+const SALES: Destination = { name: "sales", href: "/receipts", also: "/invoices", icon: "receipt" };
 const CLIENTS: Destination = { name: "clients", href: "/clients", icon: "users" };
 const DASHBOARD: Destination = { name: "dashboard", href: "/dashboard", icon: "chart-line" };
 const ITEMS: Destination = { name: "items", href: "/items", icon: "package" };
 const SETTINGS: Destination = { name: "settings", href: "/settings", icon: "settings" };
 /** The home and the taxes, which only know about invoices, are put away: nothing leads to them. */
-const DESTINATIONS = [RECEIPTS, INVOICES, CLIENTS, DASHBOARD, ITEMS, SETTINGS];
+const DAILY = [SALES, CLIENTS, DASHBOARD];
+/** What is set up once and seldom opened. On a phone it is behind one button. */
+const OCCASIONAL = [ITEMS, SETTINGS];
+const DESTINATIONS = [...DAILY, ...OCCASIONAL];
+/** The daily places, the button for the rest and the one that makes something new. */
+const TABS = DAILY.length + 2;
 /** Between the edge of the glass and what is on it. */
 const TAB_INSET = 5;
 
@@ -44,32 +54,38 @@ export function Shell({ children }: { children: ReactNode }) {
 
 function useIsActive() {
   const pathname = usePathname();
-  return (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const within = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  return ({ href, also }: Destination) => within(href) || (also !== undefined && within(also));
+}
+
+function useCreations(): MenuItem[] {
+  const { t } = useI18n();
+  return [
+    { icon: "receipt", label: t.nav.newReceipt, href: "/receipts/new" },
+    { icon: "file-text", label: t.nav.newInvoice, href: "/editor/new" },
+  ];
 }
 
 function Sidebar() {
   const { t } = useI18n();
   const isActive = useIsActive();
   const { issuer } = useCompany();
+  const creations = useCreations();
   const group = useId();
   return (
     <View style={styles.sidebar}>
       <View style={styles.brand}>
         <Logo />
       </View>
-      <View style={styles.create}>
-        <Button kind="brand" icon="receipt" label={t.nav.newReceipt} href="/receipts/new" stretch />
-        <Button
-          kind="secondary"
-          icon="file-text"
-          label={t.nav.newInvoice}
-          href="/editor/new"
-          stretch
-        />
-      </View>
+      <Menu
+        label={t.nav.create}
+        trigger={{ kind: "brand", icon: "plus", label: t.nav.create, small: false, stretch: true }}
+        items={creations}
+      />
       <View role="navigation" aria-label={t.nav.main} style={styles.nav}>
-        {DESTINATIONS.map(({ name, href, icon }) => {
-          const active = isActive(href);
+        {DESTINATIONS.map((destination) => {
+          const { name, href, icon } = destination;
+          const active = isActive(destination);
           return (
             <Link key={name} href={href} asChild>
               <Pressable
@@ -116,7 +132,9 @@ function TabBar() {
   const { t } = useI18n();
   const isActive = useIsActive();
   const typing = useKeyboardOpen();
-  const current = DESTINATIONS.findIndex(({ href }) => isActive(href));
+  const creations = useCreations();
+  const more = OCCASIONAL.some(isActive);
+  const current = more ? DAILY.length : DAILY.findIndex(isActive);
   // It fades where it was on a page that is not in the menu, instead of leaving for the edge.
   const [last, setLast] = useState(Math.max(current, 0));
   if (current >= 0 && current !== last) setLast(current);
@@ -132,7 +150,7 @@ function TabBar() {
           ]}
         />
       </View>
-      {DESTINATIONS.map(({ name, href, icon }, index) => {
+      {DAILY.map(({ name, href, icon }, index) => {
         const active = index === current;
         return (
           <Link key={name} href={href} asChild>
@@ -153,14 +171,25 @@ function TabBar() {
       })}
       <View style={styles.tab}>
         <Menu
-          label={t.nav.create}
-          items={[
-            { icon: "receipt", label: t.nav.newReceipt, href: "/receipts/new" },
-            { icon: "file-text", label: t.nav.newInvoice, href: "/editor/new" },
-          ]}
+          label={t.nav.more}
+          items={OCCASIONAL.map((destination) => ({
+            icon: destination.icon,
+            label: t.nav[destination.name],
+            href: destination.href,
+            current: isActive(destination),
+          }))}
         >
           {({ pressed }) => (
-            <View style={[styles.tabIcon, styles.add, pressed && styles.pressed]}>
+            <View style={[styles.tabIcon, styles.round, pressed && styles.pressed]}>
+              <Icon name="ellipsis" size={24} weight={more ? 2.5 : 1.9} />
+            </View>
+          )}
+        </Menu>
+      </View>
+      <View style={styles.tab}>
+        <Menu label={t.nav.create} items={creations}>
+          {({ pressed }) => (
+            <View style={[styles.tabIcon, styles.round, styles.add, pressed && styles.pressed]}>
               <Icon name="plus" size={22} tint={color.onSun} />
             </View>
           )}
@@ -183,7 +212,6 @@ const styles = StyleSheet.create({
     backgroundColor: color.canvas,
   },
   brand: { padding: space.sm },
-  create: { gap: space.sm },
   nav: { flex: 1, gap: 2 },
   link: {
     minHeight: 42,
@@ -218,8 +246,7 @@ const styles = StyleSheet.create({
   track: { position: "absolute", inset: TAB_INSET },
   lens: {
     height: "100%",
-    // The places and the button that makes something new.
-    width: `${100 / (DESTINATIONS.length + 1)}%`,
+    width: `${100 / TABS}%`,
     borderRadius: radius.pill,
     backgroundColor: color.lens,
     ...glide,
@@ -227,12 +254,12 @@ const styles = StyleSheet.create({
   tab: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: radius.pill },
   tabIcon: glide,
   pressed: { transform: [{ scale: 0.88 }] },
-  add: {
+  round: {
     width: 44,
     height: 44,
     borderRadius: radius.pill,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: color.sun,
   },
+  add: { backgroundColor: color.sun },
 });

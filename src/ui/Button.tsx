@@ -10,7 +10,7 @@ type Kind = "brand" | "primary" | "secondary" | "ghost" | "danger";
 
 type Look = { background: string; hover: string; border: string; text: string };
 const LOOKS: Record<Kind, Look> = {
-  /** For “New invoice”, always at hand, and for the main action on a dark surface. */
+  /** For making something new, always at hand, and for the main action on a dark surface. */
   brand: { background: color.sun, hover: color.sunHover, border: color.sun, text: color.onSun },
   primary: { background: color.ink, hover: color.inkHover, border: color.ink, text: color.surface },
   secondary: {
@@ -28,7 +28,7 @@ const LOOKS: Record<Kind, Look> = {
   },
 };
 
-type ButtonProps = {
+export type ButtonProps = {
   /** To move the focus here from somewhere else. */
   id?: string;
   label: string;

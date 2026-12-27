@@ -116,30 +116,41 @@ export function FilterChips<Value extends string>({
   );
 }
 
-/** Links that look like FilterChips, to move between the sections of a page. */
+/** Links that look like FilterChips, or like Segmented, to move between the sections of a page. */
 export function SectionLinks({
   label,
   sections,
+  segmented = false,
 }: {
   label: string;
+  /** For a few sections, above chips of their own. */
+  segmented?: boolean;
   sections: readonly { label: string; href: Href; current: boolean }[];
 }) {
   // Every section is a visit of its own, so the group is known by its name.
   const group = `sections ${label}`;
   return (
-    <View role="navigation" aria-label={label} style={styles.chips}>
+    <View role="navigation" aria-label={label} style={segmented ? styles.segments : styles.chips}>
       {sections.map((section) => (
         <Link key={section.label} href={section.href} replace asChild>
           <Pressable
             role="link"
             aria-current={section.current ? "page" : undefined}
             {...press()}
-            style={styles.chip}
+            style={segmented ? styles.segment : styles.chip}
           >
             {section.current ? (
-              <Thumb group={group} at={section.label} style={styles.chipThumb} />
+              <Thumb
+                group={group}
+                at={section.label}
+                style={segmented ? styles.segmentThumb : styles.chipThumb}
+              />
             ) : null}
-            <Text variant="label" tone={section.current ? "inverse" : "muted"} style={fade}>
+            <Text
+              variant="label"
+              tone={!section.current ? "muted" : segmented ? "ink" : "inverse"}
+              style={fade}
+            >
               {section.label}
             </Text>
           </Pressable>

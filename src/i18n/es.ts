@@ -40,6 +40,7 @@ export const es: Dictionary = {
   },
   nav: {
     home: "Inicio",
+    sales: "Ventas",
     receipts: "Recibos",
     dashboard: "Dashboard",
     invoices: "Facturas",
@@ -47,6 +48,7 @@ export const es: Dictionary = {
     items: "Inventario",
     taxes: "Impuestos",
     settings: "Ajustes",
+    more: "Más",
     create: "Crear",
     newReceipt: "Crear recibo",
     newInvoice: "Nueva factura",

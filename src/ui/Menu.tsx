@@ -2,14 +2,19 @@ import type { Href } from "expo-router";
 import { type ComponentRef, type ReactNode, useRef, useState } from "react";
 import { Link } from "./Link";
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from "./primitives";
-import { Button, IconButton, type WebState } from "./Button";
+import { Button, type ButtonProps, IconButton, type WebState } from "./Button";
 import { useMenuKeys } from "./focus";
 import { Icon, type IconName } from "./Icon";
 import { fade, MotionView, TIME, useFarewell } from "./motion";
 import { Text } from "./Text";
 import { color, radius, space } from "./theme";
 
-export type MenuItem = { label: string; danger?: boolean } & (
+export type MenuItem = {
+  label: string;
+  danger?: boolean;
+  /** It leads to the page on screen. */
+  current?: boolean;
+} & (
   | { icon: IconName; selected?: undefined }
   /** One of several to choose from. A check marks the chosen one. */
   | { selected: boolean; icon?: undefined }
@@ -22,7 +27,7 @@ type MenuProps = {
   label: string;
   items: readonly MenuItem[];
   /** What the button shows instead of "…". */
-  trigger?: { icon: IconName; label: string };
+  trigger?: Pick<ButtonProps, "icon" | "label" | "kind" | "small" | "stretch">;
   /** How a button of its own looks, for places where neither of those fits. */
   children?: (state: { pressed: boolean }) => ReactNode;
 };
@@ -67,7 +72,7 @@ export function Menu({ label, items, trigger, children }: MenuProps) {
           small
           kind="ghost"
           {...trigger}
-          spoken={`${label}: ${trigger.label}`}
+          spoken={trigger.label === label ? undefined : `${label}: ${trigger.label}`}
           onPress={open}
           expanded={expanded}
         />
@@ -84,6 +89,7 @@ export function Menu({ label, items, trigger, children }: MenuProps) {
                 {...(item.selected === undefined
                   ? { role: "menuitem" }
                   : ({ role: "menuitemradio", "aria-checked": item.selected } as object))}
+                aria-current={item.current ? "page" : undefined}
                 onPress={() => {
                   close();
                   item.onPress?.();
@@ -94,13 +100,21 @@ export function Menu({ label, items, trigger, children }: MenuProps) {
                   <>
                     <View style={[styles.hover, state.hovered && styles.hovered]} />
                     {item.icon ? (
-                      <Icon name={item.icon} tint={item.danger ? color.danger : color.muted} />
+                      <Icon
+                        name={item.icon}
+                        tint={item.danger ? color.danger : item.current ? color.ink : color.muted}
+                      />
                     ) : (
                       <View style={!item.selected && styles.unselected}>
                         <Icon name="check" tint={color.sea} />
                       </View>
                     )}
-                    <Text tone={item.danger ? "danger" : "ink"}>{item.label}</Text>
+                    <Text
+                      variant={item.current ? "strong" : undefined}
+                      tone={item.danger ? "danger" : "ink"}
+                    >
+                      {item.label}
+                    </Text>
                   </>
                 )}
               </Pressable>

@@ -4,13 +4,13 @@ import { useState } from "react";
 import { StyleSheet, View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import type { InvoiceStatus } from "@shared/invoice/model";
+import { SalesPage } from "@/features/sales/SalesPage";
 import { useI18n } from "@/i18n";
 import { useDebounced, useToday } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
 import { FilterChips } from "@/ui/Choice";
 import { EmptyState, Loading } from "@/ui/Feedback";
 import { LoadMore, PAGE_SIZE } from "@/ui/LoadMore";
-import { Page } from "@/ui/Page";
 import { SearchField } from "@/ui/SearchField";
 import { space } from "@/ui/theme";
 import { InvoiceList } from "./InvoiceList";
@@ -47,10 +47,17 @@ export function InvoicesScreen() {
   const create = (
     <Button kind="brand" icon="file-text" label={t.nav.newInvoice} href="/editor/new" />
   );
+  const frame = { section: "invoices", actions: empty ? null : create } as const;
   // All at once, so that nothing moves down when what is owed arrives.
-  if (!overview) return <Loading fill />;
+  if (!overview) {
+    return (
+      <SalesPage {...frame}>
+        <Loading />
+      </SalesPage>
+    );
+  }
   return (
-    <Page title={t.invoices.title} actions={empty ? null : create}>
+    <SalesPage {...frame}>
       {overview.openCount > 0 ? <Owed overview={overview} /> : null}
       <View style={styles.tools}>
         <FilterChips
@@ -88,7 +95,7 @@ export function InvoicesScreen() {
       ) : (
         <EmptyState icon="search" title={t.invoices.noResults} text={t.invoices.noResultsText} />
       )}
-    </Page>
+    </SalesPage>
   );
 }
 

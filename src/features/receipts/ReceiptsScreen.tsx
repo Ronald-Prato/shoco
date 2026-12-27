@@ -1,11 +1,11 @@
 import { usePaginatedQuery } from "convex/react";
 import { View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
+import { SalesPage } from "@/features/sales/SalesPage";
 import { useI18n } from "@/i18n";
 import { Button } from "@/ui/Button";
 import { EmptyState, Loading } from "@/ui/Feedback";
 import { LoadMore, PAGE_SIZE } from "@/ui/LoadMore";
-import { Page } from "@/ui/Page";
 import { ReceiptList } from "./ReceiptList";
 
 /** Where the app starts: every sale, newest first. */
@@ -22,7 +22,7 @@ export function ReceiptsScreen() {
   );
   const empty = status !== "LoadingFirstPage" && results.length === 0;
   return (
-    <Page title={r.title} actions={empty ? null : create}>
+    <SalesPage section="receipts" actions={empty ? null : create}>
       {status === "LoadingFirstPage" ? (
         <Loading />
       ) : empty ? (
@@ -33,6 +33,6 @@ export function ReceiptsScreen() {
           <LoadMore status={status} loadMore={loadMore} />
         </View>
       )}
-    </Page>
+    </SalesPage>
   );
 }

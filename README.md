@@ -96,10 +96,12 @@ keep a copy of it.
 
 ## Decisions worth knowing
 
-- **Receipts first.** The app opens on the receipts, and invoices come next in the menu. The home and the taxes
-  keep working at their addresses (`/home`, `/taxes`, `/settings?section=taxes`), but nothing
-  links to them, because they only know about invoices. To bring them back, list them in
-  `Shell.tsx` and `SettingsScreen.tsx`.
+- **A short menu.** Receipts and invoices are two sections of one place, the sales, which opens on
+  the receipts. On a phone, the inventory and the settings are behind “More”, and one button makes
+  anything new. A new screen goes inside one of those places before it gets one of its own.
+- **The home and the taxes are put away.** They keep working at their addresses (`/home`, `/taxes`,
+  `/settings?section=taxes`), but nothing links to them, because they only know about invoices. To
+  bring them back, list them in `Shell.tsx` and `SettingsScreen.tsx`.
 - **Receipts and invoices are apart.** Each has its own numbers, and the dashboard adds up receipts
   only. A paid invoice does not make a receipt. They share the clients, the inventory and, in
   the settings, the language, the currency and the last line.

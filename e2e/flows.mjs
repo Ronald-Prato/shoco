@@ -14,6 +14,7 @@ import {
   fillLine,
   firstInvoice,
   issue,
+  openMore,
   openPage,
   pausable,
   PHONE,
@@ -131,14 +132,11 @@ export const flows = {
     const names = await menu
       .getByRole("link")
       .evaluateAll((links) => links.map((link) => link.getAttribute("aria-label")));
-    assert.deepEqual(names, [
-      "Receipts",
-      "Invoices",
-      "Clients",
-      "Dashboard",
-      "Inventory",
-      "Settings",
-    ]);
+    assert.deepEqual(names, ["Sales", "Clients", "Dashboard"]);
+    await button(menu, "More").click();
+    await page.getByRole("menuitem", { name: "Settings" }).waitFor();
+    assert.deepEqual(await page.getByRole("menuitem").allInnerTexts(), ["Inventory", "Settings"]);
+    await page.keyboard.press("Escape");
     await button(menu, "Create").click();
     await page.getByRole("menuitem", { name: "Make receipt" }).click();
 
@@ -321,8 +319,7 @@ export const flows = {
     await page.setViewportSize(PHONE);
     await signIn(page);
     await setUpBusiness(page);
-    const menu = page.getByRole("navigation", { name: "Main menu" });
-    await menu.getByRole("link", { name: "Inventory" }).click();
+    await openMore(page, "Inventory");
     await page.getByText("Your inventory is empty").waitFor();
     const dialog = page.getByRole("dialog");
     const add = async (kind, code, name, price) => {
@@ -472,8 +469,10 @@ export const flows = {
     await setUpBusiness(page);
     const menu = page.getByRole("navigation", { name: "Main menu" });
     const main = page.getByRole("main");
-    await menu.getByRole("link", { name: "Invoices" }).click();
+    // Next to the receipts, and still in the sales for the menu.
+    await main.getByRole("link", { name: "Invoices" }).click();
     await page.getByText("No invoices yet").waitFor();
+    await menu.getByRole("link", { name: "Sales" }).and(page.locator("[aria-current]")).waitFor();
     assert.equal(await main.getByText("To collect").count(), 0);
 
     await button(menu, "Create").click();
@@ -493,7 +492,8 @@ export const flows = {
     await menu.getByRole("link", { name: "Clients" }).click();
     await page.getByRole("link", { name: /Playa Kitchen NV/ }).click();
     await main.getByRole("link", { name: /INV-00001/ }).waitFor();
-    await menu.getByRole("link", { name: "Invoices" }).click();
+    await menu.getByRole("link", { name: "Sales" }).click();
+    await main.getByRole("link", { name: "Invoices" }).click();
 
     await main.getByRole("link", { name: /INV-00001/ }).click();
     await recordPayment(page);
@@ -502,7 +502,7 @@ export const flows = {
     assert.equal(await main.getByText("To collect").count(), 0);
 
     // Their settings are at hand too.
-    await menu.getByRole("link", { name: "Settings" }).click();
+    await openMore(page, "Settings");
     await main.getByRole("link", { name: "Invoices", exact: true }).click();
     await page.getByText("Your next invoice will be INV-00002").waitFor();
     await main.getByRole("link", { name: "Design" }).click();
@@ -678,7 +678,7 @@ export const flows = {
     await focused("I accept the terms and have read the privacy policy");
     await page.getByRole("checkbox").click();
     await button(page, "Continue").click();
-    await page.getByRole("heading", { name: "Receipts", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: "Sales", level: 1 }).waitFor();
     await visit(page, "/settings");
     assert.equal(await field(page, "Address").inputValue(), "Noord, Aruba");
     assert.equal(await field(page, "Email").inputValue(), "studio@example.com");
@@ -1498,11 +1498,11 @@ export const flows = {
     await button(page, "Traha recibo · AWG 7,00").click();
     await page.getByRole("heading", { name: "R-00001", level: 1 }).waitFor();
     for (const [path, title] of [
-      ["/receipts", "Recibonan"],
+      ["/receipts", "Benta"],
       ["/dashboard", "Dashboard"],
       ["/items", "Inventario"],
       ["/settings", "Ahuste"],
-      ["/invoices", "Facturanan"],
+      ["/invoices", "Benta"],
       ["/clients", "Clientenan"],
       ["/taxes", "Impuesto"],
     ]) {

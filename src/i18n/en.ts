@@ -40,6 +40,7 @@ export const en = {
   },
   nav: {
     home: "Home",
+    sales: "Sales",
     receipts: "Receipts",
     dashboard: "Dashboard",
     invoices: "Invoices",
@@ -47,6 +48,7 @@ export const en = {
     items: "Inventory",
     taxes: "Taxes",
     settings: "Settings",
+    more: "More",
     create: "Create",
     newReceipt: "Make receipt",
     newInvoice: "New invoice",
