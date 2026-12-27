@@ -4,9 +4,10 @@ import { useState } from "react";
 import { View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import { useI18n } from "@/i18n";
-import { useDebounced } from "@/lib/hooks";
+import { useDebounced, useWide } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
 import { ArchiveFilter } from "@/ui/ArchiveFilter";
+import { BackLink } from "@/ui/BackLink";
 import { EmptyState, Loading } from "@/ui/Feedback";
 import { Icon } from "@/ui/Icon";
 import { List, ListRow } from "@/ui/List";
@@ -19,6 +20,7 @@ import { ClientDialog } from "./ClientDialog";
 export function ClientsScreen() {
   const { t } = useI18n();
   const router = useRouter();
+  const wide = useWide();
   const [search, setSearch] = useState("");
   const [archived, setArchived] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -30,7 +32,12 @@ export function ClientsScreen() {
   );
   const add = <Button icon="plus" label={t.clients.new} onPress={() => setAdding(true)} />;
   return (
-    <Page title={t.clients.title} actions={add}>
+    <Page
+      title={t.clients.title}
+      // On a phone the menu has no place for the clients: they are reached from the invoices.
+      before={wide ? null : <BackLink label={t.nav.invoices} href="/invoices" />}
+      actions={add}
+    >
       <ArchiveFilter
         searchLabel={t.clients.search}
         search={search}

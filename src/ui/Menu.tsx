@@ -23,38 +23,58 @@ type MenuProps = {
   items: readonly MenuItem[];
   /** What the button shows instead of "…". */
   trigger?: { icon: IconName; label: string };
+  /** How a button of its own looks, for places where neither of those fits. */
+  children?: (state: { pressed: boolean }) => ReactNode;
 };
 
-export function Menu({ label, items, trigger }: MenuProps) {
+type Position = { top: number; left: number; transformOrigin: string };
+
+export function Menu({ label, items, trigger, children }: MenuProps) {
   const anchor = useRef<ComponentRef<typeof View>>(null);
-  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  const [position, setPosition] = useState<Position | null>(null);
   const window = useWindowDimensions();
   const close = () => setPosition(null);
   const open = () =>
     anchor.current?.measureInWindow((x, y, width, height) => {
       const tall = items.length * 44 + space.lg;
-      const below = y + height + 4;
+      // A button of its own may be on a bar, which the menu keeps clear of.
+      const gap = children ? space.lg : space.xs;
+      const below = y + height + gap;
+      const above = below + tall > window.height;
       setPosition({
-        top: below + tall > window.height ? Math.max(space.sm, y - tall - 4) : below,
+        top: above ? Math.max(space.sm, y - tall - gap) : below,
         left: Math.max(space.sm, x + width - WIDTH),
+        // It grows from the button.
+        transformOrigin: above ? "bottom right" : "top right",
       });
     });
   if (items.length === 0) return null;
+  const expanded = position !== null;
   return (
     <View ref={anchor} collapsable={false}>
-      {trigger ? (
+      {children ? (
+        <Pressable
+          role="button"
+          aria-label={label}
+          aria-expanded={expanded}
+          onPress={open}
+          hitSlop={space.sm}
+        >
+          {children}
+        </Pressable>
+      ) : trigger ? (
         <Button
           small
           kind="ghost"
           {...trigger}
           spoken={`${label}: ${trigger.label}`}
           onPress={open}
-          expanded={position !== null}
+          expanded={expanded}
         />
       ) : (
-        <IconButton icon="ellipsis" label={label} onPress={open} expanded={position !== null} />
+        <IconButton icon="ellipsis" label={label} onPress={open} expanded={expanded} />
       )}
-      <Modal aria-label={label} visible={position !== null} transparent onRequestClose={close}>
+      <Modal aria-label={label} visible={expanded} transparent onRequestClose={close}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} aria-hidden tabIndex={-1} />
         <MenuList label={label} style={position}>
           {items.map((item) => {
@@ -105,7 +125,7 @@ function MenuList({
   children,
 }: {
   label: string;
-  style: { top: number; left: number } | null;
+  style: Position | null;
   children: ReactNode;
 }) {
   const list = useRef<ComponentRef<typeof View>>(null);
@@ -130,8 +150,6 @@ function MenuList({
 const styles = StyleSheet.create({
   menu: {
     position: "absolute",
-    // It grows from the button.
-    transformOrigin: "top right",
     width: WIDTH,
     padding: space.sm - 2,
     borderRadius: radius.md + 2,

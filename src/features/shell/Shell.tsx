@@ -10,6 +10,7 @@ import { Button, type WebState } from "@/ui/Button";
 import { Glass } from "@/ui/Glass";
 import { Icon, type IconName } from "@/ui/Icon";
 import { Logo } from "@/ui/Logo";
+import { Menu } from "@/ui/Menu";
 import { fade, glide, press, Thumb } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 import { useKeyboardOpen } from "@/ui/ThemeProvider";
@@ -18,12 +19,16 @@ import { LanguageSwitch } from "./LanguageSwitch";
 
 type Destination = { name: keyof Dictionary["nav"]; href: Href & string; icon: IconName };
 
-/** Invoicing is put away for now. Its pages still exist, but nothing leads to them. */
 const RECEIPTS: Destination = { name: "receipts", href: "/receipts", icon: "receipt" };
+const INVOICES: Destination = { name: "invoices", href: "/invoices", icon: "file-text" };
+const CLIENTS: Destination = { name: "clients", href: "/clients", icon: "users" };
 const DASHBOARD: Destination = { name: "dashboard", href: "/dashboard", icon: "chart-line" };
 const ITEMS: Destination = { name: "items", href: "/items", icon: "package" };
 const SETTINGS: Destination = { name: "settings", href: "/settings", icon: "settings" };
-const DESTINATIONS = [RECEIPTS, DASHBOARD, ITEMS, SETTINGS];
+/** The home and the taxes, which only know about invoices, are put away: nothing leads to them. */
+const DESTINATIONS = [RECEIPTS, INVOICES, CLIENTS, DASHBOARD, ITEMS, SETTINGS];
+/** On a phone, the page of the invoices leads to the clients. */
+const TABS = [RECEIPTS, INVOICES, DASHBOARD, ITEMS, SETTINGS];
 /** Between the edge of the glass and what is on it. */
 const TAB_INSET = 5;
 
@@ -54,7 +59,16 @@ function Sidebar() {
       <View style={styles.brand}>
         <Logo />
       </View>
-      <Button kind="brand" icon="receipt" label={t.nav.newReceipt} href="/receipts/new" stretch />
+      <View style={styles.create}>
+        <Button kind="brand" icon="receipt" label={t.nav.newReceipt} href="/receipts/new" stretch />
+        <Button
+          kind="secondary"
+          icon="file-text"
+          label={t.nav.newInvoice}
+          href="/editor/new"
+          stretch
+        />
+      </View>
       <View role="navigation" aria-label={t.nav.main} style={styles.nav}>
         {DESTINATIONS.map(({ name, href, icon }) => {
           const active = isActive(href);
@@ -104,7 +118,9 @@ function TabBar() {
   const { t } = useI18n();
   const isActive = useIsActive();
   const typing = useKeyboardOpen();
-  const current = DESTINATIONS.findIndex(({ href }) => isActive(href));
+  const current = TABS.findIndex(
+    (tab) => isActive(tab.href) || (tab === INVOICES && isActive(CLIENTS.href)),
+  );
   // It fades where it was on a page that is not in the menu, instead of leaving for the edge.
   const [last, setLast] = useState(Math.max(current, 0));
   if (current >= 0 && current !== last) setLast(current);
@@ -120,7 +136,7 @@ function TabBar() {
           ]}
         />
       </View>
-      {DESTINATIONS.map(({ name, href, icon }, index) => {
+      {TABS.map(({ name, href, icon }, index) => {
         const active = index === current;
         return (
           <Link key={name} href={href} asChild>
@@ -139,15 +155,21 @@ function TabBar() {
           </Link>
         );
       })}
-      <Link href="/receipts/new" asChild>
-        <Pressable role="link" aria-label={t.nav.newReceipt} style={styles.tab}>
+      <View style={styles.tab}>
+        <Menu
+          label={t.nav.create}
+          items={[
+            { icon: "receipt", label: t.nav.newReceipt, href: "/receipts/new" },
+            { icon: "file-text", label: t.nav.newInvoice, href: "/editor/new" },
+          ]}
+        >
           {({ pressed }) => (
             <View style={[styles.tabIcon, styles.add, pressed && styles.pressed]}>
               <Icon name="plus" size={22} tint={color.onSun} />
             </View>
           )}
-        </Pressable>
-      </Link>
+        </Menu>
+      </View>
     </View>
   );
 }
@@ -165,6 +187,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.canvas,
   },
   brand: { padding: space.sm },
+  create: { gap: space.sm },
   nav: { flex: 1, gap: 2 },
   link: {
     minHeight: 42,
@@ -199,8 +222,8 @@ const styles = StyleSheet.create({
   track: { position: "absolute", inset: TAB_INSET },
   lens: {
     height: "100%",
-    // Four places and the button that makes a receipt.
-    width: `${100 / (DESTINATIONS.length + 1)}%`,
+    // The places and the button that makes something new.
+    width: `${100 / (TABS.length + 1)}%`,
     borderRadius: radius.pill,
     backgroundColor: color.lens,
     ...glide,

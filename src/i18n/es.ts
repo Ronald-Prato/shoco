@@ -47,6 +47,7 @@ export const es: Dictionary = {
     items: "Productos",
     taxes: "Impuestos",
     settings: "Ajustes",
+    create: "Crear",
     newReceipt: "Crear recibo",
     newInvoice: "Nueva factura",
     main: "Menú principal",
@@ -642,8 +643,9 @@ export const es: Dictionary = {
       taxes: "Impuestos",
       account: "Cuenta",
     },
-    businessText: "Los recibos ya creados conservan los datos con los que se hicieron.",
-    receiptsText: "Para los recibos nuevos. Los que ya creaste no cambian.",
+    businessText: "Los recibos y facturas ya creados conservan los datos con los que se hicieron.",
+    receiptsText:
+      "Para los recibos nuevos y también para las facturas nuevas. Lo que ya creaste no cambia.",
     closing: "Frase de cierre",
     closingHint: "Se imprime al final en lugar del agradecimiento de siempre",
     template: "Diseño",
@@ -658,6 +660,7 @@ export const es: Dictionary = {
     papers: { a4: "A4", letter: "Carta" },
     logo: "Logo",
     logoHint: "PNG o JPG. Queda mejor un PNG transparente.",
+    logoOnWeb: "Por ahora, el logo se elige en la web de Shoco.",
     uploadLogo: "Subir logo",
     changeLogo: "Cambiar logo",
     removeLogo: "Quitar logo",
@@ -675,7 +678,8 @@ export const es: Dictionary = {
     samePrefix: "Las facturas y las notas de crédito necesitan prefijos distintos",
     nextPreview: (number) => `Tu próxima factura será ${number}`,
     defaults: "Valores para facturas nuevas",
-    defaultsText: "Puedes cambiarlos en cada factura.",
+    defaultsText:
+      "Puedes cambiarlos en cada factura. El idioma, la moneda y el pie de página también son los de tus recibos.",
     terms: "Días para pagar",
     footer: "Pie de página",
     rateHint:

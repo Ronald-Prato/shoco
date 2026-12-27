@@ -7,17 +7,17 @@ import { formatMoney } from "@shared/money";
 import { useCompany } from "@/features/company/CompanyContext";
 import { SamplePreview } from "@/features/company/SamplePreview";
 import { InvoiceList } from "@/features/invoices/InvoiceList";
+import { Owed } from "@/features/invoices/Owed";
 import { useI18n } from "@/i18n";
 import { useToday, useWide } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
 import { Loading } from "@/ui/Feedback";
-import { Headline } from "@/ui/Headline";
 import { Icon } from "@/ui/Icon";
 import { List, ListRow } from "@/ui/List";
 import { Page } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { TextLink } from "@/ui/TextLink";
-import { alwaysLight, color, radius, space } from "@/ui/theme";
+import { color, radius, space } from "@/ui/theme";
 
 import { CollectedChart } from "./CollectedChart";
 
@@ -60,28 +60,7 @@ function Summary({ overview }: { overview: Overview }) {
   const { nextReturn } = overview;
   return (
     <View style={wide ? styles.columns : styles.stack}>
-      <View style={[styles.outstanding, wide && styles.column]}>
-        <View>
-          <Text style={styles.onInk}>{t.home.outstanding}</Text>
-          <Headline tone="onDark">{money(overview.outstandingCents)}</Headline>
-          <Text style={styles.onInk}>
-            {overview.openCount > 0 ? t.home.openInvoices(overview.openCount) : t.home.nothingOpen}
-          </Text>
-        </View>
-        {overview.overdueCount > 0 ? (
-          <View {...alwaysLight} style={styles.overdue}>
-            <View style={styles.flex}>
-              <Text variant="strong">{t.home.overdue(overview.overdueCount)}</Text>
-              <Text variant="small">{money(overview.overdueCents)}</Text>
-            </View>
-            <Button
-              small
-              kind="secondary"
-              label={t.home.seeOverdue}
-              href={{ pathname: "/invoices", params: { status: "overdue" } }}
-            />
-          </View>
-        ) : null}
+      <Owed overview={overview} style={wide && styles.column}>
         <View style={styles.tax}>
           <View style={styles.flex}>
             <Text variant="strong" tone="onDark">
@@ -107,7 +86,7 @@ function Summary({ overview }: { overview: Overview }) {
             />
           )}
         </View>
-      </View>
+      </Owed>
       <View style={[styles.collected, wide && styles.column]}>
         <View>
           <Text variant="heading" level={2}>
@@ -181,22 +160,7 @@ const styles = StyleSheet.create({
   columns: { flexDirection: "row", gap: space.xl },
   stack: { gap: space.xl },
   column: { flex: 1 },
-  outstanding: {
-    gap: space.xl,
-    justifyContent: "space-between",
-    padding: space.xl,
-    borderRadius: radius.lg,
-    backgroundColor: color.panel,
-  },
   onInk: { color: color.panelMuted },
-  overdue: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.md,
-    padding: space.md,
-    borderRadius: radius.md,
-    backgroundColor: color.sun,
-  },
   tax: {
     flexDirection: "row",
     alignItems: "center",

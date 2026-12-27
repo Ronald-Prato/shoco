@@ -3,7 +3,7 @@ import { Image, Pressable, StyleSheet, View } from "@/ui/primitives";
 import { isHexColor } from "@shared/invoice/color";
 import { type Branding, MAX_LOGO_BYTES } from "@shared/invoice/model";
 import { useI18n } from "@/i18n";
-import { pickImage, toLogoPng } from "@/lib/browser";
+import { canPickImages, pickImage, toLogoPng } from "@/lib/browser";
 import { useTask } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
 import { Checkbox, OptionCard, radio, RadioGroup, Segmented } from "@/ui/Choice";
@@ -106,6 +106,7 @@ function LogoPicker({
   const { t } = useI18n();
   const s = t.settings;
   const { notify } = useToast();
+  const pickable = canPickImages();
   const [choose, reading] = useTask(async () => {
     const file = await pickImage();
     if (!file) return;
@@ -121,7 +122,7 @@ function LogoPicker({
         <Pressable
           style={styles.logoBox}
           onPress={choose}
-          disabled={reading}
+          disabled={reading || !pickable}
           tabIndex={-1}
           aria-hidden
         >
@@ -138,19 +139,21 @@ function LogoPicker({
         </Pressable>
         <View style={styles.logoActions}>
           <View style={styles.wrapTight}>
-            <Button
-              small
-              kind="secondary"
-              label={logo ? s.changeLogo : s.uploadLogo}
-              onPress={choose}
-              loading={reading}
-            />
+            {pickable ? (
+              <Button
+                small
+                kind="secondary"
+                label={logo ? s.changeLogo : s.uploadLogo}
+                onPress={choose}
+                loading={reading}
+              />
+            ) : null}
             {logo ? (
               <Button small kind="ghost" label={s.removeLogo} onPress={() => onChange(null)} />
             ) : null}
           </View>
           <Text variant="small" tone="faint">
-            {s.logoHint}
+            {pickable ? s.logoHint : s.logoOnWeb}
           </Text>
         </View>
       </View>

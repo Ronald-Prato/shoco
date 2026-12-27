@@ -24,8 +24,8 @@ const SECTIONS = {
 } satisfies Record<string, ComponentType>;
 type SectionName = keyof typeof SECTIONS;
 const NAMES = Object.keys(SECTIONS) as SectionName[];
-/** The others are for invoicing, which is put away for now. */
-const LISTED: readonly SectionName[] = ["business", "receipts", "account"];
+/** The one of the taxes goes with their page, which is put away for now. */
+const LISTED: readonly SectionName[] = ["business", "receipts", "invoicing", "design", "account"];
 
 export function SettingsScreen() {
   const { t } = useI18n();
@@ -55,7 +55,8 @@ export function SettingsScreen() {
 const styles = StyleSheet.create({
   top: {
     flexDirection: "row",
-    alignItems: "center",
+    // The sections take two lines on a phone, and the switch stays on the first one.
+    alignItems: "flex-start",
     justifyContent: "space-between",
     gap: space.md,
   },

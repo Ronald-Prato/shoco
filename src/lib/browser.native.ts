@@ -28,7 +28,9 @@ export async function shareFile(blob: Blob, name: string): Promise<boolean> {
 
 export type LogoImage = { bytes: ArrayBuffer; url: string; width: number; height: number };
 
-/** The design of invoices is put away for now, and nothing in the app leads to it. */
+/** The settings say where the logo is chosen instead. */
+export const canPickImages = () => false;
+
 export async function pickImage(): Promise<globalThis.File | null> {
   throw new Error("Choosing a logo is not made for phones yet.");
 }

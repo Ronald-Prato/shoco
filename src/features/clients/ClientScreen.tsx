@@ -9,6 +9,7 @@ import { NotFound } from "@/features/shell/NotFound";
 import { useI18n } from "@/i18n";
 import { useTask } from "@/lib/hooks";
 import { useMutation } from "@/lib/online";
+import { BackLink } from "@/ui/BackLink";
 import { Button } from "@/ui/Button";
 import { EmptyState, Loading } from "@/ui/Feedback";
 import { LoadMore, PAGE_SIZE } from "@/ui/LoadMore";
@@ -43,11 +44,7 @@ function ClientDetail({ client }: { client: Doc<"clients"> }) {
   return (
     <Page
       title={client.name}
-      before={
-        <View style={{ alignSelf: "flex-start", marginLeft: -space.md, marginBottom: -space.md }}>
-          <Button small kind="ghost" icon="chevron-left" label={t.nav.clients} href="/clients" />
-        </View>
-      }
+      before={<BackLink label={t.nav.clients} href="/clients" />}
       actions={
         <>
           <Button

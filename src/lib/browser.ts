@@ -27,6 +27,8 @@ export async function shareFile(blob: Blob, name: string): Promise<boolean> {
   }
 }
 
+export const canPickImages = () => true;
+
 export function pickImage(): Promise<File | null> {
   return new Promise((resolve) => {
     const input = document.createElement("input");

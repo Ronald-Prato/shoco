@@ -15,6 +15,7 @@ import { saveFile } from "@/lib/browser";
 import { useTask, useToday, useWide } from "@/lib/hooks";
 import { newKey } from "@/lib/key";
 import { useMutation } from "@/lib/online";
+import { BackLink } from "@/ui/BackLink";
 import { Button, IconButton } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/Dialog";
 import { Loading, Notice } from "@/ui/Feedback";
@@ -95,11 +96,7 @@ function IssuedInvoice({ invoice }: { invoice: Detail }) {
     <Page
       title={number}
       text={invoice.document.client.name}
-      before={
-        <View style={styles.back}>
-          <Button small kind="ghost" icon="chevron-left" label={t.nav.invoices} href="/invoices" />
-        </View>
-      }
+      before={<BackLink label={t.nav.invoices} href="/invoices" />}
       actions={actions}
     >
       {issued && creditedCents === 0 && !misstatedOn ? (
@@ -412,7 +409,6 @@ function History({ invoice }: { invoice: Detail }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  back: { alignSelf: "flex-start", marginLeft: -space.md, marginBottom: -space.md },
   noticeActions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, paddingTop: space.xs },
   issued: {
     flexDirection: "row",

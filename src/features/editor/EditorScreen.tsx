@@ -288,7 +288,14 @@ function Editor(props: EditorProps) {
     void finish().then(() => leaveBy(() => router.replace("/invoices")));
   };
 
-  const issueButton = <Button label={isCredit ? e.issueCredit : e.issue} onPress={review} />;
+  const issueButton = (
+    <Button
+      kind="brand"
+      icon="file-text"
+      label={isCredit ? e.issueCredit : e.issue}
+      onPress={review}
+    />
+  );
   const formWidth = Math.min(FORM_WIDTH, wide ? width / 2 - space.xxl * 2 : width - space.lg * 2);
   const showForm = wide || tab === "details";
   const showPreview = wide || tab === "preview";

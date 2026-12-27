@@ -5,8 +5,11 @@ receipt gets a consecutive number and a QR code the customer opens on a phone. O
 a voice note in Papiamento, Spanish or English fills in the receipt, and you approve it. The
 dashboard shows what those receipts add up to, and downloads their history for Excel or as CSV.
 
-Shoco also writes invoices, tracks payments and estimates the monthly BBO, BAVP and
-BAZV. That part is put away for now: see "Receipts first" below.
+It also writes invoices for customers who pay later: with a due date, a design of their own, a
+link and a PDF, and it keeps track of what is still owed.
+
+Shoco can estimate the monthly BBO, BAVP and BAZV too. That part is put away for now: see
+"Receipts first" below.
 
 The shoco is Aruba's burrowing owl.
 
@@ -65,7 +68,8 @@ keep a copy of it.
   `convex/http.ts`, because the sign-in only returns to addresses of the web. That page opens
   `shoco://signed-in`.
 - Links for customers go to `EXPO_PUBLIC_SITE_URL`, or to the live site without it.
-- Choosing a logo and picking a colour, which belong to invoices, are not made for phones.
+- The logo of the invoices is chosen on the web: the settings of the phone say so. There, a colour is
+  one of the suggested ones or its code.
 - `patches/` has a change to react-native-svg: it parsed the whole font again for every text, and
   a receipt took seconds to appear on a slow phone.
 
@@ -92,10 +96,14 @@ keep a copy of it.
 
 ## Decisions worth knowing
 
-- **Receipts first.** The menu leads to receipts, the dashboard, items and settings. Invoices, clients and
-  taxes keep working at their addresses (`/home`, `/invoices`, `/clients`, `/taxes`), as do
-  their settings (`/settings?section=design`, `invoicing` and `taxes`), but nothing links to
-  them. To bring them back, list them in `Shell.tsx` and `SettingsScreen.tsx`.
+- **Receipts first.** The app opens on the receipts, and invoices come next in the menu. On a phone the
+  clients have no place in it: the page of the invoices leads to them. The home and the taxes
+  keep working at their addresses (`/home`, `/taxes`, `/settings?section=taxes`), but nothing
+  links to them, because they only know about invoices. To bring them back, list them in
+  `Shell.tsx` and `SettingsScreen.tsx`.
+- **Receipts and invoices are apart.** Each has its own numbers, and the dashboard adds up receipts
+  only. A paid invoice does not make a receipt. They share the language, the currency and the
+  last line of the settings.
 - **A receipt is made once.** It copies the details of the business and takes the next number
   in one transaction. It can be voided, never edited or deleted. Receipts are not part of the
   tax estimate, which is still made from invoices only.

@@ -126,13 +126,14 @@ export const flows = {
     await page.setViewportSize(PHONE);
     await signIn(page);
     await setUpBusiness(page);
-    // Invoicing is put away: nothing in the menu leads to it.
+    // The taxes are put away: nothing in the menu leads to them.
     const menu = page.getByRole("navigation", { name: "Main menu" });
     const names = await menu
       .getByRole("link")
       .evaluateAll((links) => links.map((link) => link.getAttribute("aria-label")));
-    assert.deepEqual(names, ["Receipts", "Dashboard", "Items", "Settings", "Make receipt"]);
-    await menu.getByRole("link", { name: "Make receipt" }).click();
+    assert.deepEqual(names, ["Receipts", "Invoices", "Dashboard", "Items", "Settings"]);
+    await button(menu, "Create").click();
+    await page.getByRole("menuitem", { name: "Make receipt" }).click();
 
     // What is missing gets the focus.
     await button(page, /^Make receipt/).click();
@@ -344,6 +345,50 @@ export const flows = {
     await option("Light mode").click();
     await themed("light");
     assert.equal(await background(page.locator("body")), light);
+  },
+
+  async "makes an invoice from the menu of a phone and sees what is owed"({ page }) {
+    await page.setViewportSize(PHONE);
+    await signIn(page);
+    await setUpBusiness(page);
+    const menu = page.getByRole("navigation", { name: "Main menu" });
+    const main = page.getByRole("main");
+    await menu.getByRole("link", { name: "Invoices" }).click();
+    await page.getByText("No invoices yet").waitFor();
+    assert.equal(await main.getByText("To collect").count(), 0);
+
+    await button(menu, "Create").click();
+    await page.getByRole("menuitem", { name: "New invoice" }).click();
+    await addClient(page);
+    await fillLine(page, 1, "Website design", "1", "1850");
+    await issue(page);
+    await page.getByRole("heading", { name: "INV-00001", level: 1 }).waitFor();
+
+    // The list says what is owed, and leads to the clients, that the menu has no place for.
+    await main.getByRole("link", { name: "Invoices" }).click();
+    await main.getByText("1 open invoice").waitFor();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    assert.ok(overflow <= 0, `The page is ${overflow}px too wide`);
+    await main.getByRole("link", { name: "Clients" }).click();
+    await page.getByRole("link", { name: /Playa Kitchen NV/ }).click();
+    await main.getByRole("link", { name: /INV-00001/ }).waitFor();
+    await main.getByRole("link", { name: "Clients" }).click();
+    await main.getByRole("link", { name: "Invoices" }).click();
+
+    await main.getByRole("link", { name: /INV-00001/ }).click();
+    await recordPayment(page);
+    await main.getByRole("link", { name: "Invoices" }).click();
+    await main.getByRole("link", { name: /INV-00001.*Paid/ }).waitFor();
+    assert.equal(await main.getByText("To collect").count(), 0);
+
+    // Their settings are at hand too.
+    await menu.getByRole("link", { name: "Settings" }).click();
+    await main.getByRole("link", { name: "Invoices", exact: true }).click();
+    await page.getByText("Your next invoice will be INV-00002").waitFor();
+    await main.getByRole("link", { name: "Design" }).click();
+    await button(page, "Upload logo").waitFor();
   },
 
   async "issues an invoice, shares it and gets paid"({ browser, page }) {

@@ -47,6 +47,7 @@ export const en = {
     items: "Items",
     taxes: "Taxes",
     settings: "Settings",
+    create: "Create",
     newReceipt: "Make receipt",
     newInvoice: "New invoice",
     main: "Main menu",
@@ -645,8 +646,9 @@ export const en = {
       taxes: "Taxes",
       account: "Account",
     },
-    businessText: "Receipts you already made keep the details they were made with.",
-    receiptsText: "For new receipts. The ones you already made stay as they are.",
+    businessText: "Receipts and invoices you already made keep the details they were made with.",
+    receiptsText:
+      "For new receipts, and also for new invoices. What you already made stays as it is.",
     closing: "Closing line",
     closingHint: 'Printed at the end instead of "Thank you for your purchase!"',
     template: "Layout",
@@ -661,6 +663,7 @@ export const en = {
     papers: { a4: "A4", letter: "Letter" },
     logo: "Logo",
     logoHint: "PNG or JPG. A transparent PNG looks best.",
+    logoOnWeb: "For now, the logo is chosen on the Shoco website.",
     uploadLogo: "Upload logo",
     changeLogo: "Change logo",
     removeLogo: "Remove logo",
@@ -678,7 +681,8 @@ export const en = {
     samePrefix: "Invoices and credit notes need different prefixes",
     nextPreview: (number: string) => `Your next invoice will be ${number}`,
     defaults: "Defaults for new invoices",
-    defaultsText: "You can change them on each invoice.",
+    defaultsText:
+      "You can change them on each invoice. The language, the currency and the footer are also those of your receipts.",
     terms: "Days to pay",
     footer: "Footer",
     rateHint:
