@@ -1,6 +1,7 @@
 import { type ComponentRef, useEffect, useRef } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "@/ui/primitives";
 import { useI18n } from "@/i18n";
+import { keepFocusInSight } from "@/lib/fields";
 import { useLeaveGuard } from "@/lib/leaveGuard";
 import { useLate } from "@/lib/online";
 import { Button } from "@/ui/Button";
@@ -33,7 +34,7 @@ export function SaveBar<Value extends object>({
   const guard = useLeaveGuard(changed);
   // The page gets shorter, maybe by the field that is being edited.
   useEffect(() => {
-    if (changed) document.activeElement?.scrollIntoView({ block: "nearest" });
+    if (changed) keepFocusInSight();
   }, [changed, asking]);
   if (!changed) return null;
   return (

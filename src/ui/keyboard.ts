@@ -1,4 +1,4 @@
-import type { ViewProps } from "react-native";
+import type { ViewProps } from "./primitives";
 
 const STEPS: Partial<Record<string, number>> = {
   ArrowRight: 1,

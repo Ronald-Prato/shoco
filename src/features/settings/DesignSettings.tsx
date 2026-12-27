@@ -1,4 +1,4 @@
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "@/ui/primitives";
 import { DesignEditor } from "@/features/company/DesignEditor";
 import { SamplePreview } from "@/features/company/SamplePreview";
 import { type Design, designComplete, useDesign } from "@/features/company/useDesign";

@@ -15,6 +15,7 @@ import {
 import type { FunctionReference, FunctionReturnType, OptionalRestArgs } from "convex/server";
 import { ConvexError } from "convex/values";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { isOnline, onOffline } from "./device";
 
 export { useQueuedMutation };
 
@@ -25,8 +26,8 @@ const SLOW = 6000;
 
 async function requireConnection(convex: ConvexReactClient): Promise<void> {
   const deadline = Date.now() + PATIENCE;
-  while (!window.navigator.onLine || !convex.connectionState().isWebSocketConnected) {
-    if (!window.navigator.onLine || Date.now() > deadline) {
+  while (!isOnline() || !convex.connectionState().isWebSocketConnected) {
+    if (!isOnline() || Date.now() > deadline) {
       throw new ConvexError({ code: "offline" });
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -93,10 +94,10 @@ function useSlow(waiting: boolean): boolean {
     if (!waiting) return;
     const show = () => setLate(true);
     const timer = setTimeout(show, SLOW);
-    window.addEventListener("offline", show);
+    const stop = onOffline(show);
     return () => {
       clearTimeout(timer);
-      window.removeEventListener("offline", show);
+      stop();
       setLate(false);
     };
   }, [waiting]);

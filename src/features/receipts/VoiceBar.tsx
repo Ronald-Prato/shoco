@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "@/ui/primitives";
 import { useI18n } from "@/i18n";
 import { IconButton } from "@/ui/Button";
 import { Icon } from "@/ui/Icon";

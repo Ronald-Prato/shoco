@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, StyleSheet } from "react-native";
+import { Pressable, StyleSheet } from "@/ui/primitives";
 import { useI18n } from "@/i18n";
 import { chooseTheme, currentTheme, type Theme, THEMES } from "@/lib/appearance";
 import type { WebState } from "@/ui/Button";

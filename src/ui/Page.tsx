@@ -1,11 +1,11 @@
 import Head from "expo-router/head";
-import { createContext, type ReactNode, use, useLayoutEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { type ReactNode, useLayoutEffect, useState } from "react";
+import { ScrollView, StyleSheet, View } from "./primitives";
 import { useWide } from "@/lib/hooks";
+import { Docked, DockProvider, useDock } from "./dock";
 import { Rise } from "./motion";
 import { Text } from "./Text";
-import { space, TAB_BAR } from "./theme";
+import { SAFE_TOP, space, TAB_BAR } from "./theme";
 
 export function PageTitle({ children }: { children: string }) {
   return (
@@ -15,23 +15,16 @@ export function PageTitle({ children }: { children: string }) {
   );
 }
 
-type DockPlace = { element: Element | null; setDocked: (docked: boolean) => void };
-const Dock = createContext<DockPlace>({ element: null, setDocked: () => {} });
-
 /** Goes under the scrolling content of the page, so it never covers any of it. */
 export function PageDock({ children }: { children: ReactNode }) {
-  const { element, setDocked } = use(Dock);
   const wide = useWide();
-  useLayoutEffect(() => {
-    setDocked(true);
-    return () => setDocked(false);
-  }, [setDocked]);
-  const content = (
-    <View style={wide ? styles.dockWide : styles.dockNarrow}>
-      <View style={styles.content}>{children}</View>
-    </View>
+  return (
+    <Docked>
+      <View style={wide ? styles.dockWide : styles.dockNarrow}>
+        <View style={styles.content}>{children}</View>
+      </View>
+    </Docked>
   );
-  return element && createPortal(content, element);
 }
 
 /** The title of the page on screen. */
@@ -62,14 +55,12 @@ type PageProps = {
 /** The frame of every screen inside the app: heading, actions and scrolling content. */
 export function Page({ title, text, before, actions, children }: PageProps) {
   const wide = useWide();
-  const [element, setElement] = useState<Element | null>(null);
-  const [docked, setDocked] = useState(false);
+  const { place, docked, slot } = useDock();
   const arrival = useArrival(title);
-  const dock = useMemo(() => ({ element, setDocked }), [element]);
   // With a dock, it is the dock that keeps clear of the floating menu.
   const floating = !wide && !docked;
   return (
-    <View style={styles.fill}>
+    <View style={styles.page}>
       <PageTitle>{title}</PageTitle>
       <ScrollView
         style={[styles.fill, floating && styles.stopAbove]}
@@ -89,16 +80,17 @@ export function Page({ title, text, before, actions, children }: PageProps) {
             </View>
           </Rise>
           <Rise order={1} {...arrival} style={styles.body}>
-            <Dock value={dock}>{children}</Dock>
+            <DockProvider value={place}>{children}</DockProvider>
           </Rise>
         </View>
       </ScrollView>
-      <div ref={setElement} />
+      {slot}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  page: { flex: 1, paddingTop: SAFE_TOP as never },
   fill: { flex: 1 },
   dockWide: { paddingHorizontal: space.xxxl, paddingVertical: space.md },
   dockNarrow: {

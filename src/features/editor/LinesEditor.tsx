@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "@/ui/primitives";
 import type { Currency } from "@shared/invoice/model";
 import { LIMITS } from "@shared/limits";
 import { centsToInput, convert, formatAmount, lineTotal, type NumberLocale } from "@shared/money";

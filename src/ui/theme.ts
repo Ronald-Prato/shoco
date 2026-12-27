@@ -99,11 +99,7 @@ export const type = StyleSheet.create({
 
 /** From this width up, the sidebar and two-column layouts appear. */
 export const WIDE = 960;
-/** On phones the menu floats over the page. What scrolls ends, and stops, above it. */
-export const TAB_BAR = {
-  height: 60,
-  bottom: "max(12px, env(safe-area-inset-bottom) - 10px)",
-  clearance: "calc(72px + max(12px, env(safe-area-inset-bottom) - 10px))",
-} as const;
 /** Controls are at least this tall, so they are easy to tap. */
 export const CONTROL_HEIGHT = 44;
+
+export { SAFE_TOP, TAB_BAR } from "./metrics";

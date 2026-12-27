@@ -1,4 +1,4 @@
-import { View } from "react-native";
+import { View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import { useCompany } from "@/features/company/CompanyContext";
 import { EMPTY_ISSUER, IssuerForm, issuerValid } from "@/features/company/IssuerForm";

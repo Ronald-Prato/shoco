@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { siteUrl } from "@/lib/device";
+import { ScrollView, StyleSheet, View } from "@/ui/primitives";
 import { sampleReceipt } from "@shared/receipt/fixture";
 import { ReceiptPaper } from "@/features/receipts/ReceiptPaper";
 import { GoogleButton } from "@/features/session/GoogleButton";
@@ -13,7 +14,7 @@ import { Rise } from "@/ui/motion";
 import { PageTitle } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { TextLink } from "@/ui/TextLink";
-import { color, radius, space } from "@/ui/theme";
+import { color, radius, SAFE_TOP, space } from "@/ui/theme";
 
 export function Landing() {
   const { t } = useI18n();
@@ -77,7 +78,7 @@ function Showcase({ wide }: { wide: boolean }) {
   const { t, locale } = useI18n();
   const document = useMemo(
     // Receipts are not written in Spanish: the law asks for Dutch, Papiamento or English.
-    () => sampleReceipt({ url: window.location.origin, language: locale === "pap" ? "pap" : "en" }),
+    () => sampleReceipt({ url: siteUrl(), language: locale === "pap" ? "pap" : "en" }),
     [locale],
   );
   return (
@@ -88,7 +89,7 @@ function Showcase({ wide }: { wide: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  scroll: { flex: 1 },
+  scroll: { flex: 1, paddingTop: SAFE_TOP as never },
   wide: { flexDirection: "row", minHeight: "100%" },
   narrow: {},
   side: { padding: space.xl, gap: space.xxl },

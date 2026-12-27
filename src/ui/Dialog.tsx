@@ -1,9 +1,10 @@
-import { type ComponentRef, type ReactNode, useEffect, useRef } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { type ComponentRef, type ReactNode, useRef } from "react";
+import { Modal, Pressable, ScrollView, StyleSheet, View } from "./primitives";
 import { useI18n } from "@/i18n";
 import { useLate } from "@/lib/online";
 import { Button, IconButton } from "./Button";
 import { Notice } from "./Feedback";
+import { useInert } from "./focus";
 import { MotionView, TIME, useFarewell } from "./motion";
 import { Text } from "./Text";
 import { color, radius, space } from "./theme";
@@ -48,16 +49,7 @@ function Panel({
   const backdrop = useRef<ComponentRef<typeof View>>(null);
   useFarewell(backdrop, { y: 12, scale: 0.98 });
   const fields = useRef<ComponentRef<typeof View>>(null);
-  useEffect(() => {
-    const element = fields.current as unknown as HTMLElement | null;
-    if (!busy || !element) return;
-    const focused = document.activeElement;
-    element.inert = true;
-    return () => {
-      element.inert = false;
-      if (focused instanceof HTMLElement && element.contains(focused)) focused.focus();
-    };
-  }, [busy]);
+  useInert(fields, busy);
   return (
     <MotionView
       ref={backdrop}
@@ -79,7 +71,11 @@ function Panel({
         </View>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
           {/* What was sent stays as it was: later changes would be lost without a word. */}
-          <View ref={fields} style={[styles.fields, busy && styles.frozen]}>
+          <View
+            ref={fields}
+            pointerEvents={busy ? "none" : "auto"}
+            style={[styles.fields, busy && styles.frozen]}
+          >
             {children}
           </View>
         </ScrollView>

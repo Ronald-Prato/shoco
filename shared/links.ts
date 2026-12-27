@@ -18,3 +18,8 @@ export function mailLink(email: string | undefined, subject: string, body: strin
   const to = encodeURIComponent(email ?? "").replace("%40", "@");
   return `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
+
+/** Where the browser goes after Google when it was the app for phones that sent it there. */
+export const APP_RETURN_PATH = "/app/return";
+/** The page of the app that signs the person in: src/app/signed-in.tsx. */
+export const APP_RETURN_URL = "shoco://signed-in";

@@ -16,16 +16,12 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { type StyleProp, StyleSheet, View, type ViewProps, type ViewStyle } from "react-native";
+import { type StyleProp, StyleSheet, View, type ViewProps, type ViewStyle } from "./primitives";
+import { BEAT, EASE, TIME } from "./timing";
 
-export { AnimatePresence, motion, useIsPresent } from "motion/react-sync";
+export { AnimatePresence, motion, stagger, useIsPresent } from "motion/react-sync";
 
-/** Everything in the app moves on this curve: it starts and ends softly. Also in global.css. */
-export const EASE = [0.5, 0, 0.2, 1] as const;
-/** In seconds: a touch of colour, something that takes its place, and a chart that is drawn. */
-export const TIME = { quick: 0.18, move: 0.36, draw: 0.9 } as const;
-/** Between one thing and the next, when several come in. */
-export const BEAT = 0.05;
+export { BEAT, EASE, TIME };
 
 const CURVE = `cubic-bezier(${EASE.join(", ")})`;
 
@@ -207,3 +203,15 @@ function copyOf(element: HTMLElement): HTMLElement {
   requestAnimationFrame(() => scrolled.forEach((scroll) => scroll()));
   return copy;
 }
+
+/** Slides out of the slot of the printer, a little at a time. */
+export const printing = StyleSheet.create({
+  on: {
+    animationKeyframes: {
+      from: { transform: "translateY(-100%)" },
+      to: { transform: "translateY(0)" },
+    },
+    animationDuration: "900ms",
+    animationTimingFunction: "steps(14, end)",
+  } as object,
+}).on;

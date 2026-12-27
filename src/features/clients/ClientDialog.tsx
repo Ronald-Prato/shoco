@@ -6,7 +6,7 @@ import type { ClientSnapshot } from "@shared/invoice/model";
 import { LIMITS } from "@shared/limits";
 import { useTextError } from "@/features/company/useTextError";
 import { useI18n } from "@/i18n";
-import { focusFirstError } from "@/lib/browser";
+import { focusFirstError } from "@/lib/fields";
 import { useTask } from "@/lib/hooks";
 import { useMutation } from "@/lib/online";
 import { useSyncedForm } from "@/lib/useSyncedForm";

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { View } from "react-native";
+import { View } from "@/ui/primitives";
 import { layoutReceipt } from "@shared/receipt/layout";
 import type { ReceiptDocument } from "@shared/receipt/model";
 import { LayoutPage } from "@/features/invoices/InvoicePreview";

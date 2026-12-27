@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "@/ui/primitives";
 import type { Id } from "@convex/_generated/dataModel";
 import { addDays, isIsoDate } from "@shared/dates";
 import type { ClientSnapshot, Currency, InvoiceDocument } from "@shared/invoice/model";

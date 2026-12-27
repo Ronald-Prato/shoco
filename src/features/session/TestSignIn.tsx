@@ -3,7 +3,7 @@ import {
   useSignUpWithUsernamePassword,
 } from "@convex-dev/auth/methods/username-password/react";
 import { useState } from "react";
-import { View } from "react-native";
+import { View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import { useTask } from "@/lib/hooks";
 import { Button } from "@/ui/Button";

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "@/ui/primitives";
 import { formatMonth } from "@shared/dates";
 import { formatMoney } from "@shared/money";
 import { useI18n } from "@/i18n";

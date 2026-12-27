@@ -1,4 +1,4 @@
-import Svg, { Path } from "react-native-svg";
+import Svg, { Path } from "@/ui/svg";
 import { color } from "@/ui/theme";
 
 const EDGE = "M0 5C120 5 118 46 245 47C325 48 372 50 400 60";

@@ -1,4 +1,5 @@
-import { type Href, Link } from "expo-router";
+import type { Href } from "expo-router";
+import { Link } from "./Link";
 import { color, type } from "./theme";
 
 export function TextLink({

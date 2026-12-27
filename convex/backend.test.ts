@@ -1536,3 +1536,20 @@ describe("voice notes", () => {
     vi.restoreAllMocks();
   });
 });
+
+describe("coming back to the app for phones", () => {
+  it("passes on the code and nothing else", async () => {
+    const response = await backend().fetch(
+      "/app/return?convexAuthCode=a%26b&next=https://evil.test",
+    );
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("shoco://signed-in?convexAuthCode=a%26b");
+  });
+
+  it("tells that the person said no", async () => {
+    const response = await backend().fetch("/app/return?convexAuthError=access_denied");
+    expect(response.headers.get("location")).toBe(
+      "shoco://signed-in?convexAuthError=access_denied",
+    );
+  });
+});

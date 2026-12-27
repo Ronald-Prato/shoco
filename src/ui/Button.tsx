@@ -1,5 +1,6 @@
-import { type Href, Link } from "expo-router";
-import { ActivityIndicator, Pressable, type PressableProps, StyleSheet, View } from "react-native";
+import type { Href } from "expo-router";
+import { Link } from "./Link";
+import { ActivityIndicator, Pressable, type PressableProps, StyleSheet, View } from "./primitives";
 import { Icon, type IconName } from "./Icon";
 import { fade, press } from "./motion";
 import { Text } from "./Text";

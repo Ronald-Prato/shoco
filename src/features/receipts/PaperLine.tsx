@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, TextInput, type TextInputProps, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, type TextInputProps, View } from "@/ui/primitives";
 import { LIMITS } from "@shared/limits";
 import { formatAmount, type NumberLocale } from "@shared/money";
 import type { LineField } from "@shared/receipt/fields";
 import { useI18n } from "@/i18n";
+import { focusField } from "@/lib/fields";
 import { Icon } from "@/ui/Icon";
 import { fade, press, useIsPresent } from "@/ui/motion";
 import { shimmer } from "@/ui/shimmer";
@@ -96,7 +97,7 @@ export function PaperLine({
           placeholder={r.descriptionPlaceholder}
           value={line.description}
           onChangeText={(description) => onChange({ description })}
-          onSubmitEditing={() => document.getElementById(priceId(line))?.focus()}
+          onSubmitEditing={() => focusField(priceId(line))}
           submitBehavior="submit"
           invalid={wrong("description")}
           changing={changing.includes("description")}

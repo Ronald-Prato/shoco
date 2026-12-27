@@ -7,7 +7,7 @@ import { centsToInput, parseMoney, tidy } from "@shared/money";
 import { useCompany } from "@/features/company/CompanyContext";
 import { useTextError } from "@/features/company/useTextError";
 import { useI18n } from "@/i18n";
-import { focusFirstError } from "@/lib/browser";
+import { focusFirstError } from "@/lib/fields";
 import { useTask } from "@/lib/hooks";
 import { useMutation } from "@/lib/online";
 import { useSyncedForm } from "@/lib/useSyncedForm";

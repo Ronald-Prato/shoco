@@ -1,4 +1,4 @@
-import { View } from "react-native";
+import { View } from "./primitives";
 import { BareInput } from "./Field";
 
 export function SearchField({

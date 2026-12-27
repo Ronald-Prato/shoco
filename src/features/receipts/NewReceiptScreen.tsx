@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { type ReactNode, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import type { PaymentMethod } from "@shared/invoice/model";
 import { LIMITS } from "@shared/limits";
@@ -9,7 +9,7 @@ import { LINE_FIELDS, lineField, NEW_LINE } from "@shared/receipt/fields";
 import { useCompany } from "@/features/company/CompanyContext";
 import { ItemPicker } from "@/features/editor/Pickers";
 import { useI18n } from "@/i18n";
-import { focusFirstError } from "@/lib/browser";
+import { focusFirstError } from "@/lib/fields";
 import { useTask } from "@/lib/hooks";
 import { useMutation } from "@/lib/online";
 import { Button, IconButton } from "@/ui/Button";

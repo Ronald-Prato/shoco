@@ -1,4 +1,4 @@
-import { View } from "react-native";
+import { View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import { LIMITS } from "@shared/limits";
 import { useCompany } from "@/features/company/CompanyContext";

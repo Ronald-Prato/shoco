@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "./primitives";
 import { Text } from "./Text";
 import { space } from "./theme";
 

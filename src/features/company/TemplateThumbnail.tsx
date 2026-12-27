@@ -1,5 +1,5 @@
-import { View } from "react-native";
-import Svg, { Rect } from "react-native-svg";
+import { View } from "@/ui/primitives";
+import Svg, { Rect } from "@/ui/svg";
 import type { Branding } from "@shared/invoice/model";
 import { alwaysLight, color } from "@/ui/theme";
 

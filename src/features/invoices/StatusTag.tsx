@@ -1,4 +1,4 @@
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "@/ui/primitives";
 import type { InvoiceStatus } from "@shared/invoice/model";
 import { type Dictionary, useI18n } from "@/i18n";
 import { useToday } from "@/lib/hooks";

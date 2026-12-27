@@ -1,7 +1,7 @@
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { View } from "react-native";
+import { View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import { formatDate } from "@shared/dates";
 import { dueDateFrom } from "@shared/invoice/compliance";

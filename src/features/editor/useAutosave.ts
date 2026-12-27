@@ -1,3 +1,4 @@
+import { onAway } from "@/lib/device";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@convex/_generated/api";
 import { useUnloadWarning } from "@/lib/leaveGuard";
@@ -107,9 +108,9 @@ export function useAutosave(options: Options) {
   // Leaving the page or hiding the tab saves what is still waiting.
   useEffect(() => {
     const onHide = () => void flush();
-    document.addEventListener("visibilitychange", onHide);
+    const stop = onAway(onHide);
     return () => {
-      document.removeEventListener("visibilitychange", onHide);
+      stop();
       onHide();
     };
   }, [flush]);

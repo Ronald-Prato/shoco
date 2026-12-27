@@ -1,5 +1,5 @@
-import { View } from "react-native";
-import Svg, { Circle, Path, Rect } from "react-native-svg";
+import { View } from "./primitives";
+import Svg, { Circle, Path, Rect } from "./svg";
 import { Text } from "./Text";
 import { color, space } from "./theme";
 

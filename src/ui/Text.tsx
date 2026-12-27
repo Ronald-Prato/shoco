@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Text as NativeText, type StyleProp, type TextStyle } from "react-native";
+import { Text as NativeText, type StyleProp, type TextStyle } from "./primitives";
 import { color, type } from "./theme";
 
 type Tone = "ink" | "muted" | "faint" | "danger" | "sea" | "inverse" | "onDark";

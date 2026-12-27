@@ -1,23 +1,10 @@
-import { View } from "react-native";
+import { View } from "./primitives";
+import type { ColorInputProps } from "./ColorInput.types";
 import { BareInput } from "./Field";
 import { color, radius, space } from "./theme";
 
 /** The colour picker of the browser next to a box for typing a code. */
-export function ColorInput({
-  label,
-  codeLabel,
-  value,
-  text,
-  invalid,
-  onChange,
-}: {
-  label: string;
-  codeLabel: string;
-  value: string;
-  text: string;
-  invalid: boolean;
-  onChange: (value: string) => void;
-}) {
+export function ColorInput({ label, codeLabel, value, text, invalid, onChange }: ColorInputProps) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
       <input

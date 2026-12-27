@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "@/ui/primitives";
 import { formatDate } from "@shared/dates";
 import { LEGAL_REVIEWED, TERMS_VERSION } from "@shared/legal";
 import { LanguageSwitch } from "@/features/shell/LanguageSwitch";
@@ -11,7 +11,7 @@ import { Rise } from "@/ui/motion";
 import { PageTitle } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { TextLink } from "@/ui/TextLink";
-import { space } from "@/ui/theme";
+import { SAFE_TOP, space } from "@/ui/theme";
 import { privacyEn } from "./privacy.en";
 import { privacyEs } from "./privacy.es";
 import { privacyPap } from "./privacy.pap";
@@ -131,7 +131,7 @@ function LegalPage({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  scroll: { flex: 1 },
+  scroll: { flex: 1, paddingTop: SAFE_TOP as never },
   page: { padding: space.xl, paddingBottom: 80, gap: space.xxl },
   top: {
     width: "100%",

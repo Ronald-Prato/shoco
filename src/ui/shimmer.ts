@@ -1,4 +1,4 @@
-import { StyleSheet } from "react-native";
+import { StyleSheet } from "./primitives";
 import { color, radius } from "./theme";
 
 /** For something that is about to change: a band of light crosses it, again and again. */

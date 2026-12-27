@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-import Svg, { Image, Line, Rect, Text as SvgText } from "react-native-svg";
+import { Pressable, StyleSheet, View } from "@/ui/primitives";
+import Svg, { Image, Line, Path, Text as SvgText } from "@/ui/svg";
 import { type Layout, layoutInvoice, type Operation, type Page } from "@shared/invoice/layout";
 import type { InvoiceDocument } from "@shared/invoice/model";
 import type { FontFamily, FontWeight } from "@shared/invoice/text";
@@ -47,6 +47,29 @@ export function InvoicePreview({ document, logo, label }: Props) {
   );
 }
 
+type Filled = { type: "filled"; color: string; path: string };
+type Drawn = Exclude<Operation, { type: "rect" }> | Filled;
+
+/**
+ * Rectangles of one colour that follow each other become one shape. A QR code has hundreds, and
+ * a phone takes seconds to draw them one by one.
+ */
+function joined(operations: readonly Operation[]): Drawn[] {
+  const drawn: Drawn[] = [];
+  for (const operation of operations) {
+    if (operation.type !== "rect") {
+      drawn.push(operation);
+      continue;
+    }
+    const { x, y, width, height, color: fill } = operation;
+    const path = `M${x} ${y}h${width}v${height}h${-width}z`;
+    const last = drawn.at(-1);
+    if (last?.type === "filled" && last.color === fill) last.path += path;
+    else drawn.push({ type: "filled", color: fill, path });
+  }
+  return drawn;
+}
+
 /** One page of a layout, as wide and tall as what is around it. */
 export function LayoutPage({
   layout,
@@ -67,7 +90,7 @@ export function LayoutPage({
       viewBox={`0 0 ${layout.width} ${layout.height}`}
       aria-hidden={hidden}
     >
-      {page.operations.map((operation, order) => (
+      {joined(page.operations).map((operation, order) => (
         <Shape key={order} operation={operation} faces={FACES[layout.font]} logoUrl={logoUrl} />
       ))}
     </Svg>
@@ -120,7 +143,7 @@ function Shape({
   faces,
   logoUrl,
 }: {
-  operation: Operation;
+  operation: Drawn;
   faces: Record<FontWeight, string>;
   logoUrl: string | undefined;
 }) {
@@ -137,16 +160,8 @@ function Shape({
           {operation.text}
         </SvgText>
       );
-    case "rect":
-      return (
-        <Rect
-          x={operation.x}
-          y={operation.y}
-          width={operation.width}
-          height={operation.height}
-          fill={operation.color}
-        />
-      );
+    case "filled":
+      return <Path d={operation.path} fill={operation.color} />;
     case "line":
       return (
         <Line

@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from "expo-router";
 import type { ComponentType } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "@/ui/primitives";
 import { useI18n } from "@/i18n";
 import { SectionLinks } from "@/ui/Choice";
 import { Rise } from "@/ui/motion";

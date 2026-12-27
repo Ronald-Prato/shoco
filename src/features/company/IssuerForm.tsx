@@ -1,4 +1,4 @@
-import { View } from "react-native";
+import { View } from "@/ui/primitives";
 import type { Issuer } from "@shared/invoice/model";
 import { isEmail, isPersoonsnummer } from "@shared/identity";
 import { unprintable } from "@shared/invoice/text";

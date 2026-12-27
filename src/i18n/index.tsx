@@ -1,6 +1,7 @@
 import { ConvexError } from "convex/values";
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import { APP_ERROR_CODES, type AppErrorCode } from "@shared/errors";
+import { announceLanguage, deviceLanguage } from "@/lib/device";
 import { readPreference, writePreference } from "@/lib/storage";
 import { en } from "./en";
 import { es } from "./es";
@@ -21,16 +22,13 @@ function initialLocale(): Locale {
   const known = (code?: string | null): code is Locale => !!code && Object.hasOwn(LANGUAGES, code);
   const saved = readPreference(PREFERENCE);
   if (known(saved)) return saved;
-  const device = globalThis.navigator?.language?.split("-")[0];
+  const device = deviceLanguage();
   return known(device) ? device : "en";
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocale] = useState<Locale>(initialLocale);
-  // Screen readers and the browser's own translation read this.
-  useEffect(() => {
-    document.documentElement.lang = locale;
-  }, [locale]);
+  useEffect(() => announceLanguage(locale), [locale]);
   const value = useMemo<I18n>(
     () => ({
       t: DICTIONARIES[locale],

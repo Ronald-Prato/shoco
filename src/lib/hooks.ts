@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useWindowDimensions } from "react-native";
+import { useWindowDimensions } from "@/ui/primitives";
 import { todayInAruba } from "@shared/dates";
 import { useToast } from "@/ui/Toast";
 import { WIDE } from "@/ui/theme";

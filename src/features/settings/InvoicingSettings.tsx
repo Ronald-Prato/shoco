@@ -1,4 +1,4 @@
-import { View } from "react-native";
+import { View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import { formatNumber, isPrefix } from "@shared/invoice/totals";
 import { LIMITS } from "@shared/limits";

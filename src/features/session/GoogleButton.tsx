@@ -1,14 +1,13 @@
-import { useOauth, useSignInWithGoogle } from "@convex-dev/auth/methods/google/react";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
-import Svg, { Path } from "react-native-svg";
-import { api } from "@convex/_generated/api";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "@/ui/primitives";
+import Svg, { Path } from "@/ui/svg";
 import { useI18n } from "@/i18n";
 import type { WebState } from "@/ui/Button";
 import { Notice } from "@/ui/Feedback";
 import { fade, press } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 import { color, radius, space } from "@/ui/theme";
+import { useGoogle } from "./useGoogle";
 
 /** Google's mark and wording, as its branding guidelines ask. */
 function GoogleMark() {
@@ -36,20 +35,18 @@ function GoogleMark() {
 
 export function GoogleButton() {
   const { t } = useI18n();
-  const { signIn } = useSignInWithGoogle(api.auth);
-  const { flowError } = useOauth();
+  const google = useGoogle();
   const [starting, setStarting] = useState(false);
   const [failed, setFailed] = useState(false);
   const start = async () => {
     setStarting(true);
     setFailed(false);
-    const result = await signIn();
-    if (result.status === "redirect") return;
-    console.error("Google sign-in did not start", result.userError.cause);
-    setFailed(true);
-    setStarting(false);
+    const result = await google.start();
+    setFailed(result === "failed");
+    // The page is about to go away: until then it is still starting.
+    setStarting(result === "leaving");
   };
-  const error = failed ? "OTHER_ERROR" : flowError?.error;
+  const error = failed ? "OTHER_ERROR" : google.problem;
   return (
     <View style={styles.stack}>
       <Pressable

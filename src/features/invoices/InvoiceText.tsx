@@ -1,4 +1,4 @@
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "@/ui/primitives";
 import { documentFacts, type Fact } from "@shared/invoice/facts";
 import type { InvoiceDocument } from "@shared/invoice/model";
 import { formatMoney, formatQuantity, lineTotal } from "@shared/money";

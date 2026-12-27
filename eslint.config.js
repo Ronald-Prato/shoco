@@ -1,6 +1,12 @@
 const { defineConfig } = require("eslint/config");
 const expo = require("eslint-config-expo/flat");
 
+/** Those of the app know the colours of the theme, also on a phone. */
+const NATIVE = [
+  { name: "react-native", message: "Use @/ui/primitives." },
+  { name: "react-native-svg", message: "Use @/ui/svg." },
+];
+
 module.exports = defineConfig([
   expo,
   { ignores: ["dist/*", ".e2e/**", ".expo/*", "convex/_generated/*", "shared/invoice/fonts/*"] },
@@ -40,10 +46,16 @@ module.exports = defineConfig([
               importNames: ["useMutation"],
               message: "Use the one from lib/online, which never sends anything late.",
             },
+            ...NATIVE,
           ],
         },
       ],
     },
+  },
+  {
+    // Where the pieces are made, and what only runs on a phone.
+    files: ["src/ui/{primitives.tsx,svg.tsx,theme.ts}", "src/**/*.native.{ts,tsx}"],
+    rules: { "no-restricted-imports": "off" },
   },
   {
     files: ["scripts/**", "e2e/**", "*.js"],

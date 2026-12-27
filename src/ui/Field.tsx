@@ -1,5 +1,5 @@
 import { type ReactNode, useId, useState } from "react";
-import { StyleSheet, TextInput, type TextInputProps, View } from "react-native";
+import { StyleSheet, TextInput, type TextInputProps, View } from "./primitives";
 import { Icon, type IconName } from "./Icon";
 import { fade, MotionView } from "./motion";
 import { Text } from "./Text";

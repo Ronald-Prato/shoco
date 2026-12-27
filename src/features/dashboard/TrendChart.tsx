@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
-import Svg, { Circle, Defs, Line, LinearGradient, Stop } from "react-native-svg";
+import { StyleSheet, View } from "@/ui/primitives";
+import Svg, { Circle, Defs, Line, LinearGradient, Stop } from "@/ui/svg";
 import { formatMoney } from "@shared/money";
 import { useI18n } from "@/i18n";
 import { motion, MotionView, TIME } from "@/ui/motion";

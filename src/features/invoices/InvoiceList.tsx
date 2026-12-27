@@ -1,5 +1,5 @@
 import type { FunctionReturnType } from "convex/server";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "@/ui/primitives";
 import type { api } from "@convex/_generated/api";
 import { formatDate } from "@shared/dates";
 import { formatMoney } from "@shared/money";

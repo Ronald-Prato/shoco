@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { View } from "react-native";
+import { View } from "./primitives";
 import { measure } from "@shared/invoice/text";
 import { Rise } from "./motion";
 import { Text } from "./Text";

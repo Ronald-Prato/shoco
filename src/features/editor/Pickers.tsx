@@ -1,6 +1,6 @@
 import { usePaginatedQuery } from "convex/react";
 import { useState } from "react";
-import { View } from "react-native";
+import { View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import type { Doc, Id } from "@convex/_generated/dataModel";
 import type { ClientSnapshot, Currency } from "@shared/invoice/model";

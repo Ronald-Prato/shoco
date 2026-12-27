@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "@/ui/primitives";
 import { MotionView } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 import { color, radius, space } from "@/ui/theme";

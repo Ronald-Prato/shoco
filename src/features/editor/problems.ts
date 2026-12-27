@@ -1,4 +1,5 @@
 /** Everything that stops a document from being issued: what it says and where to correct it. */
+import { focusField } from "@/lib/fields";
 import type { Finding, FindingField } from "@shared/invoice/compliance";
 import type { Dictionary } from "@/i18n";
 import { type EditorForm, invalidNumbers, isTotalTooLarge } from "./form";
@@ -110,8 +111,5 @@ export function controlId(field: ProblemField, line = 0): string {
 }
 
 export function focusProblem({ field, line }: Problem): void {
-  const id = field === "lines" ? controlId("unitPrice") : controlId(field, line);
-  const control = document.getElementById(id);
-  control?.focus();
-  control?.scrollIntoView({ block: "center" });
+  focusField(field === "lines" ? controlId("unitPrice") : controlId(field, line));
 }

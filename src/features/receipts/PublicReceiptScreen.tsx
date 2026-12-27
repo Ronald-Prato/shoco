@@ -2,7 +2,7 @@ import { useQuery } from "convex/react";
 import { useLocalSearchParams } from "expo-router";
 import Head from "expo-router/head";
 import { useMemo } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import { LanguageSwitch } from "@/features/shell/LanguageSwitch";
 import { useI18n } from "@/i18n";
@@ -12,7 +12,7 @@ import { EmptyState, Loading } from "@/ui/Feedback";
 import { Rise } from "@/ui/motion";
 import { PageTitle } from "@/ui/Page";
 import { TextLink } from "@/ui/TextLink";
-import { color, space } from "@/ui/theme";
+import { color, SAFE_TOP, space } from "@/ui/theme";
 import { PAPER_WIDTH } from "./Paper";
 import { downloadReceipt, receiptUrl } from "./receiptFile";
 import { ReceiptPaper } from "./ReceiptPaper";
@@ -66,7 +66,7 @@ export function PublicReceiptScreen() {
 
 const styles = StyleSheet.create({
   gone: { flex: 1, justifyContent: "center" },
-  scroll: { flex: 1, backgroundColor: color.canvas },
+  scroll: { flex: 1, paddingTop: SAFE_TOP as never, backgroundColor: color.canvas },
   page: { paddingVertical: space.xl, paddingHorizontal: space.md },
   main: { gap: space.sm },
   narrow: { width: "100%", maxWidth: PAPER_WIDTH, alignSelf: "center", gap: space.lg },

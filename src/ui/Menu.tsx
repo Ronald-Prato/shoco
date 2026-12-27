@@ -1,7 +1,9 @@
-import { type Href, Link } from "expo-router";
-import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from "react";
-import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import type { Href } from "expo-router";
+import { type ComponentRef, type ReactNode, useRef, useState } from "react";
+import { Link } from "./Link";
+import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from "./primitives";
 import { Button, IconButton, type WebState } from "./Button";
+import { useMenuKeys } from "./focus";
 import { Icon, type IconName } from "./Icon";
 import { fade, MotionView, TIME, useFarewell } from "./motion";
 import { Text } from "./Text";
@@ -97,14 +99,6 @@ export function Menu({ label, items, trigger }: MenuProps) {
   );
 }
 
-const STEPS: Record<string, (index: number, count: number) => number> = {
-  ArrowDown: (index, count) => (index + 1) % count,
-  ArrowUp: (index, count) => (index - 1 + count) % count,
-  Home: () => 0,
-  End: (_, count) => count - 1,
-};
-
-/** Takes the focus when it opens, and the arrows move it. */
 function MenuList({
   label,
   style,
@@ -116,22 +110,7 @@ function MenuList({
 }) {
   const list = useRef<ComponentRef<typeof View>>(null);
   useFarewell(list);
-  const items = () => {
-    const element = list.current as unknown as HTMLElement | null;
-    return [...(element?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])];
-  };
-  useEffect(() => {
-    // A frame later, once the modal has noted where to return the focus when it closes.
-    const frame = requestAnimationFrame(() => items()[0]?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, []);
-  const onKeyDown = (event: KeyboardEvent) => {
-    const step = STEPS[event.key];
-    if (!step) return;
-    event.preventDefault();
-    const all = items();
-    all[step(all.indexOf(document.activeElement as HTMLElement), all.length)]?.focus();
-  };
+  const keys = useMenuKeys(list);
   return (
     <MotionView
       ref={list}
@@ -141,7 +120,7 @@ function MenuList({
       animate={{ opacity: 1, scale: 1, y: 0 }}
       transition={{ duration: TIME.quick * 1.3 }}
       style={[styles.menu, style]}
-      {...({ onKeyDown } as object)}
+      {...keys}
     >
       {children}
     </MotionView>

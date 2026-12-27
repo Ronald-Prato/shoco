@@ -2,7 +2,7 @@ import { usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { formatDate, formatDay, timeInAruba, todayInAruba } from "@shared/dates";
@@ -71,7 +71,7 @@ function IssuedInvoice({ invoice }: { invoice: Detail }) {
       ? prepaidDate
       : undefined;
   const [download, downloading] = useTask(async () => {
-    saveFile(await loadPdf(invoice), pdfFileName(invoice.document));
+    await saveFile(await loadPdf(invoice), pdfFileName(invoice.document));
   });
   const actions = (
     <>

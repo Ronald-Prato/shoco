@@ -1,15 +1,18 @@
-import { type Href, Link, usePathname } from "expo-router";
+import { type Href, usePathname } from "expo-router";
+import { Link } from "@/ui/Link";
 import { type ReactNode, useId, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "@/ui/primitives";
 import { useCompany } from "@/features/company/CompanyContext";
 import { SignOutButton } from "@/features/session/SignOutButton";
 import { type Dictionary, useI18n } from "@/i18n";
 import { useWide } from "@/lib/hooks";
 import { Button, type WebState } from "@/ui/Button";
+import { Glass } from "@/ui/Glass";
 import { Icon, type IconName } from "@/ui/Icon";
 import { Logo } from "@/ui/Logo";
 import { fade, glide, press, Thumb } from "@/ui/motion";
 import { Text } from "@/ui/Text";
+import { useKeyboardOpen } from "@/ui/ThemeProvider";
 import { color, radius, space, TAB_BAR } from "@/ui/theme";
 import { LanguageSwitch } from "./LanguageSwitch";
 
@@ -23,9 +26,6 @@ const SETTINGS: Destination = { name: "settings", href: "/settings", icon: "sett
 const DESTINATIONS = [RECEIPTS, DASHBOARD, ITEMS, SETTINGS];
 /** Between the edge of the glass and what is on it. */
 const TAB_INSET = 5;
-/** Not in global.css: the build drops the prefix there, and iPhones before iOS 18 need it. */
-const FILTER = "blur(6px) saturate(1.8)";
-const BLUR = { backdropFilter: FILTER, WebkitBackdropFilter: FILTER };
 
 export function Shell({ children }: { children: ReactNode }) {
   const wide = useWide();
@@ -103,20 +103,23 @@ function Sidebar() {
 function TabBar() {
   const { t } = useI18n();
   const isActive = useIsActive();
+  const typing = useKeyboardOpen();
   const current = DESTINATIONS.findIndex(({ href }) => isActive(href));
   // It fades where it was on a page that is not in the menu, instead of leaving for the edge.
   const [last, setLast] = useState(Math.max(current, 0));
   if (current >= 0 && current !== last) setLast(current);
+  if (typing) return null;
   return (
     <View role="navigation" aria-label={t.nav.main} style={styles.tabs}>
-      <div className="glass" style={BLUR} aria-hidden />
-      <View
-        aria-hidden
-        style={[
-          styles.lens,
-          { transform: [{ translateX: `${last * 100}%` }], opacity: current < 0 ? 0 : 1 },
-        ]}
-      />
+      <Glass />
+      <View aria-hidden style={styles.track}>
+        <View
+          style={[
+            styles.lens,
+            { transform: [{ translateX: `${last * 100}%` }], opacity: current < 0 ? 0 : 1 },
+          ]}
+        />
+      </View>
       {DESTINATIONS.map(({ name, href, icon }, index) => {
         const active = index === current;
         return (
@@ -193,13 +196,11 @@ const styles = StyleSheet.create({
     padding: TAB_INSET,
     borderRadius: radius.pill,
   },
+  track: { position: "absolute", inset: TAB_INSET },
   lens: {
-    position: "absolute",
-    top: TAB_INSET,
-    bottom: TAB_INSET,
-    left: TAB_INSET,
+    height: "100%",
     // Four places and the button that makes a receipt.
-    width: `calc((100% - ${2 * TAB_INSET}px) / ${DESTINATIONS.length + 1})` as never,
+    width: `${100 / (DESTINATIONS.length + 1)}%`,
     borderRadius: radius.pill,
     backgroundColor: color.lens,
     ...glide,

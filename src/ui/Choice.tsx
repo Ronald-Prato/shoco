@@ -1,6 +1,7 @@
-import { type Href, Link } from "expo-router";
+import type { Href } from "expo-router";
 import { type ReactNode, useId } from "react";
-import { Pressable, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
+import { Link } from "./Link";
+import { Pressable, type StyleProp, StyleSheet, View, type ViewStyle } from "./primitives";
 import { Icon } from "./Icon";
 import { choiceKeys } from "./keyboard";
 import { fade, MotionView, press, Thumb } from "./motion";

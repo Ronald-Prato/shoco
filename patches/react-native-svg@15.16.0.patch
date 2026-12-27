@@ -1,0 +1,24 @@
+diff --git a/android/src/main/java/com/horcrux/svg/TSpanView.java b/android/src/main/java/com/horcrux/svg/TSpanView.java
+index b6e0a3892eb5416b1badf447d4f8c4e4baef828c..8175e9e565544ae9377af0df8fa7328a9522519d 100644
+--- a/android/src/main/java/com/horcrux/svg/TSpanView.java
++++ b/android/src/main/java/com/horcrux/svg/TSpanView.java
+@@ -306,7 +306,8 @@ class TSpanView extends TextView {
+             defaultFeatures + disableDiscretionaryLigatures + font.fontFeatureSettings);
+       }
+ 
+-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
++      // Shoco: this parses the whole font again for every text, so only when it asks for it.
++      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !font.fontVariationSettings.isEmpty()) {
+         paint.setFontVariationSettings(
+             fontWeightTag + font.absoluteFontWeight + font.fontVariationSettings);
+       }
+@@ -486,7 +487,8 @@ class TSpanView extends TextView {
+             defaultFeatures + disableDiscretionaryLigatures + font.fontFeatureSettings);
+       }
+ 
+-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
++      // Shoco: this parses the whole font again for every text, so only when it asks for it.
++      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !font.fontVariationSettings.isEmpty()) {
+         paint.setFontVariationSettings(
+             fontWeightTag + font.absoluteFontWeight + font.fontVariationSettings);
+       }

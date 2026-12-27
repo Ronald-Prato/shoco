@@ -44,6 +44,31 @@ backend and the production build at http://localhost:4173, with a test sign-in.
 `E2E_PORT` and `E2E_CONVEX_PORT` move it to other ports. Its OpenAI and its Jev are not real:
 they say what the tests tell them to (`e2e/openai.mjs`).
 
+## The app for Android
+
+```sh
+bun run apk   # build/shoco-<version>.apk
+```
+
+It is the same app, not a page inside a window. `scripts/build-apk.mjs` needs a JDK (17 or newer) and
+the Android SDK, and talks to the deployment in `.env.local`. The first time it makes the key that
+signs the app, in `~/.config/shoco`: without that key no later version installs over this one, so
+keep a copy of it.
+
+- **Styles are written once, as CSS.** On a phone `src/ui/primitives.native.tsx` turns them into
+  what React Native does (`css.ts`), with the colours of `palette.ts`, which a test compares with
+  `colors.css`. So screens import from `@/ui/primitives` and `@/ui/svg`, never from
+  `react-native`. ESLint checks it.
+- **What a browser and a phone do differently has two files**, `x.ts` and `x.native.ts`, with the
+  same exports: files, microphone, storage, movement, the keyboard.
+- **Google opens in the browser of the phone** and comes back through `/app/return` in
+  `convex/http.ts`, because the sign-in only returns to addresses of the web. That page opens
+  `shoco://signed-in`.
+- Links for customers go to `EXPO_PUBLIC_SITE_URL`, or to the live site without it.
+- Choosing a logo and picking a colour, which belong to invoices, are not made for phones.
+- `patches/` has a change to react-native-svg: it parsed the whole font again for every text, and
+  a receipt took seconds to appear on a slow phone.
+
 ## Check it
 
 | Command             | What it does                                    |
@@ -119,8 +144,8 @@ they say what the tests tell them to (`e2e/openai.mjs`).
   turns it into the message under the field and the entry of the list (`editor/problems.ts`).
 - **Every company function goes through `companyQuery` or `companyMutation`.** They load
   the business of the signed-in user. ESLint forbids the raw builders.
-- **Web first.** The browser-only code is in `src/lib/browser.ts`, `src/lib/recorder.ts`, `Select`, `DateField` and
-  `ColorInput`. A native app needs a `.native` version of those files.
+- **Two apps from one code.** What only a browser has is in files with a `.native` version next to
+  them. See "The app for Android".
 
 ## Rules it follows
 

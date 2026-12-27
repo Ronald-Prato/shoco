@@ -1,5 +1,5 @@
 import type { ComponentRef, ReactNode, Ref } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "./primitives";
 import { useI18n } from "@/i18n";
 import { Icon, type IconName } from "./Icon";
 import { MotionView, Rise } from "./motion";

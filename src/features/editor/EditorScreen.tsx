@@ -2,7 +2,7 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ScrollView, StyleSheet, useWindowDimensions, View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { formatMonth, isIsoDate, monthOf } from "@shared/dates";
@@ -25,7 +25,8 @@ import { Loading, Notice } from "@/ui/Feedback";
 import { LeaveDialog } from "@/ui/LeaveDialog";
 import { PageTitle } from "@/ui/Page";
 import { Text } from "@/ui/Text";
-import { color, space } from "@/ui/theme";
+import { focusOn } from "@/ui/focus";
+import { color, SAFE_TOP, space } from "@/ui/theme";
 import { useToast } from "@/ui/Toast";
 import { EditorFields } from "./EditorFields";
 import {
@@ -252,7 +253,7 @@ function Editor(props: EditorProps) {
   };
   // The list of problems is at the top, maybe far above what is on screen.
   useEffect(() => {
-    if (attempts > 0) summary.current?.focus();
+    if (attempts > 0) focusOn(summary);
   }, [attempts]);
   const [confirmIssue, issuing] = useTask(async () => {
     if (!reviewed) return;
@@ -472,7 +473,7 @@ function SaveStatus({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  screen: { flex: 1, backgroundColor: color.surface },
+  screen: { flex: 1, paddingTop: SAFE_TOP as never, backgroundColor: color.surface },
   bar: {
     minHeight: 64,
     flexDirection: "row",

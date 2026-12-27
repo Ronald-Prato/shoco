@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-import Svg, { Circle } from "react-native-svg";
+import { Pressable, StyleSheet, View } from "@/ui/primitives";
+import Svg, { Circle } from "@/ui/svg";
 import type { PaymentMethod } from "@shared/invoice/model";
 import { formatMoney } from "@shared/money";
 import type { SalesSummary } from "@shared/receipt/sales";
@@ -140,7 +140,9 @@ const styles = StyleSheet.create({
     boxShadow: `inset 0 1px 0 ${color.mistShine}, 0 8px 20px rgba(20, 52, 86, 0.16)`,
   },
   share: { fontFamily: font.bold, fontSize: 32, lineHeight: 38, letterSpacing: -0.6 },
-  legend: { flexGrow: 1, flexShrink: 1, flexBasis: 290, minWidth: 0 },
+  // Phones take the basis of the only one that stretches for zero, so without the minimum it
+  // never goes below the dial there.
+  legend: { flexGrow: 1, flexShrink: 1, flexBasis: 290, minWidth: 240 },
   row: {
     minHeight: 54,
     flexDirection: "row",

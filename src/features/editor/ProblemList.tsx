@@ -1,5 +1,5 @@
 import type { ComponentRef, Ref } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, View } from "@/ui/primitives";
 import { useI18n } from "@/i18n";
 import { Notice } from "@/ui/Feedback";
 import { Text } from "@/ui/Text";

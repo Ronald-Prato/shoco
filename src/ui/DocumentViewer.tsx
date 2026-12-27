@@ -1,11 +1,12 @@
 import { type ComponentRef, type ReactNode, useRef, useState } from "react";
-import { Modal, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Modal, StyleSheet, useWindowDimensions, View } from "./primitives";
 import { useI18n } from "@/i18n";
 import { useWide } from "@/lib/hooks";
 import { IconButton } from "./Button";
 import { Rise, useFarewell } from "./motion";
+import { Pan } from "./Pan";
 import { Text } from "./Text";
-import { color, space } from "./theme";
+import { color, SAFE_TOP, space } from "./theme";
 
 const LEVELS = [1, 1.5, 2, 2.5, 3];
 /** The widest a page is at the first level. */
@@ -67,15 +68,15 @@ function Viewer({
         />
         <IconButton icon="x" label={t.common.close} onPress={onClose} />
       </View>
-      <View style={styles.desk} tabIndex={0} aria-label={title} role="region">
+      <Pan label={title}>
         <View style={[styles.page, { width }]}>{children}</View>
-      </View>
+      </Pan>
     </Rise>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, minHeight: 0, backgroundColor: color.canvas },
+  screen: { flex: 1, minHeight: 0, paddingTop: SAFE_TOP as never, backgroundColor: color.canvas },
   bar: {
     minHeight: 56,
     flexDirection: "row",
@@ -88,12 +89,5 @@ const styles = StyleSheet.create({
     backgroundColor: color.surface,
   },
   title: { flex: 1 },
-  desk: {
-    flex: 1,
-    minHeight: 0,
-    overflow: "scroll",
-    padding: space.md,
-    backgroundColor: color.canvas,
-  },
   page: { marginHorizontal: "auto", flexShrink: 0 },
 });

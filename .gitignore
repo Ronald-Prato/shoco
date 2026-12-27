@@ -39,8 +39,15 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+/build
+*.apk
+*.keystore
 
 # e2e
 .e2e/
 .vercel
 .convex-local/
+# @generated expo skills start
+.agents/skills/expo-sqlite
+.claude/skills/expo-sqlite
+# @generated expo skills end

@@ -1,5 +1,5 @@
 import type { UsePaginatedQueryResult } from "convex/react";
-import { View } from "react-native";
+import { View } from "./primitives";
 import { useI18n } from "@/i18n";
 import { Button } from "./Button";
 

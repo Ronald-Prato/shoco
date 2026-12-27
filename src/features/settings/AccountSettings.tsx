@@ -1,7 +1,7 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useConvex, useQuery } from "convex/react";
 import { useState } from "react";
-import { View } from "react-native";
+import { View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import { SignOutButton } from "@/features/session/SignOutButton";
 import { LanguageSwitch } from "@/features/shell/LanguageSwitch";
@@ -59,7 +59,7 @@ function Records() {
   const [run, busy] = useTask(async () => {
     setProgress(0);
     try {
-      saveFile(await exportRecords(convex, setProgress), `shoco-${today}.zip`);
+      await saveFile(await exportRecords(convex, setProgress), `shoco-${today}.zip`);
       notify(s.exportDone);
     } catch (error) {
       if (!(error instanceof PdfPendingError)) throw error;

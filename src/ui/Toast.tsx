@@ -7,14 +7,14 @@ import {
   useMemo,
   useState,
 } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "./primitives";
 import { errorText, useI18n } from "@/i18n";
 import { useUntoldWait } from "@/lib/online";
 import { Notice } from "./Feedback";
 import { Icon } from "./Icon";
 import { AnimatePresence, MotionView, TIME } from "./motion";
 import { Text } from "./Text";
-import { color, radius, space, TAB_BAR } from "./theme";
+import { color, radius, SAFE_TOP, space, TAB_BAR } from "./theme";
 
 type Toast = { id: number; text: string; tone: "ok" | "error" };
 type ToastApi = {
@@ -93,7 +93,7 @@ export function useToast(): ToastApi {
 const styles = StyleSheet.create({
   waiting: {
     position: "fixed" as "absolute",
-    top: space.md,
+    top: `calc(${space.md}px + ${SAFE_TOP})` as never,
     left: space.md,
     right: space.md,
     maxWidth: 520,

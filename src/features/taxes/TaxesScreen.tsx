@@ -1,7 +1,7 @@
 import { useConvex, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import { csvLines, toCsv } from "@shared/csv";
 import { addMonths, formatDate, formatMonth, isIsoMonth, monthOf } from "@shared/dates";
@@ -68,7 +68,7 @@ export function TaxesScreen() {
         parts.push(csvLines(rows));
       }
     }
-    saveFile(new Blob(parts, { type: "text/csv" }), `shoco-${month}.csv`);
+    await saveFile(new Blob(parts, { type: "text/csv" }), `shoco-${month}.csv`);
   });
   const show = (next: string) => router.setParams({ month: next });
   return (

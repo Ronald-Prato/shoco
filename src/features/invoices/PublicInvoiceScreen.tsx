@@ -1,7 +1,7 @@
 import { useQuery } from "convex/react";
 import Head from "expo-router/head";
 import { useLocalSearchParams } from "expo-router";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import { formatDate } from "@shared/dates";
 import { pdfFileName } from "@shared/invoice/fileName";
@@ -17,7 +17,7 @@ import { Rise } from "@/ui/motion";
 import { PageTitle } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { TextLink } from "@/ui/TextLink";
-import { color, space } from "@/ui/theme";
+import { color, SAFE_TOP, space } from "@/ui/theme";
 import { ReadablePreview } from "./InvoicePreview";
 import { loadPdf } from "./pdfFile";
 import { Settlement } from "./Settlement";
@@ -28,7 +28,7 @@ export function PublicInvoiceScreen() {
   const { token } = useLocalSearchParams<{ token: string }>();
   const shared = useQuery(api.sharedInvoices.get, { token });
   const [download, downloading] = useTask(async () => {
-    if (shared) saveFile(await loadPdf(shared), pdfFileName(shared.document));
+    if (shared) await saveFile(await loadPdf(shared), pdfFileName(shared.document));
   });
   if (shared === undefined) return <Loading fill />;
   if (shared === null) {
@@ -110,7 +110,7 @@ export function PublicInvoiceScreen() {
 
 const styles = StyleSheet.create({
   gone: { flex: 1, justifyContent: "center" },
-  scroll: { flex: 1, backgroundColor: color.canvas },
+  scroll: { flex: 1, paddingTop: SAFE_TOP as never, backgroundColor: color.canvas },
   page: { padding: space.lg, paddingVertical: space.xxl },
   main: { width: "100%", maxWidth: 760, alignSelf: "center", gap: space.xl },
   header: {

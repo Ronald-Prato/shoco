@@ -1,4 +1,4 @@
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "@/ui/primitives";
 import { formatMoney, formatQuantity } from "@shared/money";
 import type { SalesSummary } from "@shared/receipt/sales";
 import { useI18n } from "@/i18n";

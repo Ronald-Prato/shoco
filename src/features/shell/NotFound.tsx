@@ -1,4 +1,4 @@
-import { View } from "react-native";
+import { View } from "@/ui/primitives";
 import { useI18n } from "@/i18n";
 import { Button } from "@/ui/Button";
 import { EmptyState } from "@/ui/Feedback";

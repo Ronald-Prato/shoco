@@ -1,6 +1,7 @@
 /** Everything that talks to the browser directly: files, links and the clipboard. */
 
-export function saveFile(blob: Blob, name: string): void {
+/** A download, or on a phone the choice of where it goes. */
+export async function saveFile(blob: Blob, name: string): Promise<void> {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -92,17 +93,4 @@ export async function copyText(text: Promise<string>): Promise<boolean> {
     window.prompt("", await text);
     return false;
   }
-}
-
-/**
- * Goes to the first field with an error, which may be out of sight, once it is on the
- * page. With a dialog open, only the fields in it count.
- */
-export function focusFirstError(): void {
-  setTimeout(() => {
-    const dialog = [...document.querySelectorAll('[aria-modal="true"]')].at(-1);
-    const field = (dialog ?? document).querySelector<HTMLElement>('[aria-invalid="true"]');
-    field?.focus();
-    field?.scrollIntoView({ block: "center" });
-  });
 }

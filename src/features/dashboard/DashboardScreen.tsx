@@ -1,6 +1,6 @@
 import { useQuery } from "convex/react";
 import { type ReactNode, useId, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import { formatDay, formatMonth, monthOf } from "@shared/dates";
 import { formatMoney, formatQuantity, QUANTITY_SCALE } from "@shared/money";
@@ -15,7 +15,8 @@ import { Icon } from "@/ui/Icon";
 import { PageTitle } from "@/ui/Page";
 import { fade, press, Rise, Thumb } from "@/ui/motion";
 import { Text } from "@/ui/Text";
-import { color, CONTROL_HEIGHT, radius, space, TAB_BAR } from "@/ui/theme";
+import { NightStatusBar } from "@/ui/ThemeProvider";
+import { color, CONTROL_HEIGHT, radius, SAFE_TOP, space, TAB_BAR } from "@/ui/theme";
 import { BusyHours } from "./BusyHours";
 import { HistoryDialog } from "./HistoryDialog";
 import { MethodDial } from "./MethodDial";
@@ -42,110 +43,121 @@ export function DashboardScreen() {
   const sold = sales && sales.now.days.length > 0 ? sales.now : null;
   const frame = [styles.frame, wide ? styles.frameWide : styles.frameNarrow];
   return (
-    <ScrollView
-      style={[styles.page, !wide && styles.pageNarrow]}
-      contentContainerStyle={[styles.pageContent, !wide && styles.pageContentNarrow]}
-    >
-      <PageTitle>{d.title}</PageTitle>
-      <View role="main">
-        <View style={styles.night}>
-          <View style={[frame, styles.top]}>
-            <Rise style={styles.header}>
-              <View style={styles.heading}>
-                <Text style={styles.quiet} lines={1}>
-                  {issuer.tradeName ?? issuer.legalName}
-                </Text>
-                <Text variant="title" level={1} tone="onDark">
-                  {d.title}
-                </Text>
-              </View>
-              {latest && !none ? (
-                <Pressable
-                  {...press()}
-                  role="button"
-                  onPress={() => setExporting(true)}
-                  style={styles.download}
-                >
-                  {(state: WebState) => (
-                    <>
-                      <View style={[styles.hover, state.hovered && styles.hovered]} />
-                      <Icon name="download" tint={color.onDark} />
-                      <Text variant="label" tone="onDark">
-                        {t.history.open}
-                      </Text>
-                    </>
-                  )}
-                </Pressable>
-              ) : null}
-            </Rise>
-            {none ? (
-              <Rise order={1} style={styles.empty}>
-                <Text variant="heading" tone="onDark" align="center" level={2}>
-                  {d.emptyTitle}
-                </Text>
-                <Text align="center" style={[styles.quiet, styles.emptyText]}>
-                  {d.emptyText}
-                </Text>
-                <Button kind="brand" icon="receipt" label={t.nav.newReceipt} href="/receipts/new" />
+    <View style={styles.screen}>
+      <NightStatusBar />
+      <ScrollView
+        style={[styles.page, !wide && styles.pageNarrow]}
+        contentContainerStyle={[styles.pageContent, !wide && styles.pageContentNarrow]}
+      >
+        <PageTitle>{d.title}</PageTitle>
+        <View role="main">
+          <View style={styles.night}>
+            <View style={[frame, styles.top]}>
+              <Rise style={styles.header}>
+                <View style={styles.heading}>
+                  <Text style={styles.quiet} lines={1}>
+                    {issuer.tradeName ?? issuer.legalName}
+                  </Text>
+                  <Text variant="title" level={1} tone="onDark">
+                    {d.title}
+                  </Text>
+                </View>
+                {latest && !none ? (
+                  <Pressable
+                    {...press()}
+                    role="button"
+                    onPress={() => setExporting(true)}
+                    style={styles.download}
+                  >
+                    {(state: WebState) => (
+                      <>
+                        <View style={[styles.hover, state.hovered && styles.hovered]} />
+                        <Icon name="download" tint={color.onDark} />
+                        <Text variant="label" tone="onDark">
+                          {t.history.open}
+                        </Text>
+                      </>
+                    )}
+                  </Pressable>
+                ) : null}
               </Rise>
-            ) : sales && latest ? (
-              <>
-                <RadioGroup label={d.period} style={styles.periods}>
-                  {PERIODS.map((value) => (
-                    <Pressable
-                      key={value}
-                      {...radio(value === period)}
-                      onPress={() => setPeriod(value)}
-                      style={styles.period}
-                    >
-                      {value === period ? (
-                        <Thumb group={periods} at={value} style={styles.periodThumb} />
-                      ) : null}
-                      <Text
-                        variant="label"
-                        style={[fade, { color: value === period ? color.night : color.nightMuted }]}
-                      >
-                        {d.periods[value]}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </RadioGroup>
-                <Rise order={1}>
-                  <View style={[styles.overview, stale && styles.stale]} aria-busy={stale}>
-                    <Overview sales={sales} />
-                  </View>
+              {none ? (
+                <Rise order={1} style={styles.empty}>
+                  <Text variant="heading" tone="onDark" align="center" level={2}>
+                    {d.emptyTitle}
+                  </Text>
+                  <Text align="center" style={[styles.quiet, styles.emptyText]}>
+                    {d.emptyText}
+                  </Text>
+                  <Button
+                    kind="brand"
+                    icon="receipt"
+                    label={t.nav.newReceipt}
+                    href="/receipts/new"
+                  />
                 </Rise>
-              </>
-            ) : (
-              <View style={styles.loading} role="status" aria-label={t.common.loading}>
-                <ActivityIndicator color={color.onDark} />
-              </View>
-            )}
+              ) : sales && latest ? (
+                <>
+                  <RadioGroup label={d.period} style={styles.periods}>
+                    {PERIODS.map((value) => (
+                      <Pressable
+                        key={value}
+                        {...radio(value === period)}
+                        onPress={() => setPeriod(value)}
+                        style={styles.period}
+                      >
+                        {value === period ? (
+                          <Thumb group={periods} at={value} style={styles.periodThumb} />
+                        ) : null}
+                        <Text
+                          variant="label"
+                          style={[
+                            fade,
+                            { color: value === period ? color.night : color.nightMuted },
+                          ]}
+                        >
+                          {d.periods[value]}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </RadioGroup>
+                  <Rise order={1}>
+                    <View style={[styles.overview, stale && styles.stale]} aria-busy={stale}>
+                      <Overview sales={sales} />
+                    </View>
+                  </Rise>
+                </>
+              ) : (
+                <View style={styles.loading} role="status" aria-label={t.common.loading}>
+                  <ActivityIndicator color={color.onDark} />
+                </View>
+              )}
+            </View>
+            <Wave />
           </View>
-          <Wave />
+          {sales && latest && !none ? (
+            <View style={[frame, styles.sheet, stale && styles.stale]}>
+              {sold ? (
+                <>
+                  <MethodDial methods={sold.methods} />
+                  <BusyHours hours={sold.hours} />
+                  <TopProducts products={sold.products} />
+                  <TopCustomers
+                    customers={sold.customers}
+                    totalCents={sold.days.reduce((sum, { cents }) => sum + cents, 0)}
+                  />
+                </>
+              ) : (
+                <Text tone="muted" align="center" style={styles.nothing}>
+                  {d.nothing}
+                </Text>
+              )}
+            </View>
+          ) : null}
         </View>
-        {sales && latest && !none ? (
-          <View style={[frame, styles.sheet, stale && styles.stale]}>
-            {sold ? (
-              <>
-                <MethodDial methods={sold.methods} />
-                <BusyHours hours={sold.hours} />
-                <TopProducts products={sold.products} />
-                <TopCustomers
-                  customers={sold.customers}
-                  totalCents={sold.days.reduce((sum, { cents }) => sum + cents, 0)}
-                />
-              </>
-            ) : (
-              <Text tone="muted" align="center" style={styles.nothing}>
-                {d.nothing}
-              </Text>
-            )}
-          </View>
-        ) : null}
-      </View>
-      {exporting ? <HistoryDialog onClose={() => setExporting(false)} /> : null}
-    </ScrollView>
+        {exporting ? <HistoryDialog onClose={() => setExporting(false)} /> : null}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -259,6 +271,8 @@ function Change({ now, before }: { now: number; before: number }) {
 }
 
 const styles = StyleSheet.create({
+  // The night goes on behind the bar of the phone.
+  screen: { flex: 1, paddingTop: SAFE_TOP as never, backgroundColor: color.night },
   page: { flex: 1, backgroundColor: color.mist },
   pageNarrow: { scrollPaddingBottom: TAB_BAR.clearance } as object,
   pageContent: { flexGrow: 1 },

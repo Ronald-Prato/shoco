@@ -1,4 +1,4 @@
-import Svg, { Circle, Line, Path, Rect } from "react-native-svg";
+import Svg, { Circle, Line, Path, Rect } from "./svg";
 import { type IconName, ICONS } from "./icons";
 import { color } from "./theme";
 

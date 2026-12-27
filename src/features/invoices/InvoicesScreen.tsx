@@ -1,7 +1,7 @@
 import { usePaginatedQuery } from "convex/react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import type { InvoiceStatus } from "@shared/invoice/model";
 import { useI18n } from "@/i18n";

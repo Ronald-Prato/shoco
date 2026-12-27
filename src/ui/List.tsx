@@ -1,9 +1,9 @@
-import { type Href, Link } from "expo-router";
+import type { Href } from "expo-router";
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-import { stagger } from "motion/react-sync";
+import { Link } from "./Link";
+import { Pressable, StyleSheet, View } from "./primitives";
 import type { WebState } from "./Button";
-import { BEAT, fade, MotionView, press } from "./motion";
+import { BEAT, fade, MotionView, press, stagger } from "./motion";
 import { color, radius, space } from "./theme";
 
 const LIST = { shown: { transition: { delayChildren: stagger(BEAT / 2) } } };

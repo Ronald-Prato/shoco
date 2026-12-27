@@ -4,16 +4,55 @@
     "slug": "shoco",
     "scheme": "shoco",
     "version": "0.1.0",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "web": {
       "bundler": "metro",
       "output": "single",
       "favicon": "./assets/favicon.png"
     },
-    "plugins": ["expo-router", "expo-font"],
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-audio",
+        {
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "expo-sharing",
+      "expo-secure-store",
+      "expo-sqlite",
+      "expo-web-browser",
+      "expo-localization",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/android-icon.png",
+          "imageWidth": 260,
+          "backgroundColor": "#13211E"
+        }
+      ],
+      "expo-system-ui"
+    ],
     "experiments": {
       "typedRoutes": true
     },
-    "platforms": ["web"]
+    "platforms": ["android", "web"],
+    "icon": "./assets/icon.png",
+    "android": {
+      "package": "com.shoco.app",
+      "versionCode": 1,
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/android-icon.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png",
+        "backgroundColor": "#13211E"
+      },
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
+    }
   }
 }

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
-import Svg, { Path } from "react-native-svg";
+import { StyleSheet, View } from "@/ui/primitives";
+import Svg, { Path } from "@/ui/svg";
+import { printing as slide } from "@/ui/motion";
 import { alwaysLight, color, radius } from "@/ui/theme";
 
 /** As wide as a receipt looks natural on a screen. */
@@ -27,7 +28,7 @@ export function Paper({
         <View style={styles.mouth} />
       </View>
       <View style={styles.exit}>
-        <View {...alwaysLight} style={[styles.paper, printing && (styles.printing as object)]}>
+        <View {...alwaysLight} style={[styles.paper, printing && slide]}>
           <View style={styles.sheet}>{children}</View>
           <Svg
             width="100%"
@@ -62,12 +63,4 @@ const styles = StyleSheet.create({
     // The shade that the printer casts on the paper.
     backgroundImage: "linear-gradient(rgba(19, 33, 30, 0.22), rgba(19, 33, 30, 0) 18px)" as never,
   },
-  printing: {
-    animationKeyframes: {
-      from: { transform: "translateY(-100%)" },
-      to: { transform: "translateY(0)" },
-    },
-    animationDuration: "900ms",
-    animationTimingFunction: "steps(14, end)",
-  } as object,
 });

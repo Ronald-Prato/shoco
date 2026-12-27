@@ -1,6 +1,6 @@
 import { useConvex } from "convex/react";
 import { useState } from "react";
-import { View } from "react-native";
+import { View } from "@/ui/primitives";
 import { addDays, addMonths, monthOf } from "@shared/dates";
 import type { Span } from "@shared/receipt/sales";
 import { useI18n } from "@/i18n";
@@ -44,7 +44,7 @@ export function HistoryDialog({ onClose }: { onClose: () => void }) {
     const file = await exportHistory(convex, span, format, texts, locale);
     if (!file) return notify(h.nothing, "error");
     const days = range === "all" ? today : `${span.from}_${span.to}`;
-    saveFile(file, `shoco-${h.fileName}-${days}.${format}`);
+    await saveFile(file, `shoco-${h.fileName}-${days}.${format}`);
     notify(h.done);
     onClose();
   });

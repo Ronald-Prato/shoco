@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "@/ui/primitives";
 import { color, radius, space } from "@/ui/theme";
 
 /** The surface under a receipt, so that white paper stands out. */

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Image, Pressable, StyleSheet, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "@/ui/primitives";
 import { isHexColor } from "@shared/invoice/color";
 import { type Branding, MAX_LOGO_BYTES } from "@shared/invoice/model";
 import { useI18n } from "@/i18n";

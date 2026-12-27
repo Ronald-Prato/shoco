@@ -1,9 +1,10 @@
+import "@/lib/setup";
 import "@/ui/colors.css";
 import "@/global.css";
 import { useFonts } from "expo-font";
 import { type ErrorBoundaryProps, Slot } from "expo-router";
 import { useEffect } from "react";
-import { View } from "react-native";
+import { View } from "@/ui/primitives";
 import { ForgetUnsent } from "@/features/session/ForgetUnsent";
 import { I18nProvider, useI18n } from "@/i18n";
 import { paintBrowserBar } from "@/lib/appearance";
@@ -12,6 +13,7 @@ import { Button } from "@/ui/Button";
 import { EmptyState } from "@/ui/Feedback";
 import { MotionProvider } from "@/ui/motion";
 import { font } from "@/ui/theme";
+import { ThemeProvider } from "@/ui/ThemeProvider";
 import { ToastProvider } from "@/ui/Toast";
 import hankenMedium from "../../assets/fonts/HankenGrotesk-Medium.ttf";
 import hankenRegular from "../../assets/fonts/HankenGrotesk-Regular.ttf";
@@ -42,9 +44,11 @@ export default function RootLayout() {
       <MotionProvider>
         <BackendProvider>
           <ForgetUnsent />
-          <ToastProvider>
-            <Slot />
-          </ToastProvider>
+          <ThemeProvider>
+            <ToastProvider>
+              <Slot />
+            </ToastProvider>
+          </ThemeProvider>
         </BackendProvider>
       </MotionProvider>
     </I18nProvider>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { siteUrl } from "@/lib/device";
+import { StyleSheet, View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { pdfFileName } from "@shared/invoice/fileName";
@@ -34,7 +35,7 @@ export function ShareDialog({ invoiceId, shareToken, source, onClose }: Props) {
   const recordHandoff = useQueuedMutation(api.invoices.recordHandoff);
   const [fresh] = useState(newToken);
   const token = shareToken ?? fresh;
-  const url = `${window.location.origin}/i/${token}`;
+  const url = `${siteUrl()}/i/${token}`;
   const [pdf, setPdf] = useState<Blob | null>(null);
   const [prepared] = useState(source);
 

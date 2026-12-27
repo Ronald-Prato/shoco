@@ -1,6 +1,6 @@
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
-import { View } from "react-native";
+import { View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import { formatDate, isIsoDate } from "@shared/dates";
 import { misstatesAdvance } from "@shared/invoice/compliance";

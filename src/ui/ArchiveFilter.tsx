@@ -1,4 +1,4 @@
-import { View } from "react-native";
+import { View } from "./primitives";
 import { useI18n } from "@/i18n";
 import { FilterChips } from "./Choice";
 import { SearchField } from "./SearchField";

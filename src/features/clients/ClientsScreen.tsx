@@ -1,7 +1,7 @@
 import { usePaginatedQuery } from "convex/react";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { View } from "react-native";
+import { View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import { useI18n } from "@/i18n";
 import { useDebounced } from "@/lib/hooks";

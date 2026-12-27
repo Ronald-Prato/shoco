@@ -1,5 +1,5 @@
 import { usePaginatedQuery } from "convex/react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import { formatDate, timeInAruba, todayInAruba } from "@shared/dates";
 import { formatMoney } from "@shared/money";

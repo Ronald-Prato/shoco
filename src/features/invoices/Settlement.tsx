@@ -1,4 +1,4 @@
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "@/ui/primitives";
 import type { Settlement as Amounts } from "@shared/invoice/totals";
 import type { Currency } from "@shared/invoice/model";
 import { formatMoney } from "@shared/money";

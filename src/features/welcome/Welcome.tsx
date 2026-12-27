@@ -1,7 +1,7 @@
 import type { FunctionReturnType } from "convex/server";
 import { type Href, Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { type ComponentProps, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "@/ui/primitives";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@convex/_generated/api";
 import { TERMS_VERSION } from "@shared/legal";
@@ -14,7 +14,7 @@ import {
 } from "@/features/company/IssuerForm";
 import { LanguageSwitch } from "@/features/shell/LanguageSwitch";
 import { type Dictionary, useI18n } from "@/i18n";
-import { focusFirstError } from "@/lib/browser";
+import { focusFirstError } from "@/lib/fields";
 import { useTask, useWide } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
 import { Checkbox } from "@/ui/Choice";
@@ -23,7 +23,7 @@ import { MotionView, Rise } from "@/ui/motion";
 import { PageTitle } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { TextLink } from "@/ui/TextLink";
-import { color, radius, space } from "@/ui/theme";
+import { color, radius, SAFE_TOP, space } from "@/ui/theme";
 import { SignOutButton } from "@/features/session/SignOutButton";
 import { useMutation } from "@/lib/online";
 import { useAnswers } from "./Answers";
@@ -56,7 +56,7 @@ function Frame({
   const insets = useSafeAreaInsets();
   const wide = useWide();
   return (
-    <View style={styles.flex}>
+    <View style={styles.screen}>
       <ScrollView style={styles.flex} contentContainerStyle={styles.page}>
         <PageTitle>{title}</PageTitle>
         <View style={styles.top}>
@@ -298,4 +298,5 @@ const styles = StyleSheet.create({
   forward: { minWidth: 160 },
   stack: { gap: space.xxl },
   flex: { flex: 1 },
+  screen: { flex: 1, paddingTop: SAFE_TOP as never },
 });
