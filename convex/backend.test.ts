@@ -531,6 +531,24 @@ describe("issuing", () => {
     });
     expect((await PDFDocument.load(bytes)).getTitle()).toBe("Invoice INV-00001");
   });
+
+  it("gives what was issued in some days for its PDFs, without drafts", async () => {
+    const t = backend();
+    const { user, clientId } = await business(t);
+    const other = await business(t);
+    await issue(user, clientId);
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    await user.mutation(api.invoices.saveDraft, { key: key(), base: null, draft: draft(clientId) });
+    const read = async (from: string, to: string, by = user) =>
+      (await by.query(api.invoices.documents, { from, to, paginationOpts: FIRST_PAGE })).page;
+    const page = await read("2026-12-01", "2026-12-01");
+    expect(page).toMatchObject([{ document: { number: "INV-00001", client: CLIENT }, logo: null }]);
+    expect(page[0]!.pdfUrl).toBeTruthy();
+    expect(await read("2026-12-02", "2026-12-31")).toEqual([]);
+    expect(await read("2026-11-01", "2026-11-30")).toEqual([]);
+    expect(await read("2026-12-01", "2026-12-01", other.user)).toEqual([]);
+    await expect(read("2026-12-02", "2026-12-01")).rejects.toThrow("invalidInput");
+  });
 });
 
 describe("payments", () => {
@@ -1461,6 +1479,30 @@ describe("receipts", () => {
       await expect(user.query(api.receipts.sales, days)).rejects.toThrow("invalidInput");
     }
     await expect(t.query(api.receipts.sales, january)).rejects.toThrow("signedOut");
+  });
+
+  it("gives the receipts of some days as they are printed", async () => {
+    vi.useFakeTimers();
+    const t = backend();
+    const { user } = await business(t);
+    const other = await business(t);
+    vi.setSystemTime(Date.parse("2027-01-31T15:00:00Z"));
+    const made = sale();
+    const id = await user.mutation(api.receipts.create, made);
+    const unshared = await user.mutation(api.receipts.create, sale());
+    await user.mutation(api.receipts.cancel, { id: unshared });
+    await user.mutation(api.receipts.unshare, { id: unshared });
+    vi.setSystemTime(Date.parse("2027-02-01T15:00:00Z"));
+    await user.mutation(api.receipts.create, sale());
+
+    const january = { from: "2027-01-01", to: "2027-01-31", paginationOpts: FIRST };
+    const { page } = await user.query(api.receipts.documents, january);
+    expect(page).toHaveLength(2);
+    const { document } = (await user.query(api.receipts.get, { id }))!;
+    expect(page[0]).toEqual({ document, shareToken: made.token });
+    expect(page[1]).toMatchObject({ document: { voided: true }, shareToken: null });
+    expect((await other.user.query(api.receipts.documents, january)).page).toEqual([]);
+    await expect(t.query(api.receipts.documents, january)).rejects.toThrow("signedOut");
   });
 
   it("is erased with the account", async () => {

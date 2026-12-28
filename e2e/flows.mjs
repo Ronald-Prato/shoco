@@ -297,6 +297,56 @@ export const flows = {
     assert.match(rows[3], /^R-00003,.*,1000,0,Void,Pan bati$/);
   },
 
+  async "downloads every receipt and invoice as a PDF, in one file"({ page }) {
+    await firstInvoice(page);
+    await visit(page, "/receipts/new");
+    await fillLine(page, 1, "Pan bati", "2", "5");
+    await button(page, /^Make receipt/).click();
+    await page.getByRole("heading", { name: "R-00001", level: 1 }).waitFor();
+    await visit(page, "/dashboard");
+    const dialog = page.getByRole("dialog");
+    const choose = async (range) => {
+      await button(page, "Download").click();
+      await dialog.getByRole("radio", { name: range }).click();
+      await dialog.getByRole("radio", { name: "PDF" }).click();
+    };
+    await choose("Last month");
+    await button(dialog, "Download").click();
+    await page.getByText("No documents in those dates").waitFor();
+    await button(dialog, "Cancel").click();
+    await dialog.waitFor({ state: "detached" });
+
+    // It can be stopped halfway, and then nothing is downloaded.
+    let downloads = 0;
+    page.on("download", () => downloads++);
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route("**/api/storage/**", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.waitForTimeout(1500);
+    await choose("All");
+    await button(dialog, "Download").click();
+    await dialog.getByText("0 of 2 documents").waitFor();
+    await button(dialog, "Cancel").click();
+    await dialog.waitFor({ state: "detached" });
+    release();
+    await page.waitForTimeout(1000);
+    assert.equal(downloads, 0);
+
+    await choose("All");
+    const zip = await downloadFrom(page, () => button(dialog, "Download").click());
+    assert.match(zip.name, /^shoco-documents-.*\.zip$/);
+    const files = unzipSync(zip.bytes);
+    assert.deepEqual(Object.keys(files).sort(), [
+      "invoices/INV-00001_Playa-Kitchen-NV.pdf",
+      "receipts/R-00001.pdf",
+    ]);
+    for (const file of Object.values(files)) assert.equal(strFromU8(file.slice(0, 5)), "%PDF-");
+    await dialog.waitFor({ state: "detached" });
+  },
+
   async "sets up receipts and reuses saved items"({ page }) {
     await signIn(page);
     await setUpBusiness(page);

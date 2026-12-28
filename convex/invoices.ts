@@ -1,7 +1,7 @@
 import { paginationOptsValidator } from "convex/server";
 import { type Infer, v } from "convex/values";
 import { sameFields } from "../shared/changes";
-import { addDays, monthOf, todayInAruba } from "../shared/dates";
+import { addDays, isIsoDate, monthOf, todayInAruba } from "../shared/dates";
 import {
   blockers,
   checkDocument,
@@ -831,6 +831,32 @@ export const recordHandoff = companyMutation({
       detail: channel,
     });
     return null;
+  },
+});
+
+/** What was issued with a date in those days, both included, for its PDFs. Drafts are left out. */
+export const documents = companyQuery({
+  args: { from: v.string(), to: v.string(), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { from, to, paginationOpts }) => {
+    if (!isIsoDate(from) || !isIsoDate(to) || from > to) fail("invalidInput");
+    const result = await ctx.db
+      .query("invoices")
+      .withIndex("by_company_issue_date", (q) =>
+        q.eq("companyId", ctx.company._id).gte("issueDate", from).lte("issueDate", to),
+      )
+      .filter((q) => q.neq(q.field("status"), "draft"))
+      .paginate(paginationOpts);
+    return {
+      ...result,
+      page: await Promise.all(
+        result.page.map(async (invoice) => ({
+          document: await documentOf(ctx, invoice, ctx.company),
+          logo: await logoView(ctx, invoice.logo),
+          pdfUrl: invoice.pdfId ? await ctx.storage.getUrl(invoice.pdfId) : null,
+          issuedAt: invoice.issuedAt ?? null,
+        })),
+      ),
+    };
   },
 });
 

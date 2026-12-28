@@ -4,12 +4,12 @@ import { api } from "@convex/_generated/api";
 import type { Doc } from "@convex/_generated/dataModel";
 import { type CsvRow, csvLines, toCsv } from "@shared/csv";
 import { pagesOf } from "@/lib/pages";
+import { downloadEach } from "@/lib/parallel";
 import { createZip } from "@/lib/zip";
 
 /** An invoice issued seconds ago: its PDF is not archived yet. */
 export class PdfPendingError extends Error {}
 
-const PARALLEL_DOWNLOADS = 6;
 const MAX_READS = 5;
 
 type Table = FunctionArgs<typeof api.account.exportPage>["table"];
@@ -178,25 +178,22 @@ export async function exportRecords(
   const zip = createZip();
   const { files, issued } = await readSettledTables(convex);
   const names = new Set<string>();
-  const savePdfs = async (pending: Entry[]) => {
-    const worker = async () => {
-      for (let next = pending.shift(); next; next = pending.shift()) {
-        const number = next.number ?? "";
-        if (!next.pdfUrl) throw new PdfPendingError();
-        const response = await fetch(next.pdfUrl);
-        if (!response.ok) throw new Error(`Could not download ${number}`);
-        const name = fileName(number, next.row._id, names);
-        names.add(name.toLowerCase());
-        zip.add(name, new Uint8Array(await response.arrayBuffer()));
-        onProgress(names.size);
-      }
-    };
-    await Promise.all(Array.from({ length: PARALLEL_DOWNLOADS }, worker));
+  const savePdf = async ({ row, number, pdfUrl }: Entry) => {
+    if (!pdfUrl) throw new PdfPendingError();
+    const response = await fetch(pdfUrl);
+    if (!response.ok) throw new Error(`Could not download ${number}`);
+    const name = fileName(number ?? "", row._id, names);
+    names.add(name.toLowerCase());
+    zip.add(name, new Uint8Array(await response.arrayBuffer()));
+    onProgress(names.size);
   };
   // Issued documents never change, so they can wait until the tables are ready. Links to
   // files expire, so each page is downloaded before asking for the next one.
   for await (const entries of pages(convex, "invoices")) {
-    await savePdfs(entries.filter(({ row }) => issued.has(row._id)));
+    await downloadEach(
+      entries.filter(({ row }) => issued.has(row._id)),
+      savePdf,
+    );
   }
   if (names.size !== issued.size) {
     throw new Error("The archive does not have one PDF per issued document");

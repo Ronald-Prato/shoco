@@ -131,6 +131,21 @@ export const history = companyQuery({
   },
 });
 
+/** The receipts of those days as they are printed, for their PDFs. */
+export const documents = companyQuery({
+  args: { ...DAYS, paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { paginationOpts, ...days }) => {
+    const result = await issuedIn(ctx, days).paginate(paginationOpts);
+    return {
+      ...result,
+      page: result.page.map((receipt) => ({
+        document: documentOf(receipt),
+        shareToken: receipt.shareToken ?? null,
+      })),
+    };
+  },
+});
+
 export const get = companyQuery({
   args: { id: v.string() },
   handler: async (ctx, args) => {

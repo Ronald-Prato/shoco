@@ -3,7 +3,8 @@
 Receipts for businesses in Aruba. Type what you sold right on the paper, and the
 receipt gets a consecutive number and a QR code the customer opens on a phone. Or say it:
 a voice note in Papiamento, Spanish or English fills in the receipt, and you approve it. The
-dashboard shows what those receipts add up to, and downloads their history for Excel or as CSV.
+dashboard shows what those receipts add up to, and downloads their history for Excel or as CSV,
+or every receipt and invoice as a PDF, together in a ZIP.
 
 It also writes invoices for customers who pay later: with a due date, a design of their own, a
 link and a PDF, and it keeps track of what is still owed.

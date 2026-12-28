@@ -22,10 +22,12 @@ async function embedLogo(pdf: PDFDocument, bytes: Uint8Array): Promise<PDFImage>
 export async function drawLayout(pdf: PDFDocument, layout: Layout, logo?: PDFImage) {
   pdf.registerFontkit(fontkit);
   const family = FONT_DATA[layout.font];
-  const fonts: Record<FontWeight, PDFFont> = {
-    regular: await pdf.embedFont(family.regular),
-    medium: await pdf.embedFont(family.medium),
-    bold: await pdf.embedFont(family.bold),
+  const fonts = new Map<FontWeight, PDFFont>();
+  /** Only the weights that are used: each one adds to the size of the file. */
+  const fontOf = async (weight: FontWeight) => {
+    const font = fonts.get(weight) ?? (await pdf.embedFont(family[weight]));
+    fonts.set(weight, font);
+    return font;
   };
   for (const { operations } of layout.pages) {
     const page = pdf.addPage([layout.width, layout.height]);
@@ -37,7 +39,7 @@ export async function drawLayout(pdf: PDFDocument, layout: Layout, logo?: PDFIma
             x: operation.x,
             y: flip(operation.y),
             size: operation.size,
-            font: fonts[operation.weight],
+            font: await fontOf(operation.weight),
             color: pdfColor(operation.color),
           });
           break;
