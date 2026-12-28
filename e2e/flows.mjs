@@ -35,7 +35,8 @@ const LOGO = Buffer.from(
 /** Records for a moment, as a person would, and sends it. */
 async function speak(page, name) {
   await button(page, name).first().click();
-  await page.getByText("Say ").first().waitFor();
+  // From when it records, not from the press: a microphone takes a while to open.
+  await button(page, "Send").waitFor();
   await page.waitForTimeout(900);
   await button(page, "Send").click();
 }
