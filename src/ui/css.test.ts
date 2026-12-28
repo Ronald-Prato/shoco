@@ -34,16 +34,18 @@ describe("translate", () => {
 
 describe("palette", () => {
   const css = readFileSync("src/ui/colors.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  const [light, dark, night] = css
-    .split(/\[data-theme="(?:dark|night)"\] \{/)
-    .map((block) =>
-      Object.fromEntries(
-        [...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [
-          name,
-          value!.replace(/\s+/g, " ").trim(),
-        ]),
-      ),
-    );
+  const [light, dark, night] = css.split(/\[data-theme="(?:dark|night)"\] \{/).map((block) =>
+    Object.fromEntries(
+      [...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [
+        name,
+        // A long one is on several lines in the style sheet.
+        value!
+          .replace(/\s+/g, " ")
+          .replace(/\( | \)/g, (gap) => gap.trim())
+          .trim(),
+      ]),
+    ),
+  );
   it("has the same colours as the style sheet", () => {
     expect(PALETTES.light).toEqual(light);
     expect(PALETTES.dark).toEqual({ ...light, ...dark });

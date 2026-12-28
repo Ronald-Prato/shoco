@@ -34,6 +34,12 @@ const leaving = (fold: Fold): Pose => {
   return { opacity: 1 - gone, scaleX: 1 - 0.04 * gone, scaleY: 1 - 0.04 * gone };
 };
 
+/** The light behind the sheet goes out, so the bar is as plain as the one of the phone. */
+const setting = (fold: Fold): Pose => {
+  "worklet";
+  return { opacity: 1 - folded(fold, 0.5) };
+};
+
 /** What leaves goes under the bar, not through its title. */
 const covering = ({ y }: Fold): Pose => {
   "worklet";
@@ -118,7 +124,9 @@ export function Head({
       {/* Where the page bounces at its top. */}
       <View aria-hidden style={styles.beyond} />
       <FrameView aria-hidden frames={frames} pose={curve.plate} style={styles.plate}>
-        {null}
+        <FrameView frames={frames} pose={setting} style={styles.glow}>
+          {null}
+        </FrameView>
       </FrameView>
       <FrameView
         aria-hidden
@@ -234,9 +242,11 @@ const styles = StyleSheet.create({
   plate: {
     position: "absolute",
     inset: 0,
+    overflow: "hidden",
     backgroundColor: color.night,
-    backgroundImage: color.nightGlow,
-  } as object,
+  },
+  // It has gone out before the top, where the night goes on behind the bar of the phone.
+  glow: { position: "absolute", inset: 0, backgroundImage: color.nightGlow } as object,
   cover: {
     position: "absolute",
     top: 0,

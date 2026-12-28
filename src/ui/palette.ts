@@ -41,7 +41,8 @@ const light = {
   "shade-strong": "rgba(16, 42, 74, 0.18)",
   night: "#0a1d33",
   "night-raised": "#17395a",
-  "night-glow": "radial-gradient(95% 150% at 88% 0%, #1f5f86 0%, rgba(31, 95, 134, 0) 62%)",
+  "night-glow":
+    "radial-gradient(48% 104% at 50% 108%, rgba(31, 95, 134, 0.8) 0%, rgba(31, 95, 134, 0.58) 25%, rgba(31, 95, 134, 0.29) 52%, rgba(31, 95, 134, 0.08) 80%, rgba(31, 95, 134, 0) 100%)",
   "night-sky":
     "radial-gradient(120% 70% at 85% 0%, #1f5f86 0%, rgba(31, 95, 134, 0) 60%), linear-gradient(168deg, #0d2744 0%, #0a1d33 45%, #12395a 100%)",
   "night-muted": "#a9c1d6",
@@ -97,7 +98,8 @@ const dark = {
   shade: "rgba(0, 0, 0, 0.25)",
   "shade-strong": "rgba(0, 0, 0, 0.4)",
   night: "#0e2743",
-  "night-glow": "radial-gradient(95% 150% at 88% 0%, #256d99 0%, rgba(37, 109, 153, 0) 62%)",
+  "night-glow":
+    "radial-gradient(48% 104% at 50% 108%, rgba(37, 109, 153, 0.8) 0%, rgba(37, 109, 153, 0.58) 25%, rgba(37, 109, 153, 0.29) 52%, rgba(37, 109, 153, 0.08) 80%, rgba(37, 109, 153, 0) 100%)",
   "card-shine": "rgba(255, 255, 255, 0.07)",
   "fold-edge": "#2c4c6b",
   "chart-blue": "#4a82ee",
