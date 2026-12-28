@@ -667,6 +667,9 @@ export const es: Dictionary = {
     title: "Ajustes",
     theme: "Apariencia",
     themes: { light: "Modo claro", dark: "Modo oscuro" },
+    printerSound: "Sonido de la impresora",
+    printerSounds: { on: "Activado", off: "Apagado" },
+    printerSoundHint: "Al salir un recibo. Se guarda al momento y solo en este dispositivo.",
     sections: {
       business: "Negocio",
       receipts: "Recibos",

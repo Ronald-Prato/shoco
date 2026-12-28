@@ -70,27 +70,44 @@ function joined(operations: readonly Operation[]): Drawn[] {
   return drawn;
 }
 
-/** One page of a layout, as wide and tall as what is around it. */
+/** From one height of a page to another. */
+export type Slice = { from: number; to: number };
+
+const isIn = ({ from, to }: Slice, operation: Operation) => {
+  if (operation.type === "text") {
+    return operation.y - operation.size < to && operation.y + operation.size / 2 > from;
+  }
+  const height = operation.type === "line" ? operation.thickness : operation.height;
+  return operation.y < to && operation.y + height > from;
+};
+
+/** One page of a layout, or a slice of it, as wide and tall as what is around it. */
 export function LayoutPage({
   layout,
   page,
   logoUrl,
   hidden,
+  slice,
 }: {
+  slice?: Slice;
   layout: Layout;
   page: Page;
   logoUrl?: string;
   /** From screen readers, when they get the same text somewhere else. */
   hidden?: boolean;
 }) {
+  const { from, to } = slice ?? { from: 0, to: layout.height };
+  const operations = slice
+    ? page.operations.filter((operation) => isIn(slice, operation))
+    : page.operations;
   return (
     <Svg
       width="100%"
       height="100%"
-      viewBox={`0 0 ${layout.width} ${layout.height}`}
+      viewBox={`0 ${from} ${layout.width} ${to - from}`}
       aria-hidden={hidden}
     >
-      {joined(page.operations).map((operation, order) => (
+      {joined(operations).map((operation, order) => (
         <Shape key={order} operation={operation} faces={FACES[layout.font]} logoUrl={logoUrl} />
       ))}
     </Svg>

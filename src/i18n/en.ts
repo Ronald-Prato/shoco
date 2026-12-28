@@ -670,6 +670,9 @@ export const en = {
     title: "Settings",
     theme: "Appearance",
     themes: { light: "Light mode", dark: "Dark mode" },
+    printerSound: "Sound of the printer",
+    printerSounds: { on: "On", off: "Off" },
+    printerSoundHint: "When a receipt comes out. It is saved at once, only on this device.",
     sections: {
       business: "Business",
       receipts: "Receipts",

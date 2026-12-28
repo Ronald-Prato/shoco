@@ -666,6 +666,9 @@ export const pap: Dictionary = {
     title: "Ahuste",
     theme: "Aparencia",
     themes: { light: "Modo cla", dark: "Modo scur" },
+    printerSound: "Zonido di e printer",
+    printerSounds: { on: "Cendi", off: "Paga" },
+    printerSoundHint: "Ora un recibo ta sali. Ta warda mesora, solamente riba e aparato aki.",
     sections: {
       business: "Negoshi",
       receipts: "Recibonan",

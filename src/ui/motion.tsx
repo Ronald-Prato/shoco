@@ -12,8 +12,11 @@ import {
   type ReactNode,
   type Ref,
   type RefObject,
+  useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
+  useState,
   useSyncExternalStore,
 } from "react";
 import { type StyleProp, StyleSheet, View, type ViewProps, type ViewStyle } from "./primitives";
@@ -52,7 +55,7 @@ function watchStill(onChange: () => void) {
 
 /** Around the app. For people who ask their device for less motion, everything is just there. */
 export function MotionProvider({ children }: { children: ReactNode }) {
-  const still = useSyncExternalStore(watchStill, prefersStill);
+  const still = useStill();
   return (
     <MotionConfig transition={{ duration: TIME.move, ease: EASE }} skipAnimations={still}>
       {children}
@@ -204,14 +207,89 @@ function copyOf(element: HTMLElement): HTMLElement {
   return copy;
 }
 
-/** Slides out of the slot of the printer, a little at a time. */
-export const printing = StyleSheet.create({
-  on: {
-    animationKeyframes: {
-      from: { transform: "translateY(-100%)" },
-      to: { transform: "translateY(0)" },
-    },
-    animationDuration: "900ms",
-    animationTimingFunction: "steps(14, end)",
-  } as object,
-}).on;
+/** Whether this person asked their device for less motion. */
+export const useStill = () => useSyncExternalStore(watchStill, prefersStill);
+
+/** Where something is, compared with its own place: pixels, times its size and radians. */
+export type Pose = {
+  opacity?: number;
+  x?: number;
+  y?: number;
+  scaleX?: number;
+  scaleY?: number;
+  turn?: number;
+};
+/** One movement of many parts. Each FrameView takes its own from the same frame. */
+export type Frames<Frame> = {
+  now: () => Frame;
+  watch: (show: (frame: Frame) => void) => () => void;
+};
+
+/**
+ * Runs a movement that is worked out for every moment, once, from when it is `running`.
+ * `frameAt` and `pose` are worklets: on a phone they run on the thread that draws.
+ */
+export function useFrames<Frame>(
+  frameAt: (seconds: number) => Frame,
+  { seconds, running, onEnd }: { seconds: number; running: boolean; onEnd: () => void },
+): Frames<Frame> {
+  const [movement] = useState(() => {
+    const shows = new Set<(frame: Frame) => void>();
+    let frame = frameAt(0);
+    return {
+      frames: {
+        now: () => frame,
+        watch: (show: (frame: Frame) => void) => {
+          shows.add(show);
+          return () => void shows.delete(show);
+        },
+      },
+      show(next: Frame) {
+        frame = next;
+        shows.forEach((show) => show(next));
+      },
+    };
+  });
+  const at = useEffectEvent(frameAt);
+  const end = useEffectEvent(onEnd);
+  // The size of what moves may be known only now.
+  useLayoutEffect(() => {
+    if (!running) movement.show(frameAt(0));
+  }, [movement, running, frameAt]);
+  useEffect(() => {
+    if (!running) return;
+    const start = performance.now();
+    let next = requestAnimationFrame(function draw(now) {
+      const time = Math.max(0, now - start) / 1000;
+      movement.show(at(Math.min(time, seconds)));
+      if (time < seconds) next = requestAnimationFrame(draw);
+      else end();
+    });
+    return () => cancelAnimationFrame(next);
+  }, [movement, running, seconds]);
+  return movement.frames;
+}
+
+function strike(
+  element: HTMLElement,
+  { opacity, x = 0, y = 0, scaleX = 1, scaleY = 1, turn = 0 }: Pose,
+) {
+  if (opacity !== undefined) element.style.opacity = String(opacity);
+  element.style.transform = `translate(${x}px, ${y}px) rotate(${turn}rad) scale(${scaleX}, ${scaleY})`;
+}
+
+/** A View that a movement places, frame by frame, without drawing the page again. */
+export function FrameView<Frame>({
+  frames,
+  pose,
+  ...props
+}: ViewProps & { frames: Frames<Frame>; pose: (frame: Frame) => Pose }) {
+  const view = useRef<ComponentRef<typeof View>>(null);
+  const place = useEffectEvent((frame: Frame) =>
+    strike(view.current as unknown as HTMLElement, pose(frame)),
+  );
+  // After every drawing, because React writes the style of the View again.
+  useLayoutEffect(() => place(frames.now()));
+  useLayoutEffect(() => frames.watch((frame) => place(frame)), [frames]);
+  return <View ref={view} {...props} />;
+}

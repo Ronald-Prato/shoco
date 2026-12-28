@@ -136,6 +136,7 @@ const TYPES = {
   ".png": "image/png",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
+  ".wav": "audio/wav",
 };
 
 /** Files as they are, and index.html for every route, like vercel.json does. */

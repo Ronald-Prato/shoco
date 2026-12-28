@@ -40,6 +40,9 @@ async function speak(page, name) {
   await button(page, "Send").click();
 }
 
+/** What a receipt says. While it is printed there is a drawing of it too. */
+const receiptPaper = (page, number) => page.getByRole("region", { name: `Preview of ${number}` });
+
 export const flows = {
   async "makes a receipt from a voice note, and only when it is approved"({ page }) {
     await page.setViewportSize(PHONE);
@@ -119,8 +122,9 @@ export const flows = {
     // Nothing was made until now.
     await button(page, "Make receipt · AWG 40.00").click();
     await page.getByRole("heading", { name: "R-00001", level: 1 }).waitFor();
-    await page.getByText("CUSTOMER: Jon Doe", { exact: true }).waitFor();
-    await page.getByText("CARD", { exact: true }).waitFor();
+    const paper = receiptPaper(page, "R-00001");
+    await paper.getByText("CUSTOMER: Jon Doe", { exact: true }).waitFor();
+    await paper.getByText("CARD", { exact: true }).waitFor();
   },
 
   async "makes a receipt that the customer opens with the QR code"({ browser, page }) {
@@ -181,7 +185,7 @@ export const flows = {
     await button(page, "Make receipt · AWG 17.50").click();
 
     await page.getByRole("heading", { name: "R-00001", level: 1 }).waitFor();
-    const paper = page.getByRole("region", { name: "Preview of R-00001" });
+    const paper = receiptPaper(page, "R-00001");
     for (const text of ["CUNUCU STUDIO VBA", "RECEIPT: R-00001", "CARD", "AWG 17.50"]) {
       await paper.getByText(text, { exact: true }).waitFor();
     }
@@ -372,8 +376,46 @@ export const flows = {
     assert.equal(await field(page, "Description, line 2").count(), 0);
     await button(page, "Make receipt · USD 20.00").click();
     for (const text of ["RECIBO: R-00001", "Te aworo!", "USD 20,00"]) {
-      await page.getByText(text, { exact: true }).waitFor();
+      await receiptPaper(page, "R-00001").getByText(text, { exact: true }).waitFor();
     }
+  },
+
+  async "hears the printer make a receipt, unless it is turned off"({ page }) {
+    await page.addInitScript(() => {
+      window.played = [];
+      const { start } = AudioBufferSourceNode.prototype;
+      AudioBufferSourceNode.prototype.start = function (...when) {
+        window.played.push(this.buffer.duration);
+        return start.apply(this, when);
+      };
+    });
+    await signIn(page);
+    await setUpBusiness(page);
+    const sell = async (number) => {
+      await visit(page, "/receipts/new");
+      await fillLine(page, 1, "Pan bati", "2", "5");
+      await button(page, /^Make receipt/).click();
+      await page.getByRole("heading", { name: number, level: 1 }).waitFor();
+      // While it comes out there is a drawing of it as well, and then only the receipt.
+      for (const papers of [2, 1]) {
+        await page.waitForFunction(
+          (count) =>
+            [...document.querySelectorAll("text")].filter(({ textContent }) =>
+              textContent.startsWith("THANK YOU"),
+            ).length === count,
+          papers,
+        );
+      }
+      await receiptPaper(page, number).waitFor();
+      return page.evaluate(() => window.played);
+    };
+    const [seconds, ...more] = await sell("R-00001");
+    assert.ok(seconds > 1.5 && seconds < 4, `The printer was heard for ${seconds} seconds`);
+    assert.deepEqual(more, []);
+    await visit(page, "/settings?section=receipts");
+    const sound = page.getByRole("radiogroup", { name: "Sound of the printer" });
+    await sound.getByRole("radio", { name: "Off" }).click();
+    assert.deepEqual(await sell("R-00002"), []);
   },
 
   async "keeps products and services in one inventory, each with its code"({ page }) {

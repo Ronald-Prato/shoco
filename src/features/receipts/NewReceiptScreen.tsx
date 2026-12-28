@@ -34,6 +34,7 @@ import { CustomerField } from "./CustomerField";
 import { Desk } from "./Desk";
 import { Paper, PAPER_WIDTH } from "./Paper";
 import { PaperLine } from "./PaperLine";
+import { wakePrinter } from "./printerSound";
 import { useVoiceNote } from "./useVoiceNote";
 import { VoiceBar } from "./VoiceBar";
 
@@ -93,6 +94,7 @@ export function NewReceiptScreen() {
   const [submit, busy] = useTask(async () => {
     setAttempted(true);
     if (!valid) return focusFirstError();
+    wakePrinter();
     const { key, token, currency, method, clientId } = form;
     const id = await create({ key, token, currency, method, customer, clientId, lines });
     store.clear();

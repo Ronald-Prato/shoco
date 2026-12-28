@@ -6,6 +6,7 @@ import {
   type Ref,
   use,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -19,19 +20,22 @@ import {
   type ViewStyle,
 } from "react-native";
 import Animated, {
+  cancelAnimation,
   cubicBezier,
+  type DerivedValue,
   Easing,
   FadeOut,
   LayoutAnimationConfig,
-  steps,
   useAnimatedProps,
   useAnimatedStyle,
+  useDerivedValue,
   useReducedMotion,
   useSharedValue,
   withDelay,
   withTiming,
 } from "react-native-reanimated";
 import { G, Path, type PathProps } from "react-native-svg";
+import { scheduleOnRN } from "react-native-worklets";
 import { resolve } from "./css";
 import { pathLength } from "./pathLength";
 import { themed, useValues } from "./scope.native";
@@ -367,16 +371,66 @@ function FadingGroup({
 
 export const motion = { path: DrawnPath, g: FadingGroup };
 
-/** Slides out of the slot of the printer, a little at a time. */
-export const printing = {
-  animationName: {
-    from: { transform: [{ translateY: "-100%" }] },
-    to: { transform: [{ translateY: "0%" }] },
-  },
-  animationDuration: 900,
-  animationTimingFunction: steps(14, "end"),
-  animationFillMode: "both",
-} as object;
+export const useStill = useReducedMotion;
+
+/** Where something is, compared with its own place: pixels, times its size and radians. */
+export type Pose = {
+  opacity?: number;
+  x?: number;
+  y?: number;
+  scaleX?: number;
+  scaleY?: number;
+  turn?: number;
+};
+/** One movement of many parts. Each FrameView takes its own from the same frame. */
+export type Frames<Frame> = DerivedValue<Frame>;
+
+/** Runs a movement that is worked out for every moment, once, from when it is `running`. */
+export function useFrames<Frame>(
+  frameAt: (seconds: number) => Frame,
+  { seconds, running, onEnd }: { seconds: number; running: boolean; onEnd: () => void },
+): Frames<Frame> {
+  const time = useSharedValue(0);
+  const end = useEffectEvent(onEnd);
+  useEffect(() => {
+    if (!running) return;
+    const over = () => end();
+    time.set(
+      withTiming(seconds, { duration: seconds * 1000, easing: Easing.linear }, (finished) => {
+        if (finished) scheduleOnRN(over);
+      }),
+    );
+    return () => cancelAnimation(time);
+  }, [time, running, seconds]);
+  return useDerivedValue(() => frameAt(time.get()), [frameAt]);
+}
+
+/** A View that a movement places, frame by frame, without drawing the page again. */
+export function FrameView<Frame>({
+  frames,
+  pose,
+  style,
+  ...props
+}: Omit<ViewProps, "style"> & {
+  style?: StyleProp<ViewStyle>;
+  frames: Frames<Frame>;
+  pose: (frame: Frame) => Pose;
+}) {
+  const placed = useAnimatedStyle(() => {
+    const { opacity, x = 0, y = 0, scaleX = 1, scaleY = 1, turn = 0 } = pose(frames.get());
+    return {
+      opacity: opacity ?? 1,
+      transform: [
+        { translateX: x },
+        { translateY: y },
+        { rotate: `${turn}rad` },
+        { scaleX },
+        { scaleY },
+      ],
+    };
+  }, [frames, pose]);
+  return <Animated.View {...props} style={[themed(style, useValues()), placed]} />;
+}
 
 const styles = StyleSheet.create({
   opening: { overflow: "hidden" },

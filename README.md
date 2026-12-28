@@ -48,6 +48,15 @@ backend and the production build at http://localhost:4173, with a test sign-in.
 `E2E_PORT` and `E2E_CONVEX_PORT` move it to other ports. Its OpenAI and its Jev are not real:
 they say what the tests tell them to (`e2e/openai.mjs`).
 
+## The printer
+
+A new receipt comes out of a printer, and it is heard. `src/features/receipts/printRun.ts` plans it
+from what is written on the receipt: one push of the motor for each row. The paper
+(`PrintedPaper.tsx`) and the sound (`printTrack.ts`) follow that plan, so they fit receipts of any
+length. The pieces of the sound are made, not recorded: `python scripts/build-sounds.py`. It is
+turned off in Settings > Receipts, and people who ask their device for less motion get the receipt
+at once, in silence.
+
 ## The app for Android
 
 ```sh

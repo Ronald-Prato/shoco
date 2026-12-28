@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import { LIMITS } from "@shared/limits";
@@ -9,6 +10,7 @@ import { Segmented } from "@/ui/Choice";
 import { TextField } from "@/ui/Field";
 import { Text } from "@/ui/Text";
 import { space } from "@/ui/theme";
+import { hearPrinter, printerIsHeard } from "@/features/receipts/printerSetting";
 import { SaveBar } from "./SaveBar";
 import { useSettingsForm } from "./useSettingsForm";
 
@@ -56,6 +58,7 @@ export function ReceiptSettings() {
         error={footerError}
         maxLength={LIMITS.footer}
       />
+      <PrinterSound />
       <SaveBar
         form={form}
         names={{
@@ -65,6 +68,32 @@ export function ReceiptSettings() {
         }}
         blocked={footerError !== undefined}
       />
+    </View>
+  );
+}
+
+/** It is saved on this device at once, unlike the rest of the settings. */
+function PrinterSound() {
+  const { t } = useI18n();
+  const s = t.settings;
+  const [heard, setHeard] = useState(printerIsHeard);
+  return (
+    <View style={{ gap: space.sm }}>
+      <Segmented
+        label={s.printerSound}
+        value={heard ? "on" : "off"}
+        onChange={(value) => {
+          hearPrinter(value === "on");
+          setHeard(value === "on");
+        }}
+        options={[
+          { value: "on", label: s.printerSounds.on },
+          { value: "off", label: s.printerSounds.off },
+        ]}
+      />
+      <Text variant="small" tone="muted">
+        {s.printerSoundHint}
+      </Text>
     </View>
   );
 }

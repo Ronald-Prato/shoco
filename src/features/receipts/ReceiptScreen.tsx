@@ -128,6 +128,7 @@ function Receipt({ receipt }: { receipt: Detail }) {
           document={document}
           label={t.invoice.previewLabel(number)}
           printing={Boolean(fresh)}
+          sound
         />
       </Desk>
       {voiding ? <VoidDialog receipt={receipt} onClose={() => setVoiding(false)} /> : null}
