@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: space.md },
   name: { flex: 1, minWidth: 0 },
   amount: { fontVariant: ["tabular-nums"] },
-  track: { flex: 1, height: 8, borderRadius: radius.pill, backgroundColor: color.mist },
+  track: { flex: 1, height: 8, borderRadius: radius.pill, backgroundColor: color.canvas },
   bar: { height: 8, minWidth: 8, borderRadius: radius.pill, backgroundColor: color.chartBlue },
   quantity: { minWidth: 72 },
   customer: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 58 },

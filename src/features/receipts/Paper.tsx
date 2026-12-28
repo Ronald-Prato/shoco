@@ -23,6 +23,6 @@ export function Paper({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  paper: { filter: "drop-shadow(0 6px 14px rgba(19, 33, 30, 0.14))" as never },
+  paper: { filter: "drop-shadow(0 6px 14px rgba(11, 27, 47, 0.14))" as never },
   sheet: { backgroundColor: color.surface },
 });

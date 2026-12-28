@@ -12,10 +12,10 @@ type Look = { background: string; hover: string; border: string; text: string };
 const LOOKS: Record<Kind, Look> = {
   /** For making something new, always at hand, and for the main action on a dark surface. */
   brand: { background: color.sun, hover: color.sunHover, border: color.sun, text: color.onSun },
-  primary: { background: color.ink, hover: color.inkHover, border: color.ink, text: color.surface },
+  primary: { background: color.ink, hover: color.inkHover, border: color.ink, text: color.onInk },
   secondary: {
     background: color.surface,
-    hover: color.canvas,
+    hover: color.tint,
     border: color.lineStrong,
     text: color.ink,
   },
@@ -24,7 +24,7 @@ const LOOKS: Record<Kind, Look> = {
     background: color.danger,
     hover: color.dangerHover,
     border: color.danger,
-    text: color.surface,
+    text: color.onInk,
   },
 };
 
@@ -116,33 +116,40 @@ export function Button({
 
 type IconButtonProps = Pick<PressableProps, "onPress" | "disabled"> & {
   icon: IconName;
+  href?: Href;
   /** Read by screen readers and shown as a tooltip. */
   label: string;
   tint?: string;
   expanded?: boolean;
-  /** On a dark surface. */
-  dark?: boolean;
+  /** With a round surface of its own, where nothing else holds it. The sun is for making something. */
+  framed?: boolean | "sun";
 };
 
 export function IconButton({
   icon,
   label,
+  href,
   onPress,
   disabled,
-  tint = color.muted,
+  framed = false,
+  tint = framed === "sun" ? color.onSun : framed ? color.ink : color.muted,
   expanded,
-  dark = false,
 }: IconButtonProps) {
-  return (
+  const button = (
     <Pressable
       {...press("icon")}
-      role="button"
+      role={href ? "link" : "button"}
       aria-label={label}
       aria-expanded={expanded}
       disabled={disabled}
       onPress={onPress}
       {...{ title: label }}
-      style={[styles.iconButton, disabled && styles.disabled]}
+      style={StyleSheet.flatten([
+        styles.iconButton,
+        framed && styles.framed,
+        framed === "sun" && styles.sun,
+        disabled && styles.disabled,
+      ])}
     >
       {(state: WebState) => (
         <>
@@ -150,7 +157,7 @@ export function IconButton({
             style={[
               styles.hover,
               styles.iconHover,
-              { backgroundColor: dark ? color.panelHover : color.sunken },
+              { backgroundColor: framed === "sun" ? color.sunHover : color.sunken },
               state.hovered && styles.hovered,
             ]}
           />
@@ -158,6 +165,13 @@ export function IconButton({
         </>
       )}
     </Pressable>
+  );
+  return href ? (
+    <Link href={href} asChild>
+      {button}
+    </Link>
+  ) : (
+    button
   );
 }
 
@@ -168,22 +182,24 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: space.sm,
-    paddingHorizontal: space.lg + 2,
-    borderRadius: radius.md,
+    paddingHorizontal: space.xl - 4,
+    borderRadius: radius.pill,
     borderWidth: 1,
     overflow: "hidden",
   },
-  small: { minHeight: 36, paddingHorizontal: space.md },
+  small: { minHeight: 38, paddingHorizontal: space.lg - 2 },
   stretch: { alignSelf: "stretch" },
   hover: { position: "absolute", inset: 0, opacity: 0, ...fade },
   hovered: { opacity: 1 },
-  iconHover: { borderRadius: radius.md },
+  iconHover: { borderRadius: radius.pill },
   disabled: { opacity: 0.5 },
   iconButton: {
     width: 40,
     height: 40,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     alignItems: "center",
     justifyContent: "center",
   },
+  framed: { backgroundColor: color.surface },
+  sun: { backgroundColor: color.sun },
 });

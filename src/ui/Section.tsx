@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
+import { Card } from "./Card";
 import { StyleSheet, View } from "./primitives";
 import { Text } from "./Text";
 import { space } from "./theme";
 
-/** A titled group of related controls. */
+/** A card with related controls, and a title. */
 export function Section({
   title,
   text,
@@ -14,7 +15,7 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <View style={styles.section}>
+    <Card>
       <View style={styles.head}>
         <Text variant="heading" level={2}>
           {title}
@@ -22,7 +23,7 @@ export function Section({
         {text ? <Text tone="muted">{text}</Text> : null}
       </View>
       {children}
-    </View>
+    </Card>
   );
 }
 
@@ -39,7 +40,6 @@ export function Column({ children, basis = 200 }: { children: ReactNode; basis?:
 }
 
 const styles = StyleSheet.create({
-  section: { gap: space.lg },
   head: { gap: space.xs },
   row: { flexDirection: "row", flexWrap: "wrap", gap: space.lg },
 });

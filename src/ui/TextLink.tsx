@@ -19,7 +19,7 @@ export function TextLink({
       target={newTab ? "_blank" : undefined}
       style={[
         small ? type.label : type.strong,
-        { color: color.sea, textDecorationLine: "underline" },
+        { color: color.accent, textDecorationLine: "underline" },
       ]}
     >
       {children}

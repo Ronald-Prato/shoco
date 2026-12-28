@@ -19,16 +19,18 @@ import { newKey } from "@/lib/key";
 import { useLeaveGuard } from "@/lib/leaveGuard";
 import { useMutation, useRequireConnection } from "@/lib/online";
 import { Button, IconButton } from "@/ui/Button";
-import { Segmented } from "@/ui/Choice";
+import { Tabs } from "@/ui/Choice";
+import { useCollapse } from "@/ui/collapse";
 import { ConfirmDialog } from "@/ui/Dialog";
-import { Loading, Notice } from "@/ui/Feedback";
+import { Notice } from "@/ui/Feedback";
+import { BAR, Head } from "@/ui/Head";
 import { LeaveDialog } from "@/ui/LeaveDialog";
-import { PageTitle } from "@/ui/Page";
+import { Dock, LoadingPage, PageTitle } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { focusOn } from "@/ui/focus";
 import { color, SAFE_TOP, space } from "@/ui/theme";
+import { CARD_INSET } from "@/ui/Card";
 import { useToast } from "@/ui/Toast";
-import { TopBar } from "@/ui/TopBar";
 import { EditorFields } from "./EditorFields";
 import {
   type EditorForm,
@@ -84,7 +86,7 @@ function DraftLoader({ draftKey, clientId }: { draftKey: string; clientId?: Id<"
   const unsent = useMemo(() => unsentStore(company._id, draftKey), [company._id, draftKey]);
   const creditOf = start?.form.creditOf;
   const credited = useQuery(api.invoices.credited, creditOf ? { id: creditOf } : "skip");
-  if (saved === undefined || (creditOf && !credited)) return <Loading fill />;
+  if (saved === undefined || (creditOf && !credited)) return <LoadingPage />;
   const open = () => {
     const form = saved
       ? formFromDraft(saved.input, locale)
@@ -139,6 +141,8 @@ function Editor(props: EditorProps) {
   const { draftKey, company, start, remote, credited, unsent, onReopen } = props;
   const { t, locale } = useI18n();
   const e = t.editor;
+  // It stays as it is: the form and the preview scroll on their own.
+  const { collapse } = useCollapse(BAR);
   const router = useRouter();
   const { width } = useWindowDimensions();
   const wide = useWide();
@@ -297,17 +301,22 @@ function Editor(props: EditorProps) {
       onPress={review}
     />
   );
-  const formWidth = Math.min(FORM_WIDTH, wide ? width / 2 - space.xxl * 2 : width - space.lg * 2);
+  const formWidth =
+    Math.min(FORM_WIDTH, wide ? width / 2 - space.xxl * 2 : width - space.lg * 2) - 2 * CARD_INSET;
   const showForm = wide || tab === "details";
   const showPreview = wide || tab === "preview";
   return (
     <View style={styles.screen}>
       <PageTitle>{title}</PageTitle>
-      <TopBar
+      <Head
+        compact
+        width="all"
+        collapse={collapse}
         title={title}
-        onBack={() =>
-          guard.ask(() => (router.canGoBack() ? router.back() : router.replace("/invoices")))
-        }
+        back={{
+          onPress: () =>
+            guard.ask(() => (router.canGoBack() ? router.back() : router.replace("/invoices"))),
+        }}
         status={
           <SaveStatus
             state={autosave.state}
@@ -315,12 +324,32 @@ function Editor(props: EditorProps) {
             onRetry={() => void autosave.retry()}
           />
         }
+        actions={
+          <>
+            {autosave.deletable ? (
+              <IconButton
+                framed
+                icon="trash-2"
+                label={e.delete}
+                onPress={() => setConfirmingDelete(true)}
+              />
+            ) : null}
+            {wide ? issueButton : null}
+          </>
+        }
       >
-        {autosave.deletable ? (
-          <IconButton icon="trash-2" label={e.delete} onPress={() => setConfirmingDelete(true)} />
-        ) : null}
-        {wide ? issueButton : null}
-      </TopBar>
+        {wide ? null : (
+          <Tabs
+            label={e.preview}
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: "details", label: e.details },
+              { value: "preview", label: e.preview },
+            ]}
+          />
+        )}
+      </Head>
       {autosave.state === "conflict" ? (
         <View style={styles.conflict}>
           <Notice tone="warning">
@@ -342,20 +371,6 @@ function Editor(props: EditorProps) {
           </Notice>
         </View>
       ) : null}
-      {wide ? null : (
-        <View style={styles.tabs}>
-          <Segmented
-            label={e.preview}
-            hideLabel
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: "details", label: e.details },
-              { value: "preview", label: e.preview },
-            ]}
-          />
-        </View>
-      )}
       <View style={styles.panes}>
         {/* Only hidden behind the preview, so it keeps its place and what is open in it. */}
         <ScrollView
@@ -383,7 +398,7 @@ function Editor(props: EditorProps) {
         </ScrollView>
         {showPreview ? (
           <ScrollView
-            style={[styles.pane, styles.previewPane]}
+            style={styles.pane}
             contentContainerStyle={wide ? styles.previewWide : styles.previewNarrow}
           >
             <ReadablePreview document={document} logo={company.logo} label={e.preview} />
@@ -391,12 +406,14 @@ function Editor(props: EditorProps) {
         ) : null}
       </View>
       {wide ? null : (
-        <View style={styles.bottom}>
-          <Text variant="heading" style={styles.flex}>
-            {formatMoney(document.totals.totalCents, document.currency, locale)}
-          </Text>
-          {issueButton}
-        </View>
+        <Dock>
+          <View style={styles.bottom}>
+            <Text variant="heading" style={styles.flex}>
+              {formatMoney(document.totals.totalCents, document.currency, locale)}
+            </Text>
+            {issueButton}
+          </View>
+        </Dock>
       )}
       <LeaveDialog guard={guard} />
       <ConfirmDialog
@@ -474,33 +491,26 @@ function SaveStatus({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  screen: { flex: 1, paddingTop: SAFE_TOP as never, backgroundColor: color.surface },
-  conflict: { padding: space.md, borderBottomWidth: 1, borderBottomColor: color.line },
+  screen: { flex: 1, paddingTop: SAFE_TOP as never, backgroundColor: color.night },
+  conflict: { padding: space.lg, paddingTop: space.xl, backgroundColor: color.canvas },
   choices: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   failed: { flexDirection: "row", alignItems: "center" },
-  tabs: { alignItems: "center", padding: space.sm },
-  panes: { flex: 1, flexDirection: "row" },
+  panes: { flex: 1, flexDirection: "row", backgroundColor: color.canvas },
   pane: { flex: 1 },
   hidden: { display: "none" },
-  previewPane: { backgroundColor: color.canvas },
   formWide: { padding: space.xxl, paddingBottom: 96 },
-  formNarrow: { padding: space.lg, paddingBottom: space.xxxl },
-  form: { width: "100%", maxWidth: FORM_WIDTH, alignSelf: "center", gap: space.xxl },
+  formNarrow: { padding: space.lg, paddingTop: space.xl, paddingBottom: space.xxxl },
+  form: { width: "100%", maxWidth: FORM_WIDTH, alignSelf: "center", gap: space.lg },
   previewWide: {
     padding: space.xxl,
     width: "100%",
     maxWidth: 760,
     alignSelf: "center",
   },
-  previewNarrow: { padding: space.md },
+  previewNarrow: { padding: space.lg, paddingTop: space.xl },
   bottom: {
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
-    padding: space.md,
-    paddingHorizontal: space.lg,
-    borderTopWidth: 1,
-    borderTopColor: color.line,
-    backgroundColor: color.surface,
   },
 });

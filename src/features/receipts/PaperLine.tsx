@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
     outlineStyle: "none" as never,
     ...fade,
   },
-  focused: { borderStyle: "solid", borderColor: color.sea, backgroundColor: color.seaSoft },
+  focused: { borderStyle: "solid", borderColor: color.accent, backgroundColor: color.accentSoft },
   invalid: { borderStyle: "solid", borderColor: color.danger, backgroundColor: color.dangerSoft },
   description: { flex: 1 },
   quantity: { width: 58, textAlign: "center" },

@@ -1,3 +1,4 @@
+import { Card } from "@/ui/Card";
 import { View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import { useCompany } from "@/features/company/CompanyContext";
@@ -24,7 +25,7 @@ export function TaxSettings() {
     await update({ before: settings(before), after: settings(after), from: after.from });
   });
   return (
-    <View style={{ maxWidth: 640, gap: space.xl }}>
+    <Card style={{ maxWidth: 720, gap: space.xl }}>
       <View style={{ gap: space.sm }}>
         <Segmented
           label={s.regime}
@@ -77,6 +78,6 @@ export function TaxSettings() {
           from: { label: s.taxFrom },
         }}
       />
-    </View>
+    </Card>
   );
 }

@@ -153,9 +153,9 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 480,
     maxHeight: "92%",
-    borderRadius: radius.lg,
+    borderRadius: radius.xl,
     backgroundColor: color.raised,
-    boxShadow: "0 24px 64px rgba(19, 33, 30, 0.24)",
+    boxShadow: "0 24px 64px rgba(11, 27, 47, 0.28)",
   },
   header: {
     flexDirection: "row",

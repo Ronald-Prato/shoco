@@ -52,7 +52,7 @@ export type {
 } from "react-native";
 
 /** What the web reads from `data-*` attributes. */
-type DataSet = { dataSet?: { theme?: "light"; press?: keyof typeof GIVES } };
+type DataSet = { dataSet?: { theme?: "light" | "night"; press?: keyof typeof GIVES } };
 
 const tinted = (tint: unknown, values: Values) =>
   (typeof tint === "string" ? resolve(tint, values) : tint) as string | undefined;
@@ -64,8 +64,8 @@ export function View({
   ...props
 }: ViewProps & DataSet & { ref?: Ref<HostInstance> }) {
   const scope = use(ScopeContext);
-  const light = dataSet?.theme === "light";
-  const own = themed(style, light ? scope.light : scope.values);
+  const theme = dataSet?.theme;
+  const own = themed(style, theme ? scope[theme] : scope.values);
   const flat = StyleSheet.flatten(own) as Record<string, unknown> | undefined;
   const moves = flat && ("animationName" in flat || "transitionProperty" in flat);
   const view = moves ? (
@@ -73,13 +73,13 @@ export function View({
   ) : (
     <NativeView ref={ref} {...props} style={own} />
   );
-  return light ? <Light>{view}</Light> : view;
+  return theme ? <Ground name={theme}>{view}</Ground> : view;
 }
 
-/** What is in here keeps the light colours. */
-function Light({ children }: { children: ReactNode }) {
-  const { light } = use(ScopeContext);
-  const scope = useMemo(() => ({ values: light, light }), [light]);
+/** What is in here takes the colours that fit there. */
+function Ground({ name, children }: { name: "light" | "night" | "page"; children: ReactNode }) {
+  const around = use(ScopeContext);
+  const scope = useMemo(() => ({ ...around, values: around[name] }), [around, name]);
   return <ScopeContext value={scope}>{children}</ScopeContext>;
 }
 
@@ -174,8 +174,8 @@ export function TextInput({
       }}
       {...props}
       placeholderTextColor={tinted(placeholderTextColor, values)}
-      cursorColor={tinted("var(--sea)", values)}
-      selectionColor={tinted("var(--sea)", values)}
+      cursorColor={tinted("var(--accent)", values)}
+      selectionColor={tinted("var(--accent)", values)}
       style={[styles.input, themed(style, values)]}
     />
   );
@@ -194,11 +194,13 @@ export function Modal({ children, ...props }: ModalProps) {
       onShow={() => setOpen(true)}
     >
       <InFront value={open}>
-        <FieldLayer>
-          <KeyboardAvoidingView behavior="padding" style={styles.fill}>
-            {children}
-          </KeyboardAvoidingView>
-        </FieldLayer>
+        <Ground name="page">
+          <FieldLayer>
+            <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+              {children}
+            </KeyboardAvoidingView>
+          </FieldLayer>
+        </Ground>
       </InFront>
     </NativeModal>
   );

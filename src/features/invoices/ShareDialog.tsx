@@ -129,7 +129,7 @@ function Option({
   return (
     <ListRow onPress={ready ? onPress : undefined}>
       <View style={[styles.icon, !ready && styles.waiting]}>
-        <Icon name={icon} tint={color.sea} />
+        <Icon name={icon} tint={color.accent} />
       </View>
       <View style={[styles.text, !ready && styles.waiting]}>
         <Text variant="strong">{label}</Text>
@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: color.seaSoft,
+    backgroundColor: color.accentSoft,
   },
   text: { flex: 1, gap: space.xs / 2 },
   waiting: { opacity: 0.4 },

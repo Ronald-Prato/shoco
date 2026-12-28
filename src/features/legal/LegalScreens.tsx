@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, View } from "@/ui/primitives";
+import { StyleSheet, View } from "@/ui/primitives";
 import { formatDate } from "@shared/dates";
 import { LEGAL_REVIEWED, TERMS_VERSION } from "@shared/legal";
 import { LanguageSwitch } from "@/features/shell/LanguageSwitch";
@@ -7,11 +7,10 @@ import { saveFile } from "@/lib/browser";
 import { Button } from "@/ui/Button";
 import { Notice } from "@/ui/Feedback";
 import { Logo } from "@/ui/Logo";
-import { Rise } from "@/ui/motion";
-import { PageTitle } from "@/ui/Page";
+import { Page } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { TextLink } from "@/ui/TextLink";
-import { SAFE_TOP, space } from "@/ui/theme";
+import { space } from "@/ui/theme";
 import { privacyEn } from "./privacy.en";
 import { privacyEs } from "./privacy.es";
 import { privacyPap } from "./privacy.pap";
@@ -70,78 +69,61 @@ function LegalPage({
 }) {
   const { t, locale } = useI18n();
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.page}>
-      <PageTitle>{text.title}</PageTitle>
-      <View style={styles.top}>
-        <Logo />
-        <LanguageSwitch />
-      </View>
-      <Rise role="main" style={styles.main}>
-        <View style={styles.block}>
-          <Text variant="title" level={1}>
-            {text.title}
+    <Page
+      task
+      title={text.title}
+      text={t.legal.updated(formatDate(TERMS_VERSION, locale))}
+      brand={<Logo />}
+      actions={<LanguageSwitch />}
+      width={720}
+    >
+      {LEGAL_REVIEWED ? null : <Notice tone="warning">{t.legal.draftNotice}</Notice>}
+      <Text style={styles.reading}>{text.intro}</Text>
+      {text.sections.map((section) => (
+        <View key={section.title} style={styles.block}>
+          <Text variant="heading" level={2}>
+            {section.title}
           </Text>
-          <Text tone="muted">{t.legal.updated(formatDate(TERMS_VERSION, locale))}</Text>
+          {section.body.map((part, index) =>
+            typeof part === "string" ? (
+              <Text key={index} style={styles.reading}>
+                {part}
+              </Text>
+            ) : (
+              <View key={index} role="list" style={styles.list}>
+                {part.map((entry) => (
+                  <View key={entry} role="listitem" style={styles.bullet}>
+                    <Text style={styles.reading}>•</Text>
+                    <Text style={[styles.reading, styles.flex]}>{entry}</Text>
+                  </View>
+                ))}
+              </View>
+            ),
+          )}
         </View>
-        {LEGAL_REVIEWED ? null : <Notice tone="warning">{t.legal.draftNotice}</Notice>}
-        <Text style={styles.reading}>{text.intro}</Text>
-        {text.sections.map((section) => (
-          <View key={section.title} style={styles.block}>
-            <Text variant="heading" level={2}>
-              {section.title}
-            </Text>
-            {section.body.map((part, index) =>
-              typeof part === "string" ? (
-                <Text key={index} style={styles.reading}>
-                  {part}
-                </Text>
-              ) : (
-                <View key={index} role="list" style={styles.list}>
-                  {part.map((entry) => (
-                    <View key={entry} role="listitem" style={styles.bullet}>
-                      <Text style={styles.reading}>•</Text>
-                      <Text style={[styles.reading, styles.flex]}>{entry}</Text>
-                    </View>
-                  ))}
-                </View>
-              ),
-            )}
-          </View>
-        ))}
-        <View style={styles.footer}>
-          <Button
-            small
-            kind="secondary"
-            icon="download"
-            label={t.legal.save}
-            onPress={() =>
-              saveFile(
-                new Blob([asPlainText(text, locale, t)], { type: "text/plain;charset=utf-8" }),
-                `shoco-${name}-${TERMS_VERSION}-${locale}.txt`,
-              )
-            }
-          />
-          <TextLink href={other.href}>{other.label}</TextLink>
-          <TextLink href="/">{t.common.goHome}</TextLink>
-        </View>
-      </Rise>
-    </ScrollView>
+      ))}
+      <View style={styles.footer}>
+        <Button
+          small
+          kind="secondary"
+          icon="download"
+          label={t.legal.save}
+          onPress={() =>
+            saveFile(
+              new Blob([asPlainText(text, locale, t)], { type: "text/plain;charset=utf-8" }),
+              `shoco-${name}-${TERMS_VERSION}-${locale}.txt`,
+            )
+          }
+        />
+        <TextLink href={other.href}>{other.label}</TextLink>
+        <TextLink href="/">{t.common.goHome}</TextLink>
+      </View>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  scroll: { flex: 1, paddingTop: SAFE_TOP as never },
-  page: { padding: space.xl, paddingBottom: 80, gap: space.xxl },
-  top: {
-    width: "100%",
-    maxWidth: 720,
-    alignSelf: "center",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  main: { width: "100%", maxWidth: 720, alignSelf: "center", gap: space.xxl },
   block: { gap: space.md },
   reading: { fontSize: 16, lineHeight: 26 },
   list: { gap: space.sm },

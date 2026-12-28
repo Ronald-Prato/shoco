@@ -11,6 +11,7 @@ import { useI18n } from "@/i18n";
 import { openLink, saveFile } from "@/lib/browser";
 import { useTask, useToday, useWide } from "@/lib/hooks";
 import { pagesOf } from "@/lib/pages";
+import { Card } from "@/ui/Card";
 import { Button, IconButton } from "@/ui/Button";
 import { EmptyState, Loading, Notice } from "@/ui/Feedback";
 import { Headline } from "@/ui/Headline";
@@ -19,7 +20,7 @@ import { LoadMore, PAGE_SIZE } from "@/ui/LoadMore";
 import { Page } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { TextLink } from "@/ui/TextLink";
-import { color, radius, space } from "@/ui/theme";
+import { space } from "@/ui/theme";
 
 /** The online portal of the tax office, where returns are filed and paid. */
 const BOI = "https://www.impuesto.aw/boi-diensten";
@@ -77,6 +78,7 @@ export function TaxesScreen() {
       actions={
         <View style={styles.switcher}>
           <IconButton
+            framed
             icon="chevron-left"
             label={t.taxes.previous}
             onPress={() => show(addMonths(month, -1))}
@@ -87,6 +89,7 @@ export function TaxesScreen() {
             </Text>
           </View>
           <IconButton
+            framed
             icon="chevron-right"
             label={t.taxes.next}
             disabled={month >= current}
@@ -188,7 +191,7 @@ function Due({ report }: { report: Report }) {
   const { tax, rates } = report;
   return (
     <View style={wide ? styles.columns : styles.stack}>
-      <View style={[styles.due, wide && styles.flex]}>
+      <Card style={[styles.due, wide && styles.flex]}>
         {tax && rates ? (
           <>
             <View>
@@ -220,8 +223,8 @@ function Due({ report }: { report: Report }) {
           onPress={() => openLink(BOI)}
           stretch
         />
-      </View>
-      <View style={[styles.stack, wide && styles.flex]}>
+      </Card>
+      <Card style={wide && styles.flex}>
         <View style={styles.parts}>
           <View style={styles.part}>
             <Text variant="strong">{t.taxes.turnover}</Text>
@@ -251,7 +254,7 @@ function Due({ report }: { report: Report }) {
         <Text variant="small" tone="muted">
           {t.taxes.disclaimer}
         </Text>
-      </View>
+      </Card>
     </View>
   );
 }
@@ -264,9 +267,6 @@ const styles = StyleSheet.create({
   stack: { gap: space.xl },
   due: {
     gap: space.xl,
-    padding: space.xl,
-    borderRadius: radius.lg,
-    backgroundColor: color.seaSoft,
   },
   parts: { gap: space.sm },
   part: { flexDirection: "row", justifyContent: "space-between", gap: space.lg },

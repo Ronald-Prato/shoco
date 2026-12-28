@@ -155,7 +155,7 @@ export const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     ...fade,
   },
-  focused: { borderColor: color.sea, boxShadow: `0 0 0 3px ${color.seaSoft}` },
+  focused: { borderColor: color.accent, boxShadow: `0 0 0 3px ${color.accentSoft}` },
   invalid: { borderColor: color.danger },
   input: {
     flex: 1,

@@ -1,8 +1,7 @@
 import type { FunctionReturnType } from "convex/server";
 import { type Href, Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { type ComponentProps, useState } from "react";
-import { ScrollView, StyleSheet, View } from "@/ui/primitives";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { StyleSheet, View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import { TERMS_VERSION } from "@shared/legal";
 import {
@@ -16,14 +15,15 @@ import { LanguageSwitch } from "@/features/shell/LanguageSwitch";
 import { type Dictionary, useI18n } from "@/i18n";
 import { focusFirstError } from "@/lib/fields";
 import { useTask, useWide } from "@/lib/hooks";
+import { Card } from "@/ui/Card";
 import { Button } from "@/ui/Button";
 import { Checkbox } from "@/ui/Choice";
 import { Logo } from "@/ui/Logo";
-import { MotionView, Rise } from "@/ui/motion";
-import { PageTitle } from "@/ui/Page";
+import { MotionView } from "@/ui/motion";
+import { Page, PageDock } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { TextLink } from "@/ui/TextLink";
-import { color, radius, SAFE_TOP, space } from "@/ui/theme";
+import { color, radius, space } from "@/ui/theme";
 import { SignOutButton } from "@/features/session/SignOutButton";
 import { useMutation } from "@/lib/online";
 import { useAnswers } from "./Answers";
@@ -53,67 +53,54 @@ function Frame({
   children: React.ReactNode;
 }) {
   const { t } = useI18n();
-  const insets = useSafeAreaInsets();
   const wide = useWide();
   return (
-    <View style={styles.screen}>
-      <ScrollView style={styles.flex} contentContainerStyle={styles.page}>
-        <PageTitle>{title}</PageTitle>
-        <View style={styles.top}>
-          <Logo />
-          <View style={styles.topActions}>
-            <LanguageSwitch />
-            <SignOutButton />
-          </View>
-        </View>
-        <View role="main" style={styles.main}>
-          <View style={styles.heading}>
-            {step ? (
-              <View style={styles.progress}>
-                <View aria-hidden style={styles.bars}>
-                  {Array.from({ length: STEPS }, (_, index) => (
-                    <View key={index} style={styles.bar}>
-                      {index < step ? (
-                        <MotionView
-                          // The ones before were there already.
-                          initial={index === step - 1 ? { width: "0%" } : false}
-                          animate={{ width: "100%" }}
-                          style={styles.barDone}
-                        />
-                      ) : null}
-                    </View>
-                  ))}
+    <Page
+      task
+      title={title}
+      text={text}
+      brand={<Logo />}
+      actions={
+        <>
+          <LanguageSwitch />
+          <SignOutButton />
+        </>
+      }
+      head={
+        step ? (
+          <View style={styles.progress}>
+            <View aria-hidden style={styles.bars}>
+              {Array.from({ length: STEPS }, (_, index) => (
+                <View key={index} style={styles.bar}>
+                  {index < step ? (
+                    <MotionView
+                      // The ones before were there already.
+                      initial={index === step - 1 ? { width: "0%" } : false}
+                      animate={{ width: "100%" }}
+                      style={styles.barDone}
+                    />
+                  ) : null}
                 </View>
-                <Text variant="label" tone="sea">
-                  {t.welcome.step(step, STEPS)}
-                </Text>
-              </View>
-            ) : null}
-            <Rise style={styles.heading}>
-              <Text variant="title" level={1}>
-                {title}
-              </Text>
-              <Text tone="muted">{text}</Text>
-            </Rise>
+              ))}
+            </View>
+            <Text variant="label" tone="muted">
+              {t.welcome.step(step, STEPS)}
+            </Text>
           </View>
-          <Rise order={1} style={[styles.stack, wide && styles.form]}>
-            {children}
-            {wide ? <View style={styles.actions}>{actions}</View> : null}
-          </Rise>
-        </View>
-      </ScrollView>
+        ) : null
+      }
+      width={720}
+    >
+      <Card style={styles.form}>
+        {children}
+        {wide ? <View style={styles.actions}>{actions}</View> : null}
+      </Card>
       {wide ? null : (
-        <View
-          style={[
-            styles.actions,
-            styles.footer,
-            { paddingBottom: Math.max(space.md, insets.bottom) },
-          ]}
-        >
-          {actions}
-        </View>
+        <PageDock>
+          <View style={styles.actions}>{actions}</View>
+        </PageDock>
       )}
-    </View>
+    </Page>
   );
 }
 
@@ -122,7 +109,7 @@ function Forward(props: ComponentProps<typeof Button>) {
   const wide = useWide();
   return (
     <View style={wide ? styles.forward : styles.flex}>
-      <Button {...props} />
+      <Button kind="brand" {...props} />
     </View>
   );
 }
@@ -276,27 +263,13 @@ function NewTerms() {
 }
 
 const styles = StyleSheet.create({
-  page: { padding: space.xl, gap: space.xxl, width: "100%", maxWidth: 1120, alignSelf: "center" },
-  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  topActions: { flexDirection: "row", alignItems: "center" },
-  main: { gap: space.xxl },
-  heading: { gap: space.xs },
-  progress: { gap: space.sm, maxWidth: 320, marginBottom: space.md },
+  progress: { gap: space.sm, maxWidth: 320 },
   bars: { flexDirection: "row", gap: space.xs },
   bar: { flex: 1, height: 4, borderRadius: radius.pill, backgroundColor: color.sunken },
-  barDone: { height: 4, borderRadius: radius.pill, backgroundColor: color.sea },
-  form: { maxWidth: 640 },
+  barDone: { height: 4, borderRadius: radius.pill, backgroundColor: color.sun },
+  form: { gap: space.xl },
   accept: { gap: space.sm },
-  footer: {
-    paddingTop: space.md,
-    paddingHorizontal: space.xl,
-    borderTopWidth: 1,
-    borderTopColor: color.line,
-    backgroundColor: color.surface,
-  },
   actions: { flexDirection: "row", gap: space.sm },
   forward: { minWidth: 160 },
-  stack: { gap: space.xxl },
   flex: { flex: 1 },
-  screen: { flex: 1, paddingTop: SAFE_TOP as never },
 });

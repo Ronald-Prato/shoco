@@ -104,6 +104,35 @@ keep a copy of it.
 | `src/i18n/`     | English, Spanish and Papiamento texts. The compiler checks none is missing    |
 | `e2e/`          | Local stack and journeys                                                      |
 
+## The design system
+
+Every screen has the same frame, `Page` (`src/ui/Page.tsx`): the **night** at the top, with the
+title, the main action and what matters most, and a **sheet** under it, joined by one curve. While
+the page is read down, the night folds into a bar of 60 points and the title gets smaller
+(`Head.tsx`, `collapse.tsx`). A page that is one task (`task`) has the night at the bottom too, with
+its button (`PageDock`). Only the dashboard has a night of its own.
+
+A colour has one job, and screens use its name in `theme.ts`, never a value:
+
+| Colour           | What it is for                                            |
+| ---------------- | --------------------------------------------------------- |
+| `night`          | The frame: where you are and what you can do              |
+| `canvas`         | The sheet                                                 |
+| `surface`        | Cards, fields and lists on the sheet                      |
+| `tint`           | A quiet fill on a card, such as the row under the pointer |
+| `sun`            | The one main action of a page. Soft, what needs attention |
+| `ink`            | Text, and the main action inside a card                   |
+| `accent`         | Links, the focus, what is chosen, and what is on its way  |
+| `good`, `danger` | Done, and wrong or destructive. Never for decoration      |
+
+- What is put on the night takes the colours that fit there by itself (`onNight`), so a button or a
+  field is the same component in both places. What is printed is always light (`alwaysLight`).
+- The values are in `colors.css` for browsers and in `palette.ts` for the phone. The tests compare
+  both and check that every text can be read on every surface, in both themes.
+- Buttons and tabs are pills, fields have a radius of 12, cards 20 and dialogs 24.
+- A group of fields or facts goes in a `Card` or a `Section`, a list in a `List`, and the sections
+  of a page in `Tabs` or `SectionLinks` on the night.
+
 ## Decisions worth knowing
 
 - **A short menu.** Receipts and invoices are two sections of one place, the sales, which opens on

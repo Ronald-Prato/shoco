@@ -4,7 +4,9 @@ import { SamplePreview } from "@/features/company/SamplePreview";
 import { type Design, designComplete, useDesign } from "@/features/company/useDesign";
 import { useI18n } from "@/i18n";
 import { useWide } from "@/lib/hooks";
-import { color, radius, space } from "@/ui/theme";
+import { Card } from "@/ui/Card";
+import { BAR } from "@/ui/Head";
+import { space } from "@/ui/theme";
 import { SaveBar } from "./SaveBar";
 import { useSettingsForm } from "./useSettingsForm";
 
@@ -25,7 +27,7 @@ export function DesignSettings() {
   const design = nested(form.value);
   return (
     <View style={wide ? styles.columns : styles.stack}>
-      <View style={wide && styles.sidebar}>
+      <Card style={wide && styles.sidebar}>
         <DesignEditor value={design} onChange={(next) => form.setValue(flat(next))} />
         <SaveBar
           form={form}
@@ -41,8 +43,8 @@ export function DesignSettings() {
           }}
           blocked={!designComplete(design)}
         />
-      </View>
-      <View style={[styles.preview, wide && styles.flex]}>
+      </Card>
+      <View style={wide && styles.flex}>
         <SamplePreview design={design} />
       </View>
     </View>
@@ -56,13 +58,8 @@ const styles = StyleSheet.create({
   sidebar: {
     // Stays in sight while the document scrolls.
     position: "sticky" as never,
-    top: space.xl,
+    top: BAR + space.xl,
     width: 340,
-    padding: space.xl,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: color.line,
   },
-  stack: { gap: space.xxl },
-  preview: { padding: space.lg, borderRadius: radius.lg, backgroundColor: color.canvas },
+  stack: { gap: space.xl },
 });

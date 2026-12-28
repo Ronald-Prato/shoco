@@ -25,7 +25,7 @@ export function AccountSettings() {
   const me = useQuery(api.users.me);
   const [deleting, setDeleting] = useState(false);
   return (
-    <View style={{ maxWidth: 640, gap: space.xxxl }}>
+    <View style={{ maxWidth: 720, gap: space.lg }}>
       <Section title={s.account} text={me?.email ?? undefined}>
         <View style={{ flexDirection: "row", flexWrap: "wrap", marginLeft: -space.md }}>
           <LanguageSwitch />

@@ -1,5 +1,5 @@
 import { StyleSheet, View } from "./primitives";
-import { color, radius } from "./theme";
+import { color, radius, shadow } from "./theme";
 
 /** Android only blurs what is behind at a cost, so here it is a solid one. */
 export function Glass() {
@@ -14,6 +14,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: color.line,
     backgroundColor: color.raised,
-    boxShadow: "0 2px 6px rgba(19, 33, 30, 0.10), 0 12px 32px rgba(19, 33, 30, 0.18)",
+    boxShadow: shadow.floating,
   },
 });

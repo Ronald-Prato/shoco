@@ -15,11 +15,11 @@ export function Wave() {
       // A gap of a fraction of a pixel would show as a line.
       style={{ marginBottom: -1 }}
     >
-      <Path d={`${EDGE}V64H0Z`} fill={color.mist} />
+      <Path d={`${EDGE}V64H0Z`} fill={color.canvas} />
       <Path
         d={EDGE}
         fill="none"
-        stroke={color.mistEdge}
+        stroke={color.foldEdge}
         strokeWidth={3}
         vectorEffect="non-scaling-stroke"
       />

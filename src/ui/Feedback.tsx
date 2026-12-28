@@ -18,7 +18,7 @@ export function Loading({ fill = false }: { fill?: boolean }) {
       animate={{ opacity: 1 }}
       transition={{ delay: 0.2 }}
     >
-      <ActivityIndicator color={color.sea} />
+      <ActivityIndicator color={color.accent} />
     </MotionView>
   );
 }
@@ -37,7 +37,7 @@ export function EmptyState({
   return (
     <Rise style={styles.empty}>
       <View style={styles.emptyIcon}>
-        <Icon name={icon} size={22} tint={color.sea} />
+        <Icon name={icon} size={24} tint={color.accent} />
       </View>
       <Text variant="heading" align="center">
         {title}
@@ -54,7 +54,7 @@ export function EmptyState({
 
 type NoticeTone = "info" | "warning" | "danger";
 const NOTICE: Record<NoticeTone, { background: string; tint: string; icon: IconName }> = {
-  info: { background: color.canvas, tint: color.sea, icon: "info" },
+  info: { background: color.accentSoft, tint: color.accent, icon: "info" },
   warning: { background: color.sunSoft, tint: color.sunText, icon: "triangle-alert" },
   danger: { background: color.dangerSoft, tint: color.danger, icon: "circle-alert" },
 };
@@ -98,17 +98,17 @@ const styles = StyleSheet.create({
     gap: space.sm,
   },
   emptyIcon: {
-    width: 48,
-    height: 48,
+    width: 56,
+    height: 56,
     borderRadius: radius.pill,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: color.seaSoft,
+    backgroundColor: color.accentSoft,
     marginBottom: space.sm,
   },
   emptyText: { maxWidth: 400 },
   emptyAction: { marginTop: space.md },
-  notice: { flexDirection: "row", gap: space.md, padding: space.lg, borderRadius: radius.md },
+  notice: { flexDirection: "row", gap: space.md, padding: space.lg, borderRadius: radius.lg },
   noticeIcon: { paddingTop: 2 },
   noticeBody: { flex: 1, gap: space.xs },
 });

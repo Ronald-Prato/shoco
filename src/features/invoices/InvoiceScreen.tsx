@@ -15,15 +15,15 @@ import { saveFile } from "@/lib/browser";
 import { useTask, useToday, useWide } from "@/lib/hooks";
 import { newKey } from "@/lib/key";
 import { useMutation } from "@/lib/online";
-import { BackLink } from "@/ui/BackLink";
+import { Card } from "@/ui/Card";
 import { Button, IconButton } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/Dialog";
-import { Loading, Notice } from "@/ui/Feedback";
+import { Notice } from "@/ui/Feedback";
 import { Headline } from "@/ui/Headline";
 import { Icon } from "@/ui/Icon";
 import { LoadMore } from "@/ui/LoadMore";
 import { Menu, type MenuItem } from "@/ui/Menu";
-import { Page } from "@/ui/Page";
+import { LoadingPage, Page } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { TextLink } from "@/ui/TextLink";
 import { color, radius, space } from "@/ui/theme";
@@ -44,7 +44,7 @@ const HISTORY_PAGE = { initialNumItems: 10 };
 export function InvoiceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const invoice = useQuery(api.invoices.get, { id });
-  if (invoice === undefined) return <Loading fill />;
+  if (invoice === undefined) return <LoadingPage />;
   if (invoice === null) return <NotFound />;
   if (invoice.status === "draft") return <Redirect href={invoiceHref(invoice)} />;
   return <IssuedInvoice key={invoice._id} invoice={invoice} />;
@@ -74,34 +74,36 @@ function IssuedInvoice({ invoice }: { invoice: Detail }) {
   const [download, downloading] = useTask(async () => {
     await saveFile(await loadPdf(invoice), pdfFileName(invoice.document));
   });
-  const actions = (
-    <>
+  const share = (
+    <View style={styles.actions}>
       <Button
-        kind={shareFirst ? "primary" : "secondary"}
+        small
+        kind={shareFirst ? "brand" : "secondary"}
         icon="share-2"
         label={t.invoice.share}
         onPress={() => setOpen("share")}
       />
       <Button
+        small
         kind="secondary"
         icon="download"
         label={t.invoice.download}
         onPress={download}
         loading={downloading}
       />
-      <MoreActions invoice={invoice} />
-    </>
+    </View>
   );
   return (
     <Page
       title={number}
       text={invoice.document.client.name}
-      before={<BackLink label={t.nav.invoices} href="/invoices" />}
-      actions={actions}
+      back={{ label: t.nav.invoices, href: "/invoices" }}
+      actions={<MoreActions invoice={invoice} />}
+      head={share}
     >
       {issued && creditedCents === 0 && !misstatedOn ? (
         <View style={styles.issued} role="status">
-          <Icon name="circle-check" size={24} tint={color.sea} />
+          <Icon name="circle-check" size={24} tint={color.good} />
           <View style={styles.flex}>
             <Text variant="heading">{t.invoice.issuedTitle(number)}</Text>
             <Text>{t.invoice.issuedText}</Text>
@@ -140,13 +142,13 @@ function IssuedInvoice({ invoice }: { invoice: Detail }) {
         </Notice>
       ) : null}
       <View style={wide ? styles.columns : styles.stack}>
-        <View style={wide ? styles.side : undefined}>
+        <View style={[styles.cards, wide && styles.side]}>
           <Money invoice={invoice} quiet={shareFirst} onRecord={() => setOpen("payment")} />
           <Payments invoice={invoice} />
           <Credits invoice={invoice} />
           <History invoice={invoice} />
         </View>
-        <View style={[styles.preview, wide && styles.previewWide]}>
+        <View style={wide && styles.flex}>
           <ReadablePreview
             document={invoice.document}
             logo={invoice.logo}
@@ -206,7 +208,7 @@ function MoreActions({ invoice }: { invoice: Detail }) {
   if (invoice.shareToken) {
     items.push({ icon: "link", label: t.invoice.stopSharing, onPress: stopSharing });
   }
-  return <Menu label={t.common.more} items={items} />;
+  return <Menu framed label={t.common.more} items={items} />;
 }
 
 function Money({
@@ -225,7 +227,7 @@ function Money({
   const { balanceCents, dueDate, totalCents, paidCents, creditedCents } = invoice;
   if (invoice.kind === "credit") {
     return (
-      <View style={styles.block}>
+      <Card>
         <StatusTag status={invoice.status} />
         <Headline>{money(-totalCents)}</Headline>
         {invoice.creditOf ? (
@@ -235,12 +237,12 @@ function Money({
             {t.invoice.corrects(invoice.creditOf.number)}
           </TextLink>
         ) : null}
-      </View>
+      </Card>
     );
   }
   const settled = balanceCents === 0;
   return (
-    <View style={styles.block}>
+    <Card>
       <StatusTag status={invoice.status} dueDate={dueDate} />
       <View>
         <Text tone="muted">
@@ -280,7 +282,7 @@ function Money({
           stretch
         />
       )}
-    </View>
+    </Card>
   );
 }
 
@@ -302,7 +304,7 @@ function Payments({ invoice }: { invoice: Detail }) {
   );
   if (results.length === 0) return null;
   return (
-    <View style={styles.block}>
+    <Card>
       <Text variant="heading" level={2}>
         {t.invoice.payments}
       </Text>
@@ -342,7 +344,7 @@ function Payments({ invoice }: { invoice: Detail }) {
       >
         <Text>{t.invoice.removePaymentText}</Text>
       </ConfirmDialog>
-    </View>
+    </Card>
   );
 }
 
@@ -355,7 +357,7 @@ function Credits({ invoice }: { invoice: Detail }) {
   );
   if (results.length === 0) return null;
   return (
-    <View style={styles.block}>
+    <Card>
       <Text variant="heading" level={2}>
         {t.invoice.creditNotes}
       </Text>
@@ -366,7 +368,7 @@ function Credits({ invoice }: { invoice: Detail }) {
         </View>
       ))}
       <LoadMore status={status} loadMore={loadMore} />
-    </View>
+    </Card>
   );
 }
 
@@ -379,7 +381,7 @@ function History({ invoice }: { invoice: Detail }) {
   );
   const channels: Partial<Record<string, string>> = t.invoice.channels;
   return (
-    <View style={styles.block}>
+    <Card>
       <Text variant="heading" level={2}>
         {t.invoice.history}
       </Text>
@@ -403,7 +405,7 @@ function History({ invoice }: { invoice: Detail }) {
         })}
       </View>
       <LoadMore status={status} loadMore={loadMore} />
-    </View>
+    </Card>
   );
 }
 
@@ -415,24 +417,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space.lg,
     padding: space.lg,
-    borderRadius: radius.md,
-    backgroundColor: color.seaSoft,
+    borderRadius: radius.lg,
+    backgroundColor: color.goodSoft,
   },
-  columns: { flexDirection: "row-reverse", alignItems: "flex-start", gap: space.xxl },
+  columns: { flexDirection: "row-reverse", alignItems: "flex-start", gap: space.xl },
   stack: { gap: space.xl },
+  cards: { gap: space.lg },
   side: { width: 340 },
-  preview: { padding: space.lg, borderRadius: radius.lg, backgroundColor: color.canvas },
-  previewWide: { flex: 1, padding: space.xxl },
-  block: {
-    gap: space.md,
-    paddingBottom: space.xl,
-    marginBottom: space.xl,
-    borderBottomWidth: 1,
-    borderBottomColor: color.line,
-  },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   line: { flexDirection: "row", justifyContent: "space-between", gap: space.md },
   payment: { flexDirection: "row", alignItems: "center", gap: space.sm },
   events: { gap: space.md },
   event: { flexDirection: "row", alignItems: "center", gap: space.md },
-  eventDot: { width: 7, height: 7, borderRadius: radius.pill, backgroundColor: color.sea },
+  eventDot: { width: 7, height: 7, borderRadius: radius.pill, backgroundColor: color.accent },
 });

@@ -9,6 +9,7 @@ import { ClientDialog } from "@/features/clients/ClientDialog";
 import { useCompany } from "@/features/company/CompanyContext";
 import { useI18n } from "@/i18n";
 import { Button } from "@/ui/Button";
+import { Card } from "@/ui/Card";
 import { Checkbox, Segmented } from "@/ui/Choice";
 import { DateField } from "@/ui/DateField";
 import { UNFINISHED_DATE } from "@/ui/DateField.types";
@@ -95,99 +96,101 @@ export function EditorFields({
     });
   return (
     <>
-      <ClientField
-        client={client}
-        clientId={isCredit ? undefined : form.clientId}
-        {...at("client")}
-        onPick={onPickClient}
-      />
-      <View style={styles.group}>
-        <Row>
-          <Column basis={150}>
-            <DateField
-              label={isCredit ? e.creditDate : e.issueDate}
-              value={form.issueDate}
-              onChange={setIssueDate}
-              {...at("issueDate")}
-            />
-          </Column>
-          <Column basis={150}>
-            <DateField
-              label={e.supplyDate}
-              value={form.supplyDate}
-              onChange={set("supplyDate")}
-              {...at("supplyDate")}
-              hint={e.supplyHint}
-            />
-          </Column>
-          {isCredit ? null : (
+      <Card>
+        <ClientField
+          client={client}
+          clientId={isCredit ? undefined : form.clientId}
+          {...at("client")}
+          onPick={onPickClient}
+        />
+        <View style={styles.group}>
+          <Row>
             <Column basis={150}>
               <DateField
-                label={e.dueDate}
-                value={form.dueDate}
-                min={issueDate}
-                onChange={set("dueDate")}
-                {...at("dueDate")}
+                label={isCredit ? e.creditDate : e.issueDate}
+                value={form.issueDate}
+                onChange={setIssueDate}
+                {...at("issueDate")}
               />
             </Column>
+            <Column basis={150}>
+              <DateField
+                label={e.supplyDate}
+                value={form.supplyDate}
+                onChange={set("supplyDate")}
+                {...at("supplyDate")}
+                hint={e.supplyHint}
+              />
+            </Column>
+            {isCredit ? null : (
+              <Column basis={150}>
+                <DateField
+                  label={e.dueDate}
+                  value={form.dueDate}
+                  min={issueDate}
+                  onChange={set("dueDate")}
+                  {...at("dueDate")}
+                />
+              </Column>
+            )}
+          </Row>
+          {isCredit || !isIsoDate(issueDate) ? null : (
+            <View role="group" aria-label={e.termsLabel} style={styles.chips}>
+              {DUE_IN_DAYS.map((days) => {
+                const date = addDays(issueDate, days);
+                const selected = date === form.dueDate;
+                return (
+                  <Pressable
+                    key={days}
+                    role="button"
+                    aria-pressed={selected}
+                    onPress={() => set("dueDate")(date)}
+                    style={[styles.chip, selected && styles.chipSelected]}
+                  >
+                    <Text variant="label" tone={selected ? "accent" : "muted"}>
+                      {days === 0 ? e.sameDay : e.days(days)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           )}
-        </Row>
-        {isCredit || !isIsoDate(issueDate) ? null : (
-          <View role="group" aria-label={e.termsLabel} style={styles.chips}>
-            {DUE_IN_DAYS.map((days) => {
-              const date = addDays(issueDate, days);
-              const selected = date === form.dueDate;
-              return (
-                <Pressable
-                  key={days}
-                  role="button"
-                  aria-pressed={selected}
-                  onPress={() => set("dueDate")(date)}
-                  style={[styles.chip, selected && styles.chipSelected]}
-                >
-                  <Text variant="label" tone={selected ? "sea" : "muted"}>
-                    {days === 0 ? e.sameDay : e.days(days)}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
-        {warnings.map((warning) => (
-          <Notice key={warning} tone="warning">
-            {warning}
-          </Notice>
-        ))}
-        {isCredit ? null : (
-          <Checkbox
-            label={e.prepaid}
-            checked={form.prepaidDate !== null}
-            onChange={(prepaid) => set("prepaidDate")(prepaid ? "" : null)}
-          />
-        )}
-        {form.prepaidDate !== null ? (
-          <View style={styles.prepaid}>
-            <DateField
-              label={e.prepaidDate}
-              hint={e.prepaidHint}
-              value={form.prepaidDate}
-              max={issueDate || undefined}
-              onChange={set("prepaidDate")}
-              {...at("prepaidDate")}
+          {warnings.map((warning) => (
+            <Notice key={warning} tone="warning">
+              {warning}
+            </Notice>
+          ))}
+          {isCredit ? null : (
+            <Checkbox
+              label={e.prepaid}
+              checked={form.prepaidDate !== null}
+              onChange={(prepaid) => set("prepaidDate")(prepaid ? "" : null)}
             />
-          </View>
+          )}
+          {form.prepaidDate !== null ? (
+            <View style={styles.prepaid}>
+              <DateField
+                label={e.prepaidDate}
+                hint={e.prepaidHint}
+                value={form.prepaidDate}
+                max={issueDate || undefined}
+                onChange={set("prepaidDate")}
+                {...at("prepaidDate")}
+              />
+            </View>
+          ) : null}
+        </View>
+        {isCredit ? (
+          <TextField
+            label={e.reason}
+            hint={e.reasonHint}
+            value={form.creditReason}
+            onChangeText={set("creditReason")}
+            {...at("creditReason")}
+            maxLength={LIMITS.creditReason}
+          />
         ) : null}
-      </View>
-      {isCredit ? (
-        <TextField
-          label={e.reason}
-          hint={e.reasonHint}
-          value={form.creditReason}
-          onChangeText={set("creditReason")}
-          {...at("creditReason")}
-          maxLength={LIMITS.creditReason}
-        />
-      ) : null}
+      </Card>
       <Section
         title={isCredit ? e.creditItems : e.items}
         text={
@@ -309,8 +312,8 @@ function ClientField({
           onPress={() => setDialog("pick")}
           style={[styles.client, styles.choose, error && styles.clientError]}
         >
-          <Icon name="users" tint={color.sea} />
-          <Text variant="strong" tone="sea">
+          <Icon name="users" tint={color.accent} />
+          <Text variant="strong" tone="accent">
             {e.chooseClient}
           </Text>
         </Pressable>
@@ -349,7 +352,7 @@ function DiscountField({
     return (
       <Button
         small
-        kind="ghost"
+        kind="secondary"
         icon="percent"
         label={t.editor.addDiscount}
         onPress={() => setOpen(true)}
@@ -418,7 +421,7 @@ function MoreOptions({
     return (value: EditorForm[Key]) => onChange((before) => ({ ...before, [key]: value }));
   };
   return (
-    <View style={styles.more}>
+    <Card>
       <Pressable
         role="button"
         aria-expanded={open}
@@ -495,7 +498,7 @@ function MoreOptions({
           {exemption}
         </>
       ) : null}
-    </View>
+    </Card>
   );
 }
 
@@ -510,9 +513,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: space.md + 2,
     borderRadius: radius.pill,
-    backgroundColor: color.canvas,
+    backgroundColor: color.sunken,
   },
-  chipSelected: { backgroundColor: color.seaSoft },
+  chipSelected: { backgroundColor: color.accentSoft },
   client: {
     minHeight: 64,
     flexDirection: "row",
@@ -530,16 +533,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     justifyContent: "space-between",
-    alignItems: "flex-start",
+    alignItems: "center",
     gap: space.lg,
     paddingTop: space.lg,
     borderTopWidth: 1,
     borderTopColor: color.line,
   },
   discount: { width: 160 },
-  sums: { flexGrow: 1, maxWidth: 300, minWidth: 220, marginLeft: "auto", gap: 6 },
+  // Under the discount when they do not fit next to it, and then as wide as the card.
+  sums: { flexGrow: 1, flexBasis: 220, gap: 6 },
   sum: { flexDirection: "row", justifyContent: "space-between", gap: space.lg },
-  more: { gap: space.lg, paddingTop: space.lg, borderTopWidth: 1, borderTopColor: color.line },
   moreHead: { flexDirection: "row", alignItems: "center", minHeight: 44 },
   flipped: { transform: [{ rotate: "180deg" }] },
   choices: { flexDirection: "row", flexWrap: "wrap", gap: space.xl },

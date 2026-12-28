@@ -23,11 +23,6 @@ export function useKeyboardOpen(): boolean {
   return open;
 }
 
-/** On a page that starts with the night of the dashboard. */
-export function NightStatusBar() {
-  return <StatusBar style="light" />;
-}
-
 /** The colours of the chosen theme and the measures of this phone, for every style inside. */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const theme = useTheme();
@@ -44,15 +39,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       }),
     [theme, insets.top, bottom, typing],
   );
-  const surface = String(scope.values.surface);
+  const canvas = String(scope.values.canvas);
   // Behind the app, where it shows when the keyboard comes and goes.
-  useEffect(() => void setBackgroundColorAsync(surface), [surface]);
+  useEffect(() => void setBackgroundColorAsync(canvas), [canvas]);
   return (
     <ScopeContext value={scope}>
-      <StatusBar style={theme === "dark" ? "light" : "dark"} />
+      {/* Every page starts with a night. */}
+      <StatusBar style="light" />
       <KeyboardAvoidingView
         behavior="padding"
-        style={[StyleSheet.absoluteFill, { backgroundColor: surface }]}
+        style={[StyleSheet.absoluteFill, { backgroundColor: canvas }]}
       >
         {children}
       </KeyboardAvoidingView>

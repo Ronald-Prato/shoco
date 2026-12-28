@@ -58,7 +58,7 @@ export function MethodDial({ methods }: { methods: SalesSummary["methods"] }) {
               cy={SIZE / 2}
               r={RING}
               fill="none"
-              stroke={color.mist}
+              stroke={color.canvas}
               strokeWidth={STROKE}
             />
             {ring.map(({ method, round, path }, index) => (
@@ -136,8 +136,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radius.pill,
-    backgroundColor: color.mistCard,
-    boxShadow: `inset 0 1px 0 ${color.mistShine}, 0 8px 20px rgba(20, 52, 86, 0.16)`,
+    backgroundColor: color.surface,
+    boxShadow: `inset 0 1px 0 ${color.cardShine}, 0 8px 20px rgba(16, 42, 74, 0.16)`,
   },
   share: { fontFamily: font.bold, fontSize: 32, lineHeight: 38, letterSpacing: -0.6 },
   // Phones take the basis of the only one that stretches for zero, so without the minimum it
@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     ...fade,
   },
-  rowShown: { backgroundColor: color.mist },
+  rowShown: { backgroundColor: color.tint },
   dot: { width: 10, height: 10, borderRadius: radius.pill },
   name: { flex: 1, minWidth: 0 },
   amount: { fontVariant: ["tabular-nums"] },

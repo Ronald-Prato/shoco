@@ -88,7 +88,7 @@ export function ReplaceDialog({ invoice, payment, onClose, onDone }: Props) {
       <View role="list" style={{ gap: space.md }}>
         {steps.map((step, index) => (
           <View key={step} role="listitem" style={{ flexDirection: "row", gap: space.md }}>
-            <Text variant="strong" tone="sea">
+            <Text variant="strong" tone="accent">
               {index + 1}
             </Text>
             <Text style={{ flex: 1 }}>{step}</Text>

@@ -1,3 +1,4 @@
+import { Card } from "@/ui/Card";
 import { useState } from "react";
 import { View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
@@ -29,7 +30,7 @@ export function ReceiptSettings() {
   const { value, set } = form;
   const footerError = textError(value.footer);
   return (
-    <View style={{ maxWidth: 640, gap: space.xl }}>
+    <Card style={{ maxWidth: 720, gap: space.xl }}>
       <Text tone="muted">{s.receiptsText}</Text>
       <Segmented
         label={t.receipts.language}
@@ -68,7 +69,7 @@ export function ReceiptSettings() {
         }}
         blocked={footerError !== undefined}
       />
-    </View>
+    </Card>
   );
 }
 

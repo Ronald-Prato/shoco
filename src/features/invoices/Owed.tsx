@@ -5,37 +5,38 @@ import { formatMoney } from "@shared/money";
 import { useI18n } from "@/i18n";
 import { Button } from "@/ui/Button";
 import { Headline } from "@/ui/Headline";
-import { type StyleProp, StyleSheet, View, type ViewStyle } from "@/ui/primitives";
+import { StyleSheet, View } from "@/ui/primitives";
 import { Text } from "@/ui/Text";
-import { alwaysLight, color, radius, space } from "@/ui/theme";
+import { color, radius, space } from "@/ui/theme";
 
 type Overview = FunctionReturnType<typeof api.reports.overview>;
 type Props = {
   overview: Pick<Overview, "outstandingCents" | "openCount" | "overdueCents" | "overdueCount">;
-  style?: StyleProp<ViewStyle>;
-  /** Under the amounts, on the same dark card. */
+  /** Under the amounts. */
   children?: ReactNode;
 };
 
-/** What customers have to pay, and how much of it is late. */
-export function Owed({ overview, style, children }: Props) {
+/** On the night of a page: what customers have to pay, and how much of it is late. */
+export function Owed({ overview, children }: Props) {
   const { t, locale } = useI18n();
   const money = (cents: number) => formatMoney(cents, "AWG", locale);
   const { outstandingCents, openCount, overdueCents, overdueCount } = overview;
   return (
-    <View style={[styles.card, style]}>
+    <View style={styles.all}>
       <View style={styles.amounts}>
         <View style={styles.owed}>
-          <Text style={styles.quiet}>{t.home.outstanding}</Text>
-          <Headline tone="onDark">{money(outstandingCents)}</Headline>
-          <Text style={styles.quiet}>
+          <Text tone="muted">{t.home.outstanding}</Text>
+          <Headline>{money(outstandingCents)}</Headline>
+          <Text tone="muted">
             {openCount > 0 ? t.home.openInvoices(openCount) : t.home.nothingOpen}
           </Text>
         </View>
         {overdueCount > 0 ? (
-          <View {...alwaysLight} style={styles.overdue}>
+          <View style={styles.overdue}>
             <View style={styles.flex}>
-              <Text variant="strong">{t.home.overdue(overdueCount)}</Text>
+              <Text variant="strong" tone="danger">
+                {t.home.overdue(overdueCount)}
+              </Text>
               <Text variant="small">{money(overdueCents)}</Text>
             </View>
             <Button
@@ -54,21 +55,14 @@ export function Owed({ overview, style, children }: Props) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  card: {
-    gap: space.xl,
-    justifyContent: "space-between",
-    padding: space.xl,
-    borderRadius: radius.lg,
-    backgroundColor: color.panel,
-  },
-  quiet: { color: color.panelMuted },
+  all: { gap: space.lg },
   /** Side by side when there is room for both. */
   amounts: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: space.xl,
+    gap: space.lg,
   },
   /** The amount is as large as the room it gets. */
   owed: { flexGrow: 1, flexBasis: 240 },
@@ -80,7 +74,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space.md,
     padding: space.md,
-    borderRadius: radius.md,
-    backgroundColor: color.sun,
+    paddingLeft: space.lg,
+    borderRadius: radius.lg,
+    backgroundColor: color.dangerSoft,
   },
 });

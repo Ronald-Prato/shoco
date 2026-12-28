@@ -23,8 +23,8 @@ export function chooseTheme(theme: Theme): void {
   document.startViewTransition(paint).ready.catch(() => {});
 }
 
-/** The bar of the browser around the page takes its colour. */
+/** The bar of the browser goes on with the night at the top of every page. */
 export function paintBrowserBar(): void {
-  const surface = getComputedStyle(document.documentElement).getPropertyValue("--surface").trim();
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", surface);
+  const night = getComputedStyle(document.documentElement).getPropertyValue("--night").trim();
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", night);
 }

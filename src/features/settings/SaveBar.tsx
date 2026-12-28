@@ -10,7 +10,7 @@ import { LeaveDialog } from "@/ui/LeaveDialog";
 import { Rise, useFarewell } from "@/ui/motion";
 import { PageDock } from "@/ui/Page";
 import { Text } from "@/ui/Text";
-import { color, radius, space } from "@/ui/theme";
+import { space } from "@/ui/theme";
 import type { SettingsForm } from "./useSettingsForm";
 
 /**
@@ -64,7 +64,7 @@ function Unsaved<Value extends object>({
   useFarewell(bar);
   return (
     <Rise ref={bar} from={28} style={styles.bar}>
-      <Text variant="strong" tone="onDark" style={styles.text} live>
+      <Text variant="strong" style={styles.text} live>
         {late ? t.common.late : s.unsaved}
       </Text>
       <View style={styles.actions}>
@@ -95,10 +95,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: space.md,
-    padding: space.md,
-    paddingLeft: space.lg,
-    borderRadius: radius.md + 2,
-    backgroundColor: color.panel,
   },
   text: { flexShrink: 1 },
   actions: { flexDirection: "row", gap: space.sm, marginLeft: "auto" },

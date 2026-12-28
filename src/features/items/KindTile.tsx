@@ -4,8 +4,8 @@ import { StyleSheet, View } from "@/ui/primitives";
 import { color, radius } from "@/ui/theme";
 
 const LOOKS: Record<ItemKind, { icon: IconName; tint: string; background: string }> = {
-  product: { icon: "package", tint: color.sea, background: color.seaSoft },
-  service: { icon: "briefcase", tint: color.sunText, background: color.sunSoft },
+  product: { icon: "package", tint: color.accent, background: color.accentSoft },
+  service: { icon: "briefcase", tint: color.muted, background: color.tint },
 };
 
 /** Tells products from services at a glance. The text next to it says the same. */

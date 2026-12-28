@@ -12,12 +12,12 @@ import { NotFound } from "@/features/shell/NotFound";
 import { useI18n } from "@/i18n";
 import { useTask } from "@/lib/hooks";
 import { useMutation } from "@/lib/online";
-import { BackLink } from "@/ui/BackLink";
 import { Button } from "@/ui/Button";
 import { EmptyState, Loading } from "@/ui/Feedback";
 import { LoadMore, PAGE_SIZE } from "@/ui/LoadMore";
 import { Menu } from "@/ui/Menu";
-import { Page } from "@/ui/Page";
+import { Card } from "@/ui/Card";
+import { LoadingPage, Page } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { space } from "@/ui/theme";
 import { useToast } from "@/ui/Toast";
@@ -27,7 +27,7 @@ import { ClientDialog } from "./ClientDialog";
 export function ClientScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const client = useQuery(api.clients.get, { id });
-  if (client === undefined) return <Loading fill />;
+  if (client === undefined) return <LoadingPage />;
   return client ? <ClientDetail client={client} /> : <NotFound />;
 }
 
@@ -55,9 +55,23 @@ function ClientDetail({ client }: { client: Doc<"clients"> }) {
   return (
     <Page
       title={client.name}
-      before={<BackLink label={t.nav.clients} href="/clients" />}
+      back={{ label: t.nav.clients, href: "/clients" }}
       actions={
-        <>
+        <Menu
+          framed
+          label={t.common.more}
+          items={[
+            { icon: "pencil", label: t.common.edit, onPress: () => setEditing(true) },
+            {
+              icon: client.archived ? "rotate-ccw" : "archive",
+              label: client.archived ? t.common.restore : t.common.archive,
+              onPress: toggleArchived,
+            },
+          ]}
+        />
+      }
+      head={
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
           <Button kind="brand" icon="receipt" label={t.nav.newReceipt} onPress={sell} />
           <Button
             kind="secondary"
@@ -65,27 +79,16 @@ function ClientDetail({ client }: { client: Doc<"clients"> }) {
             label={t.nav.newInvoice}
             href={{ pathname: "/editor/[key]", params: { key: "new", client: client._id } }}
           />
-          <Menu
-            label={t.common.more}
-            items={[
-              { icon: "pencil", label: t.common.edit, onPress: () => setEditing(true) },
-              {
-                icon: client.archived ? "rotate-ccw" : "archive",
-                label: client.archived ? t.common.restore : t.common.archive,
-                onPress: toggleArchived,
-              },
-            ]}
-          />
-        </>
+        </View>
       }
     >
       {contactOf(client) || client.taxId ? (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.xxl }}>
+        <Card style={{ flexDirection: "row", flexWrap: "wrap", columnGap: space.xxl }}>
           <Fact label={t.clients.address} value={client.address} />
           <Fact label={t.clients.email} value={client.email} />
           <Fact label={t.clients.phone} value={client.phone} />
           <Fact label={t.clients.taxId} value={client.taxId} />
-        </View>
+        </Card>
       ) : null}
       {loading ? (
         <Loading />

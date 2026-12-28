@@ -1,7 +1,7 @@
 import { createContext, use } from "react";
 import type { StyleProp } from "react-native";
 import { type Values, translate } from "./css";
-import { PALETTES } from "./palette";
+import { NIGHT, PALETTES } from "./palette";
 
 /** Measures of the screen, that styles name like colours. */
 export type Metrics = { "tab-bottom": number; "tab-clearance": number; "safe-top": number };
@@ -11,11 +11,16 @@ export type Scope = {
   values: Values;
   /** The same, for what stays light in the dark theme. */
   light: Values;
+  /** On the night of a page. */
+  night: Values;
+  /** For what opens over everything, wherever its button is. */
+  page: Values;
 };
 
 export const scopeOf = (theme: "light" | "dark", metrics: Metrics): Scope => {
   const light = { ...PALETTES.light, ...metrics };
-  return { values: theme === "light" ? light : { ...PALETTES.dark, ...metrics }, light };
+  const page = theme === "light" ? light : { ...PALETTES.dark, ...metrics };
+  return { values: page, light, night: { ...page, ...NIGHT }, page };
 };
 
 /** The default is for what is drawn before the app is there, such as the screen of a crash. */

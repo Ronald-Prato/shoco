@@ -7,13 +7,15 @@ import { useI18n } from "@/i18n";
 import { useDebounced } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
 import { ArchiveFilter } from "@/ui/ArchiveFilter";
+import { Avatar } from "@/ui/Avatar";
 import { EmptyState, Loading } from "@/ui/Feedback";
 import { Icon } from "@/ui/Icon";
 import { List, ListRow } from "@/ui/List";
 import { LoadMore, PAGE_SIZE } from "@/ui/LoadMore";
 import { Page } from "@/ui/Page";
 import { Text } from "@/ui/Text";
-import { color } from "@/ui/theme";
+import { SearchField } from "@/ui/SearchField";
+import { color, space } from "@/ui/theme";
 import { contactOf } from "./contact";
 import { ClientDialog } from "./ClientDialog";
 
@@ -29,27 +31,28 @@ export function ClientsScreen() {
     { search: term, archived },
     { initialNumItems: PAGE_SIZE },
   );
-  const add = <Button icon="plus" label={t.clients.new} onPress={() => setAdding(true)} />;
+  const add = (
+    <Button small kind="brand" icon="plus" label={t.clients.new} onPress={() => setAdding(true)} />
+  );
   return (
-    <Page title={t.clients.title} actions={add}>
-      <ArchiveFilter
-        searchLabel={t.clients.search}
-        search={search}
-        onSearch={setSearch}
-        archived={archived}
-        onArchived={setArchived}
-      />
+    <Page
+      title={t.clients.title}
+      actions={add}
+      head={<ArchiveFilter archived={archived} onArchived={setArchived} />}
+    >
+      <SearchField label={t.clients.search} value={search} onChange={setSearch} />
       {status === "LoadingFirstPage" ? (
         <Loading />
       ) : results.length > 0 ? (
-        <View>
+        <View style={{ gap: space.lg }}>
           <List label={t.clients.title}>
             {results.map((client) => (
               <ListRow
                 key={client._id}
                 href={{ pathname: "/clients/[id]", params: { id: client._id } }}
               >
-                <View style={{ flex: 1 }}>
+                <Avatar name={client.name} />
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <Text variant="strong" lines={1}>
                     {client.name}
                   </Text>

@@ -2,73 +2,69 @@ import { useQuery } from "convex/react";
 import { useLocalSearchParams } from "expo-router";
 import Head from "expo-router/head";
 import { useMemo } from "react";
-import { ScrollView, StyleSheet, View } from "@/ui/primitives";
+import { StyleSheet, View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
+import { formatMoney } from "@shared/money";
+import { Gone } from "@/features/shell/Gone";
 import { LanguageSwitch } from "@/features/shell/LanguageSwitch";
 import { useI18n } from "@/i18n";
 import { useTask } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
-import { EmptyState, Loading } from "@/ui/Feedback";
-import { Rise } from "@/ui/motion";
-import { PageTitle } from "@/ui/Page";
+import { Headline } from "@/ui/Headline";
+import { LoadingPage, Page, PageDock } from "@/ui/Page";
 import { TextLink } from "@/ui/TextLink";
-import { color, SAFE_TOP, space } from "@/ui/theme";
 import { PAPER_WIDTH } from "./Paper";
 import { downloadReceipt, receiptUrl } from "./receiptFile";
 import { ReceiptPaper } from "./ReceiptPaper";
 
 /** What a customer opens with the QR code: the receipt and its PDF. */
 export function PublicReceiptScreen() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { token } = useLocalSearchParams<{ token: string }>();
   const shared = useQuery(api.receipts.shared, { token });
   const document = useMemo(() => shared && { ...shared, url: receiptUrl(token) }, [shared, token]);
   const [download, downloading] = useTask(async () => {
     if (document) await downloadReceipt(document);
   });
-  if (document === undefined) return <Loading fill />;
-  if (document === null) {
-    return (
-      <View role="main" style={styles.gone}>
-        <EmptyState icon="link" title={t.publicInvoice.goneTitle} text={t.publicInvoice.goneText} />
-      </View>
-    );
-  }
+  if (document === undefined) return <LoadingPage />;
+  if (document === null) return <Gone />;
+  const { number, issuer, voided } = document;
+  const total = formatMoney(document.totalCents, document.currency, locale);
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={styles.page}>
-      <PageTitle>{document.number}</PageTitle>
+    <Page
+      task
+      title={issuer.tradeName ?? issuer.legalName}
+      text={voided ? `${number} · ${t.receipts.voided}` : number}
+      actions={<LanguageSwitch />}
+      head={<Headline>{total}</Headline>}
+      width={PAPER_WIDTH}
+    >
       <Head>
         <meta name="robots" content="noindex" />
       </Head>
-      <View role="main" style={styles.main}>
-        <Rise>
-          <ReceiptPaper document={document} label={t.invoice.previewLabel(document.number)} />
-        </Rise>
-        <Rise order={2} style={styles.narrow}>
+      <ReceiptPaper document={document} label={t.invoice.previewLabel(number)} />
+      <View style={styles.footer}>
+        <TextLink small href="/">
+          {t.publicInvoice.madeWith}
+        </TextLink>
+      </View>
+      <PageDock>
+        <View style={styles.download}>
           <Button
+            kind="brand"
             icon="download"
             label={t.invoice.download}
             onPress={download}
             loading={downloading}
             stretch
           />
-          <View style={styles.footer}>
-            <TextLink small href="/">
-              {t.publicInvoice.madeWith}
-            </TextLink>
-            <LanguageSwitch />
-          </View>
-        </Rise>
-      </View>
-    </ScrollView>
+        </View>
+      </PageDock>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
-  gone: { flex: 1, justifyContent: "center" },
-  scroll: { flex: 1, paddingTop: SAFE_TOP as never, backgroundColor: color.canvas },
-  page: { paddingVertical: space.xl, paddingHorizontal: space.md },
-  main: { gap: space.sm },
-  narrow: { width: "100%", maxWidth: PAPER_WIDTH, alignSelf: "center", gap: space.lg },
-  footer: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  footer: { alignItems: "center" },
+  download: { width: "100%", maxWidth: PAPER_WIDTH, alignSelf: "center" },
 });

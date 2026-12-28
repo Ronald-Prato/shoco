@@ -15,10 +15,10 @@ import { useMutation } from "@/lib/online";
 import { Button, IconButton } from "@/ui/Button";
 import { Segmented } from "@/ui/Choice";
 import { OpeningRow, Rows } from "@/ui/motion";
-import { PageDock, TaskPage } from "@/ui/Page";
+import { Page, PageDock } from "@/ui/Page";
 import { shimmer } from "@/ui/shimmer";
 import { Text } from "@/ui/Text";
-import { color, font, radius, space } from "@/ui/theme";
+import { color, font, space } from "@/ui/theme";
 import {
   applyNote,
   isUntouched,
@@ -31,7 +31,6 @@ import {
   toSale,
 } from "./form";
 import { CustomerField } from "./CustomerField";
-import { Desk } from "./Desk";
 import { Paper, PAPER_WIDTH } from "./Paper";
 import { PaperLine } from "./PaperLine";
 import { wakePrinter } from "./printerSound";
@@ -111,98 +110,100 @@ export function NewReceiptScreen() {
           ? t.errors.totalTooLarge
           : undefined;
   return (
-    <TaskPage
+    <Page
+      task
+      width={PAPER_WIDTH}
       title={r.new}
       text={r.newText}
       // What is typed stays for the next time.
-      onBack={() => (router.canGoBack() ? router.back() : router.replace("/receipts"))}
+      back={{
+        onPress: () => (router.canGoBack() ? router.back() : router.replace("/receipts")),
+      }}
     >
-      <Desk>
-        <Paper>
-          <View style={styles.paper}>
-            <View style={styles.header}>
-              <Mono big>{(issuer.tradeName ?? issuer.legalName).toUpperCase()}</Mono>
-              <Mono>{issuer.address}</Mono>
-              {issuer.phone ? <Mono>{issuer.phone}</Mono> : null}
-            </View>
-            <Rule />
-            <CustomerField
-              customer={form.customer}
-              clientId={form.clientId}
-              onChange={update}
-              invalid={badCustomer && attempted}
-              changing={voice.fields.has("customer")}
-            />
-            <View style={styles.lines}>
-              <Rows>
-                {form.lines.map((line, index) => (
-                  <OpeningRow key={line.id}>
-                    <PaperLine
-                      line={line}
-                      locale={form.locale}
-                      position={index + 1}
-                      errors={attempted ? (errors.get(line.id) ?? []) : []}
-                      changing={changingIn(line === emptyLine ? NEW_LINE : line.id)}
-                      autoFocus={line.id === added}
-                      onChange={(change) => changeLine(line.id, change)}
-                      onRemove={
-                        form.lines.length > 1
-                          ? () => updateLines((all) => all.filter(({ id }) => id !== line.id))
-                          : undefined
-                      }
-                      onNext={addLine}
-                    />
-                  </OpeningRow>
-                ))}
-              </Rows>
-            </View>
-            <View style={styles.adders}>
-              <View style={adding && shimmer}>
-                <Button
-                  small
-                  kind="ghost"
-                  icon="plus"
-                  label={r.addLine}
-                  onPress={addLine}
-                  disabled={full}
-                />
-              </View>
+      <Paper>
+        <View style={styles.paper}>
+          <View style={styles.header}>
+            <Mono big>{(issuer.tradeName ?? issuer.legalName).toUpperCase()}</Mono>
+            <Mono>{issuer.address}</Mono>
+            {issuer.phone ? <Mono>{issuer.phone}</Mono> : null}
+          </View>
+          <Rule />
+          <CustomerField
+            customer={form.customer}
+            clientId={form.clientId}
+            onChange={update}
+            invalid={badCustomer && attempted}
+            changing={voice.fields.has("customer")}
+          />
+          <View style={styles.lines}>
+            <Rows>
+              {form.lines.map((line, index) => (
+                <OpeningRow key={line.id}>
+                  <PaperLine
+                    line={line}
+                    locale={form.locale}
+                    position={index + 1}
+                    errors={attempted ? (errors.get(line.id) ?? []) : []}
+                    changing={changingIn(line === emptyLine ? NEW_LINE : line.id)}
+                    autoFocus={line.id === added}
+                    onChange={(change) => changeLine(line.id, change)}
+                    onRemove={
+                      form.lines.length > 1
+                        ? () => updateLines((all) => all.filter(({ id }) => id !== line.id))
+                        : undefined
+                    }
+                    onNext={addLine}
+                  />
+                </OpeningRow>
+              ))}
+            </Rows>
+          </View>
+          <View style={styles.adders}>
+            <View style={adding && shimmer}>
               <Button
                 small
                 kind="ghost"
-                icon="package"
-                label={t.editor.savedItems}
-                onPress={() => setPicking(true)}
+                icon="plus"
+                label={r.addLine}
+                onPress={addLine}
                 disabled={full}
               />
             </View>
-            <Rule />
-            <View style={styles.total}>
-              <Text style={styles.totalText}>{r.total.toUpperCase()}</Text>
-              <Text style={styles.totalText}>{total}</Text>
-            </View>
+            <Button
+              small
+              kind="ghost"
+              icon="package"
+              label={t.editor.savedItems}
+              onPress={() => setPicking(true)}
+              disabled={full}
+            />
           </View>
-        </Paper>
-        <View style={styles.choices}>
-          <Segmented
-            label={r.paidWith}
-            value={form.method}
-            onChange={(method) => update({ method })}
-            changing={voice.fields.has("method")}
-            options={METHODS.map((value) => ({ value, label: r.methods[value] }))}
-          />
-          <Segmented
-            label={t.editor.currency}
-            value={form.currency}
-            onChange={(currency) => update({ currency })}
-            changing={voice.fields.has("currency")}
-            options={[
-              { value: "AWG", label: "AWG" },
-              { value: "USD", label: "USD" },
-            ]}
-          />
+          <Rule />
+          <View style={styles.total}>
+            <Text style={styles.totalText}>{r.total.toUpperCase()}</Text>
+            <Text style={styles.totalText}>{total}</Text>
+          </View>
         </View>
-      </Desk>
+      </Paper>
+      <View style={styles.choices}>
+        <Segmented
+          label={r.paidWith}
+          value={form.method}
+          onChange={(method) => update({ method })}
+          changing={voice.fields.has("method")}
+          options={METHODS.map((value) => ({ value, label: r.methods[value] }))}
+        />
+        <Segmented
+          label={t.editor.currency}
+          value={form.currency}
+          onChange={(currency) => update({ currency })}
+          changing={voice.fields.has("currency")}
+          options={[
+            { value: "AWG", label: "AWG" },
+            { value: "USD", label: "USD" },
+          ]}
+        />
+      </View>
       <PageDock>
         {voice.phase === "off" ? null : (
           <VoiceBar voice={voice} hint={blank ? t.voice.hint : t.voice.changeHint} />
@@ -214,16 +215,13 @@ export function NewReceiptScreen() {
             </Text>
           ) : null}
           <View style={styles.buttons}>
-            <View style={styles.mic}>
-              <IconButton
-                icon="mic"
-                label={blank ? t.voice.button : t.voice.change}
-                tint={color.onDark}
-                onPress={voice.start}
-                disabled={busy}
-                dark
-              />
-            </View>
+            <IconButton
+              framed
+              icon="mic"
+              label={blank ? t.voice.button : t.voice.change}
+              onPress={voice.start}
+              disabled={busy}
+            />
             <View style={styles.create}>
               <Button
                 kind="brand"
@@ -251,7 +249,7 @@ export function NewReceiptScreen() {
           }}
         />
       ) : null}
-    </TaskPage>
+    </Page>
   );
 }
 
@@ -296,12 +294,4 @@ const styles = StyleSheet.create({
   hidden: { display: "none" },
   buttons: { flexDirection: "row", alignItems: "center", gap: space.sm },
   create: { flex: 1, minWidth: 0 },
-  mic: {
-    width: 48,
-    height: 48,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radius.pill,
-    backgroundColor: color.panel,
-  },
 });

@@ -2,15 +2,19 @@ import type { ReactNode } from "react";
 import { Text as NativeText, type StyleProp, type TextStyle } from "./primitives";
 import { color, type } from "./theme";
 
-type Tone = "ink" | "muted" | "faint" | "danger" | "sea" | "inverse" | "onDark";
+type Tone =
+  "ink" | "muted" | "faint" | "danger" | "accent" | "good" | "inverse" | "onThumb" | "onDark";
 const TONES: Record<Tone, string> = {
   ink: color.ink,
   muted: color.muted,
   faint: color.faint,
   danger: color.danger,
-  sea: color.sea,
+  accent: color.accent,
+  good: color.good,
   /** On ink, which is light in the dark theme. */
-  inverse: color.surface,
+  inverse: color.onInk,
+  /** On what is chosen, in a sunken track. */
+  onThumb: color.onThumb,
   onDark: color.onDark,
 };
 

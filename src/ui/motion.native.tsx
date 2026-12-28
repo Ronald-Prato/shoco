@@ -381,6 +381,8 @@ export type Pose = {
   scaleX?: number;
   scaleY?: number;
   turn?: number;
+  /** Of its lower left corner. */
+  sweep?: number;
 };
 /** One movement of many parts. Each FrameView takes its own from the same frame. */
 export type Frames<Frame> = DerivedValue<Frame>;
@@ -417,8 +419,9 @@ export function FrameView<Frame>({
   pose: (frame: Frame) => Pose;
 }) {
   const placed = useAnimatedStyle(() => {
-    const { opacity, x = 0, y = 0, scaleX = 1, scaleY = 1, turn = 0 } = pose(frames.get());
+    const { opacity, x = 0, y = 0, scaleX = 1, scaleY = 1, turn = 0, sweep } = pose(frames.get());
     return {
+      ...(sweep === undefined ? {} : { borderBottomLeftRadius: sweep }),
       opacity: opacity ?? 1,
       transform: [
         { translateX: x },

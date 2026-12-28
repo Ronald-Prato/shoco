@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
   card: {
     width: "100%",
     padding: space.lg,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     backgroundColor: color.surface,
   },
   pages: { gap: space.lg },
@@ -220,6 +220,6 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     borderRadius: 3,
     backgroundColor: color.surface,
-    boxShadow: "0 1px 2px rgba(19, 33, 30, 0.10), 0 10px 32px rgba(19, 33, 30, 0.10)",
+    boxShadow: "0 1px 2px rgba(11, 27, 47, 0.10), 0 10px 32px rgba(11, 27, 47, 0.10)",
   },
 });

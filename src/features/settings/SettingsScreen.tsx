@@ -1,11 +1,9 @@
 import { useLocalSearchParams } from "expo-router";
 import type { ComponentType } from "react";
-import { StyleSheet, View } from "@/ui/primitives";
 import { useI18n } from "@/i18n";
 import { SectionLinks } from "@/ui/Choice";
 import { Rise } from "@/ui/motion";
 import { Page } from "@/ui/Page";
-import { space } from "@/ui/theme";
 import { AccountSettings } from "./AccountSettings";
 import { BusinessSettings } from "./BusinessSettings";
 import { DesignSettings } from "./DesignSettings";
@@ -33,8 +31,10 @@ export function SettingsScreen() {
   const section = NAMES.find((name) => name === params.section) ?? "business";
   const Section = SECTIONS[section];
   return (
-    <Page title={t.settings.title}>
-      <View style={styles.top}>
+    <Page
+      title={t.settings.title}
+      actions={<ThemeSwitch />}
+      head={
         <SectionLinks
           label={t.settings.title}
           sections={LISTED.map((name) => ({
@@ -43,21 +43,11 @@ export function SettingsScreen() {
             current: name === section,
           }))}
         />
-        <ThemeSwitch />
-      </View>
+      }
+    >
       <Rise key={section}>
         <Section />
       </Rise>
     </Page>
   );
 }
-
-const styles = StyleSheet.create({
-  top: {
-    flexDirection: "row",
-    // The sections take two lines on a phone, and the switch stays on the first one.
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    gap: space.md,
-  },
-});

@@ -6,6 +6,7 @@ import { useI18n } from "@/i18n";
 import { Button } from "@/ui/Button";
 import { EmptyState, Loading } from "@/ui/Feedback";
 import { LoadMore, PAGE_SIZE } from "@/ui/LoadMore";
+import { space } from "@/ui/theme";
 import { ReceiptList } from "./ReceiptList";
 
 /** Where the app starts: every sale, newest first. */
@@ -18,7 +19,7 @@ export function ReceiptsScreen() {
     { initialNumItems: PAGE_SIZE },
   );
   const create = (
-    <Button kind="brand" icon="receipt" label={t.nav.newReceipt} href="/receipts/new" />
+    <Button small kind="brand" icon="receipt" label={t.nav.newReceipt} href="/receipts/new" />
   );
   const empty = status !== "LoadingFirstPage" && results.length === 0;
   return (
@@ -28,7 +29,7 @@ export function ReceiptsScreen() {
       ) : empty ? (
         <EmptyState icon="receipt" title={r.emptyTitle} text={r.emptyText} action={create} />
       ) : (
-        <View>
+        <View style={{ gap: space.lg }}>
           <ReceiptList receipts={results} />
           <LoadMore status={status} loadMore={loadMore} />
         </View>

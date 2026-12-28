@@ -11,10 +11,11 @@ import { Owed } from "@/features/invoices/Owed";
 import { useI18n } from "@/i18n";
 import { useToday, useWide } from "@/lib/hooks";
 import { Button } from "@/ui/Button";
-import { Loading } from "@/ui/Feedback";
+import { Card } from "@/ui/Card";
+import { Section } from "@/ui/Section";
 import { Icon } from "@/ui/Icon";
 import { List, ListRow } from "@/ui/List";
-import { Page } from "@/ui/Page";
+import { LoadingPage, Page } from "@/ui/Page";
 import { Text } from "@/ui/Text";
 import { TextLink } from "@/ui/TextLink";
 import { color, radius, space } from "@/ui/theme";
@@ -32,10 +33,13 @@ export function HomeScreen() {
     search: "",
     paginationOpts: { numItems: 5, cursor: null },
   });
-  if (!overview || !recent) return <Loading fill />;
+  if (!overview || !recent) return <LoadingPage />;
   return (
-    <Page title={issuer.tradeName ?? issuer.legalName}>
-      {lastInvoiceDate ? <Summary overview={overview} /> : <FirstSteps />}
+    <Page
+      title={issuer.tradeName ?? issuer.legalName}
+      head={lastInvoiceDate ? <Summary overview={overview} /> : null}
+    >
+      {lastInvoiceDate ? <Collected months={overview.months} /> : <FirstSteps />}
       {recent.page.length > 0 ? (
         <View style={styles.block}>
           <View style={styles.blockHead}>
@@ -55,50 +59,42 @@ export function HomeScreen() {
 
 function Summary({ overview }: { overview: Overview }) {
   const { t, locale } = useI18n();
-  const wide = useWide();
-  const money = (cents: number) => formatMoney(cents, "AWG", locale);
   const { nextReturn } = overview;
   return (
-    <View style={wide ? styles.columns : styles.stack}>
-      <Owed overview={overview} style={wide && styles.column}>
-        <View style={styles.tax}>
-          <View style={styles.flex}>
-            <Text variant="strong" tone="onDark">
-              {t.home.nextReturn(formatMonth(nextReturn.month, locale))}
-            </Text>
-            <Text variant="small" style={styles.onInk}>
-              {nextReturn.regime === "small"
-                ? t.home.exempt
-                : [
-                    nextReturn.tax && money(nextReturn.tax.total),
-                    t.home.dueBy(formatDate(nextReturn.deadline, locale)),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-            </Text>
-          </View>
-          {nextReturn.regime === "small" ? null : (
-            <Button
-              small
-              kind="secondary"
-              label={t.home.seeTaxes}
-              href={{ pathname: "/taxes", params: { month: nextReturn.month } }}
-            />
-          )}
-        </View>
-      </Owed>
-      <View style={[styles.collected, wide && styles.column]}>
-        <View>
-          <Text variant="heading" level={2}>
-            {t.home.collected}
-          </Text>
+    <Owed overview={overview}>
+      <View style={styles.tax}>
+        <View style={styles.flex}>
+          <Text variant="strong">{t.home.nextReturn(formatMonth(nextReturn.month, locale))}</Text>
           <Text variant="small" tone="muted">
-            {t.home.collectedText}
+            {nextReturn.regime === "small"
+              ? t.home.exempt
+              : [
+                  nextReturn.tax && formatMoney(nextReturn.tax.total, "AWG", locale),
+                  t.home.dueBy(formatDate(nextReturn.deadline, locale)),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
           </Text>
         </View>
-        <CollectedChart months={overview.months} />
+        {nextReturn.regime === "small" ? null : (
+          <Button
+            small
+            kind="secondary"
+            label={t.home.seeTaxes}
+            href={{ pathname: "/taxes", params: { month: nextReturn.month } }}
+          />
+        )}
       </View>
-    </View>
+    </Owed>
+  );
+}
+
+function Collected({ months }: Pick<Overview, "months">) {
+  const { t } = useI18n();
+  return (
+    <Section title={t.home.collected} text={t.home.collectedText}>
+      <CollectedChart months={months} />
+    </Section>
   );
 }
 
@@ -119,7 +115,7 @@ function FirstSteps() {
   const { logo, branding } = useCompany();
   const start = (
     <View style={[styles.stack, wide && styles.column]}>
-      <View style={styles.first}>
+      <Card style={styles.first}>
         <View style={styles.firstText}>
           <Text variant="title" level={2}>
             {t.home.startTitle}
@@ -127,7 +123,7 @@ function FirstSteps() {
           <Text>{t.home.startText}</Text>
         </View>
         <Button icon="plus" label={t.home.startInvoice} href="/editor/new" />
-      </View>
+      </Card>
       <View style={styles.block}>
         <Text variant="label" tone="muted">
           {t.home.startOther}
@@ -135,7 +131,7 @@ function FirstSteps() {
         <List label={t.home.startOther}>
           {PREPARE.map(({ key, icon, href }) => (
             <ListRow key={key} href={href}>
-              <Icon name={icon} tint={color.sea} />
+              <Icon name={icon} tint={color.accent} />
               <Text style={styles.flex}>{t.home[key]}</Text>
               <Icon name="chevron-right" tint={color.faint} />
             </ListRow>
@@ -160,39 +156,25 @@ const styles = StyleSheet.create({
   columns: { flexDirection: "row", gap: space.xl },
   stack: { gap: space.xl },
   column: { flex: 1 },
-  onInk: { color: color.panelMuted },
   tax: {
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
     paddingTop: space.lg,
     borderTopWidth: 1,
-    borderTopColor: color.panelLine,
-  },
-  collected: {
-    gap: space.lg,
-    padding: space.xl,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: color.line,
-    justifyContent: "space-between",
+    borderTopColor: color.line,
   },
   sample: {
     height: 460,
     overflow: "hidden",
-    padding: space.xxl,
-    paddingBottom: 0,
+    paddingHorizontal: space.xl,
     borderRadius: radius.lg,
-    backgroundColor: color.canvas,
   },
   block: { gap: space.md },
   blockHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   first: {
     gap: space.xl,
     alignItems: "flex-start",
-    padding: space.xl,
-    borderRadius: radius.lg,
-    backgroundColor: color.seaSoft,
   },
   firstText: { gap: space.xs },
 });

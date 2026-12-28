@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
   bars: { flexDirection: "row" },
   slot: { flex: 1, gap: space.sm, minWidth: 0 },
   plot: { height: HEIGHT, alignItems: "center" },
-  bar: { position: "absolute", width: "46%", maxWidth: 40, backgroundColor: color.sea, ...fade },
+  bar: { position: "absolute", width: "46%", maxWidth: 40, backgroundColor: color.accent, ...fade },
   barAbove: { borderTopLeftRadius: radius.sm - 2, borderTopRightRadius: radius.sm - 2 },
   barBelow: { borderBottomLeftRadius: radius.sm - 2, borderBottomRightRadius: radius.sm - 2 },
   zero: { position: "absolute", left: 0, right: 0, height: 1, backgroundColor: color.lineStrong },

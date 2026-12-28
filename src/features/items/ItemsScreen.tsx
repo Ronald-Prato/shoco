@@ -1,13 +1,13 @@
 import { usePaginatedQuery } from "convex/react";
 import { useState } from "react";
-import { StyleSheet, View } from "@/ui/primitives";
+import { View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import type { Doc } from "@convex/_generated/dataModel";
 import { useI18n } from "@/i18n";
 import { useDebounced, useTask } from "@/lib/hooks";
 import { useMutation } from "@/lib/online";
 import { Button, IconButton } from "@/ui/Button";
-import { FilterChips } from "@/ui/Choice";
+import { Tabs } from "@/ui/Choice";
 import { EmptyState, Loading } from "@/ui/Feedback";
 import { List, ListRow } from "@/ui/List";
 import { LoadMore, PAGE_SIZE } from "@/ui/LoadMore";
@@ -41,33 +41,41 @@ export function ItemsScreen() {
     await setItemArchived({ id: item._id, archived: !item.archived });
     notify(item.archived ? t.items.restoredDone : t.items.archivedDone);
   });
-  const add = <Button icon="plus" label={t.items.new} onPress={() => setOpen("new")} />;
+  const add = (
+    <Button small kind="brand" icon="plus" label={t.items.new} onPress={() => setOpen("new")} />
+  );
   return (
-    <Page title={t.items.title} text={t.items.text} actions={add}>
-      <View style={styles.tools}>
-        <FilterChips
+    <Page
+      title={t.items.title}
+      text={t.items.text}
+      actions={add}
+      head={
+        <Tabs
           label={t.clients.show}
           value={filter}
           onChange={setFilter}
           options={FILTERS.map((value) => ({ value, label: t.items.filters[value] }))}
         />
-        <SearchField label={t.items.search} value={search} onChange={setSearch} />
-      </View>
+      }
+    >
+      <SearchField label={t.items.search} value={search} onChange={setSearch} />
       {status === "LoadingFirstPage" ? (
         <Loading />
       ) : results.length > 0 ? (
-        <View>
+        <View style={{ gap: space.lg }}>
           <List label={t.items.title}>
             {results.map((item) => (
               <ListRow
                 key={item._id}
                 onPress={() => setOpen(item)}
                 after={
-                  <IconButton
-                    icon={archived ? "rotate-ccw" : "archive"}
-                    label={archived ? t.common.restore : t.common.archive}
-                    onPress={() => toggleArchived(item)}
-                  />
+                  <View style={{ paddingRight: space.sm }}>
+                    <IconButton
+                      icon={archived ? "rotate-ccw" : "archive"}
+                      label={archived ? t.common.restore : t.common.archive}
+                      onPress={() => toggleArchived(item)}
+                    />
+                  </View>
                 }
               >
                 <ItemSummary item={item} />
@@ -98,13 +106,3 @@ export function ItemsScreen() {
     </Page>
   );
 }
-
-const styles = StyleSheet.create({
-  tools: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: space.md,
-  },
-});

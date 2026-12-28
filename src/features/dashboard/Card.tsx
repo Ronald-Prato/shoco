@@ -47,7 +47,7 @@ const styles = StyleSheet.create({
     gap: space.lg,
     padding: space.xl - 4,
     borderRadius: radius.xl,
-    backgroundColor: color.mistCard,
-    boxShadow: `inset 0 1px 0 ${color.mistShine}, 0 14px 34px rgba(20, 52, 86, 0.10)`,
+    backgroundColor: color.surface,
+    boxShadow: `inset 0 1px 0 ${color.cardShine}, 0 14px 34px rgba(16, 42, 74, 0.10)`,
   },
 });

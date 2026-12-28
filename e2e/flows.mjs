@@ -209,7 +209,9 @@ export const flows = {
     // The customer has no account, and sees at once that it was voided.
     const customer = await openPage(browser, PHONE);
     await customer.page.goto(link);
-    await customer.page.getByText("AWG 17.50", { exact: true }).waitFor();
+    // On the paper, and large over it.
+    const printed = customer.page.getByRole("region", { name: "Preview of R-00001" });
+    await printed.getByText("AWG 17.50", { exact: true }).waitFor();
     await button(page, "More actions").click();
     await page.getByRole("menuitem", { name: "Void receipt" }).click();
     await button(page.getByRole("dialog"), "Void receipt").click();
@@ -540,16 +542,17 @@ export const flows = {
     const option = (name) => page.getByRole("radio", { name });
     // One theme dissolves into the other, from the next frame on.
     const themed = (theme) => page.locator(`html[data-theme="${theme}"]`).waitFor();
-    const light = "rgb(255, 255, 255)";
-    const dark = "rgb(15, 23, 22)";
+    // The frame of the pages, which goes on behind the bars of the phone.
+    const light = "rgb(10, 29, 51)";
+    const dark = "rgb(14, 39, 67)";
     assert.equal(await background(page.locator("body")), light);
-    // On the same line as the sections.
+    // On the same line as the title.
     const middle = async (locator) => {
       const { y, height } = await locator.boundingBox();
       return y + height / 2;
     };
-    const section = page.getByRole("link", { name: "Business", exact: true });
-    assert.ok(Math.abs((await middle(option("Dark mode"))) - (await middle(section))) < 1);
+    const title = page.getByRole("heading", { name: "Settings", level: 1 });
+    assert.ok(Math.abs((await middle(option("Dark mode"))) - (await middle(title))) < 1);
     await option("Dark mode").click();
     assert.equal(await option("Dark mode").getAttribute("aria-checked"), "true");
     await themed("dark");
@@ -558,9 +561,9 @@ export const flows = {
     await visit(page, "/receipts/new");
     assert.equal(await background(page.locator("body")), dark);
     await field(page, "Customer").waitFor();
-    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute("content"), "#0f1716");
+    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute("content"), "#0e2743");
     const paper = page.locator('[data-theme="light"] > div').first();
-    assert.equal(await background(paper), light);
+    assert.equal(await background(paper), "rgb(255, 255, 255)");
     await visit(page, "/settings");
     await option("Light mode").click();
     await themed("light");

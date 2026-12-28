@@ -7,7 +7,7 @@ import { useMenuKeys } from "./focus";
 import { Icon, type IconName } from "./Icon";
 import { fade, MotionView, TIME, useFarewell } from "./motion";
 import { Text } from "./Text";
-import { color, radius, space } from "./theme";
+import { color, radius, shadow, space } from "./theme";
 
 export type MenuItem = {
   label: string;
@@ -28,13 +28,15 @@ type MenuProps = {
   items: readonly MenuItem[];
   /** What the button shows instead of "…". */
   trigger?: Pick<ButtonProps, "icon" | "label" | "kind" | "small" | "stretch">;
+  /** With "…": on a round surface of its own. */
+  framed?: boolean;
   /** How a button of its own looks, for places where neither of those fits. */
   children?: (state: { pressed: boolean }) => ReactNode;
 };
 
 type Position = { top: number; left: number; transformOrigin: string };
 
-export function Menu({ label, items, trigger, children }: MenuProps) {
+export function Menu({ label, items, trigger, framed, children }: MenuProps) {
   const anchor = useRef<ComponentRef<typeof View>>(null);
   const [position, setPosition] = useState<Position | null>(null);
   const window = useWindowDimensions();
@@ -77,7 +79,13 @@ export function Menu({ label, items, trigger, children }: MenuProps) {
           expanded={expanded}
         />
       ) : (
-        <IconButton icon="ellipsis" label={label} onPress={open} expanded={expanded} />
+        <IconButton
+          icon="ellipsis"
+          label={label}
+          onPress={open}
+          expanded={expanded}
+          framed={framed}
+        />
       )}
       <Modal aria-label={label} visible={expanded} transparent onRequestClose={close}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} aria-hidden tabIndex={-1} />
@@ -106,7 +114,7 @@ export function Menu({ label, items, trigger, children }: MenuProps) {
                       />
                     ) : (
                       <View style={!item.selected && styles.unselected}>
-                        <Icon name="check" tint={color.sea} />
+                        <Icon name="check" tint={color.accent} />
                       </View>
                     )}
                     <Text
@@ -166,11 +174,11 @@ const styles = StyleSheet.create({
     position: "absolute",
     width: WIDTH,
     padding: space.sm - 2,
-    borderRadius: radius.md + 2,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: color.line,
     backgroundColor: color.raised,
-    boxShadow: "0 12px 32px rgba(19, 33, 30, 0.16)",
+    boxShadow: shadow.floating,
   },
   item: {
     minHeight: 44,
@@ -178,13 +186,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space.md,
     paddingHorizontal: space.md,
-    borderRadius: radius.sm + 2,
+    borderRadius: radius.lg - 7,
   },
   hover: {
     position: "absolute",
     inset: 0,
-    borderRadius: radius.sm + 2,
-    backgroundColor: color.canvas,
+    borderRadius: radius.lg - 7,
+    backgroundColor: color.tint,
     opacity: 0,
     ...fade,
   },

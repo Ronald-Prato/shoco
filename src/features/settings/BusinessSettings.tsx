@@ -1,4 +1,4 @@
-import { View } from "@/ui/primitives";
+import { Card } from "@/ui/Card";
 import { api } from "@convex/_generated/api";
 import { useCompany } from "@/features/company/CompanyContext";
 import { EMPTY_ISSUER, IssuerForm, issuerValid } from "@/features/company/IssuerForm";
@@ -15,10 +15,10 @@ export function BusinessSettings() {
   const update = useMutation(api.companies.updateIssuer);
   const form = useSettingsForm({ ...EMPTY_ISSUER, ...issuer }, update);
   return (
-    <View style={{ maxWidth: 640, gap: space.xl }}>
+    <Card style={{ maxWidth: 720, gap: space.xl }}>
       <Text tone="muted">{t.settings.businessText}</Text>
       <IssuerForm value={form.value} onChange={form.setValue} showErrors={form.changed} />
       <SaveBar form={form} names={t.issuer} blocked={!issuerValid(form.value)} />
-    </View>
+    </Card>
   );
 }

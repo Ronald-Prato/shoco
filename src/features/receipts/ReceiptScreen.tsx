@@ -9,18 +9,16 @@ import { whatsappLink } from "@shared/links";
 import { NotFound } from "@/features/shell/NotFound";
 import { useI18n } from "@/i18n";
 import { copyText, openLink } from "@/lib/browser";
-import { useTask } from "@/lib/hooks";
+import { useTask, useWide } from "@/lib/hooks";
 import { useMutation } from "@/lib/online";
-import { Button } from "@/ui/Button";
+import { Button, IconButton } from "@/ui/Button";
 import { ConfirmDialog } from "@/ui/Dialog";
-import { Loading } from "@/ui/Feedback";
+import { Headline } from "@/ui/Headline";
 import { Menu, type MenuItem } from "@/ui/Menu";
-import { Page } from "@/ui/Page";
+import { LoadingPage, Page } from "@/ui/Page";
 import { Text } from "@/ui/Text";
-import { TextLink } from "@/ui/TextLink";
 import { space } from "@/ui/theme";
 import { useToast } from "@/ui/Toast";
-import { Desk } from "./Desk";
 import { PAPER_WIDTH } from "./Paper";
 import { downloadReceipt, receiptUrl } from "./receiptFile";
 import { ReceiptPaper } from "./ReceiptPaper";
@@ -30,7 +28,7 @@ type Detail = NonNullable<FunctionReturnType<typeof api.receipts.get>>;
 export function ReceiptScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const receipt = useQuery(api.receipts.get, { id });
-  if (receipt === undefined) return <Loading fill />;
+  if (receipt === undefined) return <LoadingPage />;
   if (receipt === null) return <NotFound />;
   return <Receipt key={receipt._id} receipt={receipt} />;
 }
@@ -38,6 +36,7 @@ export function ReceiptScreen() {
 function Receipt({ receipt }: { receipt: Detail }) {
   const { t, locale } = useI18n();
   const r = t.receipts;
+  const wide = useWide();
   const { notify } = useToast();
   const { new: fresh } = useLocalSearchParams<{ new?: string }>();
   const { shareToken, clientId } = receipt;
@@ -87,30 +86,39 @@ function Receipt({ receipt }: { receipt: Detail }) {
   return (
     <Page
       title={number}
-      text={voided ? `${total} · ${r.voided}` : total}
-      before={
-        <TextLink small href="/receipts">
-          {r.title}
-        </TextLink>
-      }
+      back={{ label: r.title, href: "/receipts" }}
       actions={
         <>
-          <Button kind="brand" icon="receipt" label={t.nav.newReceipt} href="/receipts/new" />
-          <Menu label={t.common.more} items={menu} />
+          {wide ? (
+            <Button
+              small
+              kind="brand"
+              icon="receipt"
+              label={t.nav.newReceipt}
+              href="/receipts/new"
+            />
+          ) : (
+            <IconButton framed="sun" icon="plus" label={t.nav.newReceipt} href="/receipts/new" />
+          )}
+          <Menu framed label={t.common.more} items={menu} />
         </>
       }
-    >
-      <Desk>
-        <View style={styles.actions}>
-          {url && !voided ? (
-            <Text tone="muted" align="center">
-              {r.scan}
-            </Text>
-          ) : null}
+      head={
+        <>
+          <View>
+            <Headline>{total}</Headline>
+            {voided ? <Text tone="danger">{r.voided}</Text> : null}
+          </View>
           <View style={styles.buttons}>
             {url ? (
               <>
-                <Button small icon="message-circle" label={t.share.whatsapp} onPress={send} />
+                <Button
+                  small
+                  kind="secondary"
+                  icon="message-circle"
+                  label={t.share.whatsapp}
+                  onPress={send}
+                />
                 <Button small kind="secondary" icon="copy" label={t.share.copy} onPress={copy} />
               </>
             ) : null}
@@ -123,14 +131,20 @@ function Receipt({ receipt }: { receipt: Detail }) {
               loading={downloading}
             />
           </View>
-        </View>
-        <ReceiptPaper
-          document={document}
-          label={t.invoice.previewLabel(number)}
-          printing={Boolean(fresh)}
-          sound
-        />
-      </Desk>
+        </>
+      }
+    >
+      {url && !voided ? (
+        <Text tone="muted" align="center" style={styles.scan}>
+          {r.scan}
+        </Text>
+      ) : null}
+      <ReceiptPaper
+        document={document}
+        label={t.invoice.previewLabel(number)}
+        printing={Boolean(fresh)}
+        sound
+      />
       {voiding ? <VoidDialog receipt={receipt} onClose={() => setVoiding(false)} /> : null}
     </Page>
   );
@@ -162,11 +176,6 @@ function VoidDialog({ receipt, onClose }: { receipt: Detail; onClose: () => void
 }
 
 const styles = StyleSheet.create({
-  actions: { width: "100%", maxWidth: PAPER_WIDTH, alignSelf: "center", gap: space.md },
-  buttons: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: space.sm,
-  },
+  buttons: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+  scan: { width: "100%", maxWidth: PAPER_WIDTH, alignSelf: "center" },
 });

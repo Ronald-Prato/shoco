@@ -2,11 +2,10 @@ import { useState } from "react";
 import { Pressable, StyleSheet } from "@/ui/primitives";
 import { useI18n } from "@/i18n";
 import { chooseTheme, currentTheme, type Theme, THEMES } from "@/lib/appearance";
-import type { WebState } from "@/ui/Button";
 import { radio, RadioGroup } from "@/ui/Choice";
 import { Icon, type IconName } from "@/ui/Icon";
 import { fade, press } from "@/ui/motion";
-import { color, radius } from "@/ui/theme";
+import { color, radius, shadow } from "@/ui/theme";
 
 const ICONS: Record<Theme, IconName> = { light: "sun", dark: "moon" };
 
@@ -31,13 +30,9 @@ export function ThemeSwitch() {
               chooseTheme(theme);
               setCurrent(theme);
             }}
-            style={(state: WebState) => [
-              styles.option,
-              state.hovered && styles.hovered,
-              selected && styles.selected,
-            ]}
+            style={[styles.option, selected && styles.selected]}
           >
-            <Icon name={ICONS[theme]} size={17} tint={selected ? color.surface : color.muted} />
+            <Icon name={ICONS[theme]} size={17} tint={selected ? color.onThumb : color.muted} />
           </Pressable>
         );
       })}
@@ -46,18 +41,20 @@ export function ThemeSwitch() {
 }
 
 const styles = StyleSheet.create({
-  group: { flexDirection: "row", gap: 6 },
-  // As tall as the links next to it.
+  group: {
+    flexDirection: "row",
+    gap: 2,
+    padding: 3,
+    borderRadius: radius.pill,
+    backgroundColor: color.sunken,
+  },
   option: {
-    width: 36,
-    height: 36,
+    width: 34,
+    height: 34,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: color.line,
     ...fade,
   },
-  hovered: { backgroundColor: color.sunken },
-  selected: { backgroundColor: color.ink, borderColor: color.ink },
+  selected: { backgroundColor: color.thumb, boxShadow: shadow.thumb },
 });

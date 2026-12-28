@@ -7,7 +7,7 @@ export type Values = Readonly<Record<string, string | number>>;
 type Style = Record<string, unknown>;
 
 /** Nothing on a phone does what these do. */
-const BROWSER_ONLY = new Set(["cursor", "touchAction", "scrollPaddingBottom"]);
+const BROWSER_ONLY = new Set(["cursor", "touchAction", "scrollPaddingTop", "scrollPaddingBottom"]);
 const POSITIONS: Record<string, string> = { fixed: "absolute", sticky: "relative" };
 
 const ONE = /^var\(--([\w-]+)\)$/;

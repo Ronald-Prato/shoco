@@ -2,7 +2,7 @@ import { type OauthFlowError, useSignInWithGoogle } from "@convex-dev/auth/metho
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
 import { api } from "@convex/_generated/api";
-import { Loading } from "@/ui/Feedback";
+import { LoadingPage } from "@/ui/Page";
 
 /**
  * Where the browser returns to after Google. It is a page, and not the end of what the button
@@ -29,5 +29,5 @@ export function SignedIn() {
       end(result.userError.error);
     });
   }, [code, refused, signIn, router]);
-  return <Loading fill />;
+  return <LoadingPage />;
 }

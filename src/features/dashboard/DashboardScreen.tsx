@@ -1,5 +1,5 @@
 import { useQuery } from "convex/react";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import { formatDay, formatMonth, monthOf } from "@shared/dates";
@@ -9,15 +9,14 @@ import { useCompany } from "@/features/company/CompanyContext";
 import { useI18n } from "@/i18n";
 import { useToday, useWide } from "@/lib/hooks";
 import { Button, type WebState } from "@/ui/Button";
-import { radio, RadioGroup } from "@/ui/Choice";
+import { Tabs } from "@/ui/Choice";
 import { Headline } from "@/ui/Headline";
 import { Icon } from "@/ui/Icon";
 import { PageTitle } from "@/ui/Page";
 import { useMenuRoom } from "@/ui/menuRoom";
-import { fade, press, Rise, Thumb } from "@/ui/motion";
+import { fade, press, Rise } from "@/ui/motion";
 import { Text } from "@/ui/Text";
-import { NightStatusBar } from "@/ui/ThemeProvider";
-import { color, CONTROL_HEIGHT, radius, SAFE_TOP, space, TAB_BAR } from "@/ui/theme";
+import { color, CONTROL_HEIGHT, onNight, radius, SAFE_TOP, space, TAB_BAR } from "@/ui/theme";
 import { BusyHours } from "./BusyHours";
 import { HistoryDialog } from "./HistoryDialog";
 import { MethodDial } from "./MethodDial";
@@ -37,7 +36,6 @@ export function DashboardScreen() {
   const room = useMenuRoom();
   const today = useToday();
   const [period, setPeriod] = useState<Period>("month");
-  const periods = useId();
   const [exporting, setExporting] = useState(false);
   const { sales, stale } = useSales(period, today);
   const latest = useQuery(api.receipts.list, { paginationOpts: { numItems: 1, cursor: null } });
@@ -46,7 +44,6 @@ export function DashboardScreen() {
   const frame = [styles.frame, wide ? styles.frameWide : styles.frameNarrow];
   return (
     <View style={styles.screen}>
-      <NightStatusBar />
       <ScrollView
         {...room}
         style={[styles.page, !wide && styles.pageNarrow]}
@@ -54,14 +51,14 @@ export function DashboardScreen() {
       >
         <PageTitle>{d.title}</PageTitle>
         <View role="main">
-          <View style={styles.night}>
+          <View {...onNight} style={styles.night}>
             <View style={[frame, styles.top]}>
               <Rise style={styles.header}>
                 <View style={styles.heading}>
                   <Text style={styles.quiet} lines={1}>
                     {issuer.tradeName ?? issuer.legalName}
                   </Text>
-                  <Text variant="title" level={1} tone="onDark">
+                  <Text variant="title" level={1}>
                     {d.title}
                   </Text>
                 </View>
@@ -101,29 +98,12 @@ export function DashboardScreen() {
                 </Rise>
               ) : sales && latest ? (
                 <>
-                  <RadioGroup label={d.period} style={styles.periods}>
-                    {PERIODS.map((value) => (
-                      <Pressable
-                        key={value}
-                        {...radio(value === period)}
-                        onPress={() => setPeriod(value)}
-                        style={styles.period}
-                      >
-                        {value === period ? (
-                          <Thumb group={periods} at={value} style={styles.periodThumb} />
-                        ) : null}
-                        <Text
-                          variant="label"
-                          style={[
-                            fade,
-                            { color: value === period ? color.night : color.nightMuted },
-                          ]}
-                        >
-                          {d.periods[value]}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </RadioGroup>
+                  <Tabs
+                    label={d.period}
+                    value={period}
+                    onChange={setPeriod}
+                    options={PERIODS.map((value) => ({ value, label: d.periods[value] }))}
+                  />
                   <Rise order={1}>
                     <View style={[styles.overview, stale && styles.stale]} aria-busy={stale}>
                       <Overview sales={sales} />
@@ -276,7 +256,7 @@ function Change({ now, before }: { now: number; before: number }) {
 const styles = StyleSheet.create({
   // The night goes on behind the bar of the phone.
   screen: { flex: 1, paddingTop: SAFE_TOP as never, backgroundColor: color.night },
-  page: { flex: 1, backgroundColor: color.mist },
+  page: { flex: 1, backgroundColor: color.canvas },
   pageNarrow: { scrollPaddingBottom: TAB_BAR.clearance } as object,
   pageContent: { flexGrow: 1 },
   pageContentNarrow: { paddingBottom: TAB_BAR.clearance as never },
@@ -302,28 +282,6 @@ const styles = StyleSheet.create({
   },
   hover: { position: "absolute", inset: 0, backgroundColor: color.glass, opacity: 0, ...fade },
   hovered: { opacity: 1 },
-  periods: {
-    flexDirection: "row",
-    alignSelf: "flex-start",
-    padding: 4,
-    gap: 2,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: color.glassLine,
-    backgroundColor: color.glass,
-  },
-  period: {
-    minHeight: 38,
-    justifyContent: "center",
-    paddingHorizontal: space.lg,
-    borderRadius: radius.pill,
-  },
-  periodThumb: {
-    position: "absolute",
-    inset: 0,
-    borderRadius: radius.pill,
-    backgroundColor: color.onDark,
-  },
   overview: { gap: space.lg, ...fade },
   stale: { opacity: 0.55 },
   comparison: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space.sm },

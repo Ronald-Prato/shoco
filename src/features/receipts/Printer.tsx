@@ -16,19 +16,19 @@ const HIDDEN = 5;
 
 /** What the printer is made of. It is the same thing in the light and in the dark. */
 const MATERIAL = {
-  body: "linear-gradient(180deg, #33463f 0%, #22332e 10%, #15241f 55%, #0b1512 100%)",
-  top: "linear-gradient(180deg, #4b625a 0%, #2b3d37 100%)",
+  body: "linear-gradient(180deg, #3b5068 0%, #263a51 10%, #172739 55%, #0c1725 100%)",
+  top: "linear-gradient(180deg, #54708f 0%, #2f455e 100%)",
   sheen:
     "linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.1) 30%, rgba(255, 255, 255, 0.02) 55%, rgba(255, 255, 255, 0) 100%)",
-  steel: "linear-gradient(180deg, #6f7f7a 0%, #e6ecea 35%, #a9b6b2 60%, #697873 100%)",
+  steel: "linear-gradient(180deg, #6e7d8f 0%, #e6ebf1 35%, #a8b4c2 60%, #687789 100%)",
   glint:
     "linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, #ffffff 50%, rgba(255, 255, 255, 0) 100%)",
   button: "linear-gradient(180deg, #ffdc7d 0%, #ffc93c 25%, #e0a51a 100%)",
-  shade: "linear-gradient(180deg, rgba(19, 33, 30, 0.4) 0%, rgba(19, 33, 30, 0) 100%)",
-  bend: "linear-gradient(180deg, rgba(19, 33, 30, 0) 0%, rgba(19, 33, 30, 0.09) 45%, rgba(19, 33, 30, 0) 100%)",
-  teeth: "#8d9b96",
-  hole: "#050a08",
-  name: "#8fa59d",
+  shade: "linear-gradient(180deg, rgba(11, 27, 47, 0.4) 0%, rgba(11, 27, 47, 0) 100%)",
+  bend: "linear-gradient(180deg, rgba(11, 27, 47, 0) 0%, rgba(11, 27, 47, 0.09) 45%, rgba(11, 27, 47, 0) 100%)",
+  teeth: "#8c99a8",
+  hole: "#050a12",
+  name: "#93a8bf",
   amber: "#ffd257",
   green: "#6ff5b5",
 };
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
     borderRadius: 7,
     borderTopLeftRadius: radius.lg,
     borderTopRightRadius: radius.lg,
-    boxShadow: "0 3px 9px rgba(19, 33, 30, 0.22)",
+    boxShadow: "0 3px 9px rgba(11, 27, 47, 0.22)",
     ...painted(MATERIAL.body),
   },
   top: {

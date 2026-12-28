@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    boxShadow: "0 6px 24px rgba(19, 33, 30, 0.14)",
+    boxShadow: "0 6px 24px rgba(11, 27, 47, 0.14)",
   },
   liftShadow: {
     position: "absolute",
@@ -218,6 +218,6 @@ const styles = StyleSheet.create({
     right: 14,
     height: LIFTED,
     // It is hidden behind the paper, far enough from its shadow to leave no hole in it.
-    boxShadow: `0 ${FALL}px 20px 2px rgba(19, 33, 30, 0.2)`,
+    boxShadow: `0 ${FALL}px 20px 2px rgba(11, 27, 47, 0.2)`,
   },
 });

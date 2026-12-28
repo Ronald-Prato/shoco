@@ -57,7 +57,7 @@ export function GoogleButton() {
         onPress={() => void start()}
         style={(state: WebState) => [styles.button, state.hovered && styles.hovered]}
       >
-        {starting ? <ActivityIndicator size="small" color={color.sea} /> : <GoogleMark />}
+        {starting ? <ActivityIndicator size="small" color={color.accent} /> : <GoogleMark />}
         <Text variant="strong">{starting ? t.landing.starting : t.landing.google}</Text>
       </Pressable>
       {error && !starting ? <Notice tone="danger">{t.landing.errors[error]}</Notice> : null}
@@ -74,11 +74,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: space.md,
     paddingHorizontal: space.xl,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: color.lineStrong,
     backgroundColor: color.surface,
     ...fade,
   },
-  hovered: { backgroundColor: color.canvas },
+  hovered: { backgroundColor: color.tint },
 });

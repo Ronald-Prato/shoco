@@ -53,7 +53,7 @@ export function Select<Value extends string>({
                 >
                   <Text style={styles.fill}>{option.label}</Text>
                   <View style={option.value !== value && styles.unselected}>
-                    <Icon name="check" tint={color.sea} />
+                    <Icon name="check" tint={color.accent} />
                   </View>
                 </Pressable>
               ))}

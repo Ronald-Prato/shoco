@@ -1,13 +1,13 @@
 import { Redirect } from "expo-router";
 import { Landing } from "@/features/landing/Landing";
 import { useSession } from "@/features/session/useSession";
-import { Loading } from "@/ui/Feedback";
+import { LoadingPage } from "@/ui/Page";
 
 export default function Index() {
   const session = useSession();
   switch (session.state) {
     case "loading":
-      return <Loading fill />;
+      return <LoadingPage />;
     case "signedOut":
       return <Landing />;
     case "welcome":

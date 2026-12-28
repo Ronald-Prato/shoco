@@ -162,5 +162,5 @@ const styles = StyleSheet.create({
     backgroundColor: color.sunken,
     overflow: "hidden",
   },
-  bar: { height: "100%", borderRadius: radius.pill, backgroundColor: color.sea },
+  bar: { height: "100%", borderRadius: radius.pill, backgroundColor: color.accent },
 });

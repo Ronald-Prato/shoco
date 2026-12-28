@@ -61,7 +61,7 @@ export function BusyHours({ hours }: { hours: SalesSummary["hours"] }) {
   });
   const tint = (cents: number) =>
     cents === 0
-      ? color.mist
+      ? color.canvas
       : color.chartRamp[Math.ceil((cents / largest) * color.chartRamp.length) - 1];
   return (
     <Card title={d.hours} text={d.hoursText}>
@@ -109,7 +109,7 @@ export function BusyHours({ hours }: { hours: SalesSummary["hours"] }) {
       </View>
       <View style={styles.scale} aria-hidden>
         <Text style={styles.small}>{d.less}</Text>
-        {[color.mist, ...color.chartRamp].map((step) => (
+        {[color.canvas, ...color.chartRamp].map((step) => (
           <View key={step} style={[styles.step, { backgroundColor: step }]} />
         ))}
         <Text style={styles.small}>{d.more}</Text>
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", height: CELL },
   slot: { flex: 1, padding: 1.5 },
   cell: { flex: 1, borderRadius: 7, ...fade },
-  cellShown: { boxShadow: `0 0 0 2px ${color.mistCard}, 0 0 0 3.5px ${color.ink}` },
+  cellShown: { boxShadow: `0 0 0 2px ${color.surface}, 0 0 0 3.5px ${color.ink}` },
   clock: { flexDirection: "row", paddingLeft: NAMES, paddingTop: space.xs },
   hour: { flex: 1 },
   scale: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 3 },

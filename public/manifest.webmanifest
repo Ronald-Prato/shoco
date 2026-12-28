@@ -3,7 +3,7 @@
   "short_name": "Shoco",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
+  "background_color": "#0a1d33",
+  "theme_color": "#0a1d33",
   "icons": [{ "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }]
 }

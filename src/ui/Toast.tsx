@@ -14,7 +14,7 @@ import { Notice } from "./Feedback";
 import { Icon } from "./Icon";
 import { AnimatePresence, MotionView, TIME } from "./motion";
 import { Text } from "./Text";
-import { color, radius, SAFE_TOP, space, TAB_BAR } from "./theme";
+import { color, radius, SAFE_TOP, shadow, space, TAB_BAR } from "./theme";
 
 type Toast = { id: number; text: string; tone: "ok" | "error" };
 type ToastApi = {
@@ -71,7 +71,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             >
               <Icon
                 name={toast.tone === "ok" ? "circle-check" : "circle-alert"}
-                tint={toast.tone === "ok" ? color.sun : "#FFB4AB"}
+                tint={toast.tone === "ok" ? color.sun : color.nightDown}
               />
               <Text variant="strong" tone="onDark" style={styles.text}>
                 {toast.text}
@@ -98,8 +98,8 @@ const styles = StyleSheet.create({
     right: space.md,
     maxWidth: 520,
     marginHorizontal: "auto",
-    borderRadius: radius.md,
-    boxShadow: "0 12px 32px rgba(19, 33, 30, 0.24)",
+    borderRadius: radius.lg,
+    boxShadow: shadow.floating,
     zIndex: 10_000,
   },
   area: {
@@ -117,9 +117,9 @@ const styles = StyleSheet.create({
     gap: space.md,
     paddingVertical: space.md,
     paddingHorizontal: space.lg,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     backgroundColor: color.panel,
-    boxShadow: "0 12px 32px rgba(19, 33, 30, 0.24)",
+    boxShadow: shadow.floating,
   },
   text: { flexShrink: 1 },
 });

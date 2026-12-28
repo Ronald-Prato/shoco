@@ -45,9 +45,13 @@ export function InvoicesScreen() {
   const untouched = filter === "all" && !term;
   const empty = untouched && loading !== "LoadingFirstPage" && results.length === 0;
   const create = (
-    <Button kind="brand" icon="file-text" label={t.nav.newInvoice} href="/editor/new" />
+    <Button small kind="brand" icon="file-text" label={t.nav.newInvoice} href="/editor/new" />
   );
-  const frame = { section: "invoices", actions: empty ? null : create } as const;
+  const frame = {
+    section: "invoices",
+    actions: empty ? null : create,
+    head: overview && overview.openCount > 0 ? <Owed overview={overview} /> : null,
+  } as const;
   // All at once, so that nothing moves down when what is owed arrives.
   if (!overview) {
     return (
@@ -58,7 +62,6 @@ export function InvoicesScreen() {
   }
   return (
     <SalesPage {...frame}>
-      {overview.openCount > 0 ? <Owed overview={overview} /> : null}
       <View style={styles.tools}>
         <FilterChips
           label={t.invoices.filter}

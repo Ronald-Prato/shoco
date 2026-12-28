@@ -134,7 +134,12 @@ function Row({
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: "row", gap: space.lg, paddingBottom: space.sm },
+  head: {
+    flexDirection: "row",
+    gap: space.lg,
+    paddingHorizontal: space.lg,
+    paddingBottom: space.sm,
+  },
   main: { flex: 1, minWidth: 0 },
   date: { width: 112 },
   status: { width: 138 },

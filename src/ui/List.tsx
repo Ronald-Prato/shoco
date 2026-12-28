@@ -4,12 +4,12 @@ import { Link } from "./Link";
 import { Pressable, StyleSheet, View } from "./primitives";
 import type { WebState } from "./Button";
 import { BEAT, fade, MotionView, press, stagger } from "./motion";
-import { color, radius, space } from "./theme";
+import { color, radius, shadow, space } from "./theme";
 
 const LIST = { shown: { transition: { delayChildren: stagger(BEAT / 2) } } };
 const ROW = { hidden: { opacity: 0, y: 12 }, shown: { opacity: 1, y: 0 } };
 
-/** Rows separated by hairlines, that come in one after the other. */
+/** A card of rows separated by hairlines, that come in one after the other. */
 export function List({ label, children }: { label: string; children: ReactNode }) {
   return (
     <MotionView
@@ -45,7 +45,12 @@ export function ListRow({ href, onPress, children, after }: RowProps) {
     >
       {(state: WebState) => (
         <>
-          <View style={[styles.hover, (state.hovered || state.pressed) && styles.hovered]} />
+          <View
+            style={[
+              styles.hover,
+              (state.hovered || state.pressed) && (href || onPress) ? styles.hovered : null,
+            ]}
+          />
           {children}
         </>
       )}
@@ -66,30 +71,34 @@ export function ListRow({ href, onPress, children, after }: RowProps) {
 }
 
 const styles = StyleSheet.create({
-  list: { borderTopWidth: 1, borderTopColor: color.line },
+  list: {
+    borderRadius: radius.lg,
+    backgroundColor: color.surface,
+    boxShadow: shadow.card,
+    overflow: "hidden",
+  },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    borderBottomWidth: 1,
-    borderBottomColor: color.line,
+    // The first one is cut by the edge of the card.
+    borderTopWidth: 1,
+    borderTopColor: color.line,
+    marginTop: -1,
   },
   press: {
     flex: 1,
     minWidth: 0,
-    minHeight: 60,
+    minHeight: 66,
     flexDirection: "row",
     alignItems: "center",
     gap: space.lg,
     paddingVertical: space.md,
+    paddingHorizontal: space.lg,
   },
   hover: {
     position: "absolute",
-    top: 4,
-    bottom: 4,
-    left: -space.md,
-    right: -space.md,
-    borderRadius: radius.md,
-    backgroundColor: color.canvas,
+    inset: 0,
+    backgroundColor: color.tint,
     opacity: 0,
     ...fade,
   },

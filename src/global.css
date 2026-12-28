@@ -10,14 +10,20 @@ body,
 }
 body {
   margin: 0;
-  background: var(--surface);
+  /* Until the first page is there, which starts with it. */
+  background: var(--night);
   -webkit-font-smoothing: antialiased;
 }
 
 :focus-visible {
-  outline: 2px solid var(--sea);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: 8px;
+}
+/* Inside of its card, which would cut it. */
+[data-press="row"]:focus-visible {
+  outline-offset: -3px;
+  border-radius: 16px;
 }
 input:focus-visible,
 textarea:focus-visible {
@@ -52,8 +58,8 @@ textarea:focus-visible {
 }
 .control:focus {
   outline: none;
-  border-color: var(--sea) !important;
-  box-shadow: 0 0 0 3px var(--sea-soft);
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 input[type="date"]::-webkit-calendar-picker-indicator {
   opacity: 0.55;
@@ -99,12 +105,12 @@ textarea {
     inset 0 0 0 1px rgba(255, 255, 255, 0.5),
     inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
     inset 0 -6px 12px rgba(255, 255, 255, 0.25),
-    0 0 0 0.5px rgba(19, 33, 30, 0.16),
-    0 2px 6px rgba(19, 33, 30, 0.08),
-    0 12px 32px rgba(19, 33, 30, 0.18);
+    0 0 0 0.5px rgba(11, 27, 47, 0.16),
+    0 2px 6px rgba(11, 27, 47, 0.08),
+    0 12px 32px rgba(11, 27, 47, 0.18);
 }
 [data-theme="dark"] .glass {
-  background: linear-gradient(rgba(28, 42, 38, 0.56), rgba(14, 24, 21, 0.54));
+  background: linear-gradient(rgba(30, 48, 70, 0.58), rgba(14, 26, 42, 0.56));
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.07),
     inset 0 1.5px 1px rgba(255, 255, 255, 0.16),

@@ -4,7 +4,6 @@ import "@/global.css";
 import { useFonts } from "expo-font";
 import { type ErrorBoundaryProps, Slot } from "expo-router";
 import { useEffect } from "react";
-import { View } from "@/ui/primitives";
 import { ForgetUnsent } from "@/features/session/ForgetUnsent";
 import { I18nProvider, useI18n } from "@/i18n";
 import { paintBrowserBar } from "@/lib/appearance";
@@ -12,6 +11,7 @@ import { BackendProvider } from "@/lib/convex";
 import { Button } from "@/ui/Button";
 import { EmptyState } from "@/ui/Feedback";
 import { MotionProvider } from "@/ui/motion";
+import { Page } from "@/ui/Page";
 import { font } from "@/ui/theme";
 import { ThemeProvider } from "@/ui/ThemeProvider";
 import { ToastProvider } from "@/ui/Toast";
@@ -66,13 +66,12 @@ export function ErrorBoundary(props: ErrorBoundaryProps) {
 function Crash({ retry }: ErrorBoundaryProps) {
   const { t } = useI18n();
   return (
-    <View style={{ flex: 1, justifyContent: "center" }}>
+    <Page task title={t.common.crashTitle}>
       <EmptyState
         icon="circle-alert"
-        title={t.common.crashTitle}
-        text={t.common.crashText}
+        title={t.common.crashText}
         action={<Button label={t.common.retry} onPress={() => void retry()} />}
       />
-    </View>
+    </Page>
   );
 }

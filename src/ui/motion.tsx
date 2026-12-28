@@ -63,7 +63,7 @@ export function MotionProvider({ children }: { children: ReactNode }) {
   );
 }
 
-type MotionViewProps = Omit<ViewProps, "style" | "children" | keyof MotionProps> &
+export type MotionViewProps = Omit<ViewProps, "style" | "children" | keyof MotionProps> &
   Omit<MotionProps, "style" | "children"> & {
     ref?: Ref<ComponentRef<typeof View>>;
     style?: StyleProp<ViewStyle>;
@@ -218,6 +218,8 @@ export type Pose = {
   scaleX?: number;
   scaleY?: number;
   turn?: number;
+  /** Of its lower left corner. */
+  sweep?: number;
 };
 /** One movement of many parts. Each FrameView takes its own from the same frame. */
 export type Frames<Frame> = {
@@ -272,8 +274,9 @@ export function useFrames<Frame>(
 
 function strike(
   element: HTMLElement,
-  { opacity, x = 0, y = 0, scaleX = 1, scaleY = 1, turn = 0 }: Pose,
+  { opacity, x = 0, y = 0, scaleX = 1, scaleY = 1, turn = 0, sweep }: Pose,
 ) {
+  if (sweep !== undefined) element.style.borderBottomLeftRadius = `${sweep}px`;
   if (opacity !== undefined) element.style.opacity = String(opacity);
   element.style.transform = `translate(${x}px, ${y}px) rotate(${turn}rad) scale(${scaleX}, ${scaleY})`;
 }

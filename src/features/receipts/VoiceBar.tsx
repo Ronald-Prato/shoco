@@ -20,7 +20,7 @@ export function VoiceBar({ voice, hint }: { voice: VoiceNote; hint: string }) {
   return (
     <Rise style={styles.frame}>
       <View style={styles.bar} role="group" aria-label={v.button}>
-        <IconButton icon="x" label={v.cancel} tint={color.onDark} onPress={voice.cancel} dark />
+        <IconButton icon="x" label={v.cancel} onPress={voice.cancel} />
         {phase === "recording" ? (
           <Waves level={voice.level} />
         ) : (
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.panel,
   },
   status: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.sm },
-  dot: { width: 9, height: 9, borderRadius: radius.pill, backgroundColor: "#FF6B5E" },
+  dot: { width: 9, height: 9, borderRadius: radius.pill, backgroundColor: color.danger },
   time: { minWidth: 36, fontVariant: ["tabular-nums"] },
   waves: {
     flex: 1,

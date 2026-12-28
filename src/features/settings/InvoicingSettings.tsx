@@ -64,7 +64,7 @@ export function InvoicingSettings() {
       ? s.samePrefix
       : oddPrefix(value.creditPrefix);
   return (
-    <View style={{ maxWidth: 640, gap: space.xxl }}>
+    <View style={{ maxWidth: 720, gap: space.lg }}>
       <Section
         title={s.numbering}
         text={next === null ? undefined : s.nextPreview(formatNumber(value.prefix, next))}

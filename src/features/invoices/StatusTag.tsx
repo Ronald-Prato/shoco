@@ -6,14 +6,14 @@ import { Text } from "@/ui/Text";
 import { color, radius, space } from "@/ui/theme";
 
 type Look = { dot: string; background: string };
-const NEUTRAL: Look = { dot: color.faint, background: color.canvas };
+const NEUTRAL: Look = { dot: color.faint, background: color.tint };
 const LOOKS: Record<keyof Dictionary["status"], Look> = {
   draft: NEUTRAL,
-  open: { dot: color.sun, background: color.sunSoft },
+  open: { dot: color.accent, background: color.accentSoft },
   overdue: { dot: color.danger, background: color.dangerSoft },
-  paid: { dot: color.sea, background: color.seaSoft },
+  paid: { dot: color.good, background: color.goodSoft },
   credited: NEUTRAL,
-  issued: { dot: color.sea, background: color.seaSoft },
+  issued: { dot: color.good, background: color.goodSoft },
   refund: { dot: color.sun, background: color.sunSoft },
 };
 

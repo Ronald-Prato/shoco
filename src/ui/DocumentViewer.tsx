@@ -6,7 +6,7 @@ import { IconButton } from "./Button";
 import { Rise, useFarewell } from "./motion";
 import { Pan } from "./Pan";
 import { Text } from "./Text";
-import { color, SAFE_TOP, space } from "./theme";
+import { color, onNight, SAFE_TOP, space } from "./theme";
 
 const LEVELS = [1, 1.5, 2, 2.5, 3];
 /** The widest a page is at the first level. */
@@ -50,7 +50,7 @@ function Viewer({
   const width = Math.min(window.width - 2 * space.md, MAX_WIDTH) * LEVELS[level]!;
   return (
     <Rise ref={screen} from={24} style={styles.screen}>
-      <View style={styles.bar}>
+      <View {...onNight} style={styles.bar}>
         <Text variant="heading" level={2} lines={1} style={styles.title}>
           {title}
         </Text>
@@ -76,17 +76,16 @@ function Viewer({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, minHeight: 0, paddingTop: SAFE_TOP as never, backgroundColor: color.canvas },
+  screen: { flex: 1, minHeight: 0, backgroundColor: color.canvas },
   bar: {
-    minHeight: 56,
+    minHeight: 60,
     flexDirection: "row",
     alignItems: "center",
     gap: space.xs,
     paddingLeft: space.lg,
     paddingRight: space.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: color.line,
-    backgroundColor: color.surface,
+    paddingTop: SAFE_TOP as never,
+    backgroundColor: color.night,
   },
   title: { flex: 1 },
   page: { marginHorizontal: "auto", flexShrink: 0 },
