@@ -147,6 +147,12 @@ A colour has one job, and screens use its name in `theme.ts`, never a value:
 - **The home and the taxes are put away.** They keep working at their addresses (`/home`, `/taxes`,
   `/settings?section=taxes`), but nothing links to them, because they only know about invoices. To
   bring them back, list them in `Shell.tsx` and `SettingsScreen.tsx`.
+- **The app speaks three languages, the documents another three.** The app is in English, Spanish or
+  Papiamento: it starts in the language of the device, and the switch is in the settings, in the menu
+  of a computer and on every page outside of the menu. The choice stays on that device. Receipts and
+  invoices have a language of their own, for the customer: Dutch, Papiamento or English, never
+  Spanish, because article 48(3) of the general tax ordinance asks for one of those. A business that
+  signs up in Papiamento starts with documents in Papiamento.
 - **Receipts and invoices are apart.** Each has its own numbers, and the dashboard adds up receipts
   only. A paid invoice does not make a receipt. They share the clients, the inventory and, in
   the settings, the language, the currency and the last line.

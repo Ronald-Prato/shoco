@@ -188,7 +188,7 @@ export const en = {
     language: "Receipt language",
     sample: "Sample receipt",
     customer: "Customer",
-    customerPlaceholder: "Name, if you want",
+    customerPlaceholder: "Optional",
     savedClients: "Choose a client",
     isClient: "One of your clients",
     willBeClient: "New: it will be saved in your clients",
@@ -684,6 +684,8 @@ export const en = {
     businessText: "Receipts and invoices you already made keep the details they were made with.",
     receiptsText:
       "For new receipts, and also for new invoices. What you already made stays as it is.",
+    documentLanguages:
+      "The law of Aruba asks for Dutch, Papiamento or English, whatever the language of the app.",
     closing: "Closing line",
     closingHint: 'Printed at the end instead of "Thank you for your purchase!"',
     template: "Layout",

@@ -5,7 +5,7 @@ import { PAPER_WIDTH } from "@/features/receipts/Paper";
 import { GoogleButton } from "@/features/session/GoogleButton";
 import { TestSignIn, testSignInEnabled } from "@/features/session/TestSignIn";
 import { LanguageSwitch } from "@/features/shell/LanguageSwitch";
-import { useI18n } from "@/i18n";
+import { documentLanguage, useI18n } from "@/i18n";
 import { siteUrl } from "@/lib/device";
 import { useWide } from "@/lib/hooks";
 import { Card } from "@/ui/Card";
@@ -90,8 +90,7 @@ export function Landing() {
 function Showcase() {
   const { t, locale } = useI18n();
   const document = useMemo(
-    // Receipts are not written in Spanish: the law asks for Dutch, Papiamento or English.
-    () => sampleReceipt({ url: siteUrl(), language: locale === "pap" ? "pap" : "en" }),
+    () => sampleReceipt({ url: siteUrl(), language: documentLanguage(locale) }),
     [locale],
   );
   return (

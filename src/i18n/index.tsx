@@ -1,6 +1,7 @@
 import { ConvexError } from "convex/values";
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import { APP_ERROR_CODES, type AppErrorCode } from "@shared/errors";
+import type { DocumentLanguage } from "@shared/invoice/model";
 import { announceLanguage, deviceLanguage } from "@/lib/device";
 import { readPreference, writePreference } from "@/lib/storage";
 import { en } from "./en";
@@ -48,6 +49,13 @@ export function useI18n(): I18n {
   if (!value) throw new Error("useI18n needs an I18nProvider");
   return value;
 }
+
+/**
+ * What receipts and invoices are written in for somebody who reads the app in this language.
+ * Never Spanish: the law asks for Dutch, Papiamento or English.
+ */
+export const documentLanguage = (locale: Locale): DocumentLanguage =>
+  locale === "es" ? "en" : locale;
 
 /** What to tell the person about anything thrown by the backend. Null if it was not expected. */
 export function errorText(error: unknown, t: Dictionary): string | null {

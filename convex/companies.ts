@@ -7,6 +7,7 @@ import {
   MAX_LOGO_BYTES,
   USD_PEG,
   vBranding,
+  vDocumentLanguage,
   vIssuer,
 } from "../shared/invoice/model";
 import { TERMS_VERSION } from "../shared/legal";
@@ -51,9 +52,10 @@ export const get = companyQuery({
 });
 
 export const create = userMutation({
-  args: { issuer: vIssuer },
+  /** The language of its documents until the settings say another. */
+  args: { issuer: vIssuer, language: v.optional(vDocumentLanguage) },
   returns: v.id("companies"),
-  handler: async (ctx, { issuer }) => {
+  handler: async (ctx, { issuer, language = "en" }) => {
     if (await companyOf(ctx, ctx.userId)) fail("companyExists");
     const consent = await ctx.db
       .query("consents")
@@ -71,7 +73,7 @@ export const create = userMutation({
         creditPrefix: "CN-",
         termsDays: 30,
         currency: "AWG",
-        language: "en",
+        language,
         usdRate: USD_PEG,
       },
       tax: { regime: "standard", basis: "cash" },

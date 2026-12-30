@@ -4,7 +4,6 @@ import { useState } from "react";
 import { View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
 import { SignOutButton } from "@/features/session/SignOutButton";
-import { LanguageSwitch } from "@/features/shell/LanguageSwitch";
 import { useI18n } from "@/i18n";
 import { saveFile } from "@/lib/browser";
 import { useTask, useToday } from "@/lib/hooks";
@@ -27,8 +26,7 @@ export function AccountSettings() {
   return (
     <View style={{ maxWidth: 720, gap: space.lg }}>
       <Section title={s.account} text={me?.email ?? undefined}>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", marginLeft: -space.md }}>
-          <LanguageSwitch />
+        <View style={{ alignItems: "flex-start", marginLeft: -space.md }}>
           <SignOutButton />
         </View>
       </Section>

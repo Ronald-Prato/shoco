@@ -1617,11 +1617,24 @@ export const flows = {
     await visit(page, "/terms");
     const copy = await downloadFrom(page, () => button(page, "Warda un copia").click());
     assert.match(copy.name, /^shoco-terms-.*-pap\.txt$/);
-    await visit(page, "/");
-    await chooseLanguage(page, "English");
     await signIn(page);
-    await setUpBusiness(page);
-    await visit(page, "/settings?section=account");
+    await field(page, "Nomber legal").fill("Cunucu Studio VBA");
+    await button(page, "Sigui").click();
+    await field(page, "Adres").fill("Caya G.F. Betico Croes 12\nOranjestad, Aruba");
+    await button(page, "Sigui").click();
+    await field(page, "Persoonsnummer").fill("12345678");
+    await button(page, "Sigui").click();
+    await page.getByRole("checkbox").click();
+    await button(page, "Sigui").click();
+    await page.getByRole("heading", { name: "Benta", level: 1 }).waitFor();
+    // Its receipts start in the same language.
+    await visit(page, "/settings?section=receipts");
+    const written = page.getByRole("radiogroup", { name: "Idioma di e recibo" });
+    await written.getByRole("radio", { name: "Papiamento", checked: true }).waitFor();
+    // The switch is in sight in every section, starting with the first one.
+    await visit(page, "/settings");
+    await chooseLanguage(page, "Español");
+    await page.getByRole("heading", { name: "Ajustes", level: 1 }).waitFor();
     await chooseLanguage(page, "Papiamento");
     // The choice is kept, and the open menu says which one it is.
     await page.reload();

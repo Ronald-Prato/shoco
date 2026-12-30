@@ -40,6 +40,7 @@ export function radio(selected: boolean) {
 
 type SegmentedProps<Value extends string> = {
   label: string;
+  hint?: string;
   value: Value;
   options: readonly { value: Value; label: string }[];
   onChange: (value: Value) => void;
@@ -54,6 +55,7 @@ type SegmentedProps<Value extends string> = {
 /** A few exclusive options, all visible. */
 export function Segmented<Value extends string>({
   label,
+  hint,
   value,
   options,
   onChange,
@@ -88,6 +90,11 @@ export function Segmented<Value extends string>({
           );
         })}
       </RadioGroup>
+      {hint ? (
+        <Text variant="small" tone="muted">
+          {hint}
+        </Text>
+      ) : null}
     </View>
   );
 }

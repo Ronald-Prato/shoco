@@ -41,6 +41,7 @@ export function ReceiptSettings() {
           { value: "nl", label: t.languages.nl },
           { value: "pap", label: t.languages.pap },
         ]}
+        hint={s.documentLanguages}
       />
       <Segmented
         label={t.editor.currency}

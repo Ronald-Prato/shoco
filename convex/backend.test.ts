@@ -236,6 +236,16 @@ describe("access", () => {
     });
   });
 
+  it("starts the documents in the language of who signs up", async () => {
+    const t = backend();
+    const { user } = await business(t);
+    expect((await user.query(api.companies.get, {})).invoicing.language).toBe("en");
+    const other = await signIn(t);
+    await other.mutation(api.users.acceptTerms, { version: TERMS_VERSION });
+    await other.mutation(api.companies.create, { issuer: ISSUER, language: "pap" });
+    expect((await other.query(api.companies.get, {})).invoicing.language).toBe("pap");
+  });
+
   it("keeps companies apart", async () => {
     const t = backend();
     const alice = await business(t);

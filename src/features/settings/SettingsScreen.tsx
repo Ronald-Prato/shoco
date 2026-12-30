@@ -1,5 +1,6 @@
 import { useLocalSearchParams } from "expo-router";
 import type { ComponentType } from "react";
+import { LanguageSwitch } from "@/features/shell/LanguageSwitch";
 import { useI18n } from "@/i18n";
 import { SectionLinks } from "@/ui/Choice";
 import { Rise } from "@/ui/motion";
@@ -33,7 +34,13 @@ export function SettingsScreen() {
   return (
     <Page
       title={t.settings.title}
-      actions={<ThemeSwitch />}
+      // Both are of this device and are saved at once, so they are at hand in every section.
+      actions={
+        <>
+          <LanguageSwitch />
+          <ThemeSwitch />
+        </>
+      }
       head={
         <SectionLinks
           label={t.settings.title}

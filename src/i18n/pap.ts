@@ -680,6 +680,8 @@ export const pap: Dictionary = {
     businessText: "Recibonan y facturanan cu bo a traha caba ta keda cu e datonan di e momento ey.",
     receiptsText:
       "Pa recibo nobo y tambe pa factura nobo. Esnan cu bo a traha caba ta keda manera nan ta.",
+    documentLanguages:
+      "Ley di Aruba ta pidi Hulandes, Papiamento of Ingles, sin importa e idioma di e app.",
     closing: "Frase final",
     closingHint: 'Ta sali na final na luga di "Danki pa bo compra!"',
     template: "Diseño",

@@ -12,7 +12,7 @@ import {
   IssuerForm,
 } from "@/features/company/IssuerForm";
 import { LanguageSwitch } from "@/features/shell/LanguageSwitch";
-import { type Dictionary, useI18n } from "@/i18n";
+import { type Dictionary, documentLanguage, useI18n } from "@/i18n";
 import { focusFirstError } from "@/lib/fields";
 import { useTask, useWide } from "@/lib/hooks";
 import { Card } from "@/ui/Card";
@@ -179,7 +179,7 @@ function Question({
   issuer: IssuerFields;
   accepted: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const router = useRouter();
   const { setAnswers, clearAnswers } = useAnswers();
   const acceptTerms = useMutation(api.users.acceptTerms);
@@ -193,7 +193,7 @@ function Question({
     if (!last) return router.push(stepHref(index + 1));
     await acceptTerms({ version: TERMS_VERSION });
     // The new business makes the route lead to the app.
-    await create({ issuer });
+    await create({ issuer, language: documentLanguage(locale) });
     clearAnswers();
     // The questions are over, so Back does not go through them again.
     if (router.canDismiss()) router.dismissAll();

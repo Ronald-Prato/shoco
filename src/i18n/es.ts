@@ -42,7 +42,7 @@ export const es: Dictionary = {
     home: "Inicio",
     sales: "Ventas",
     receipts: "Recibos",
-    dashboard: "Dashboard",
+    dashboard: "Panel",
     invoices: "Facturas",
     clients: "Clientes",
     items: "Inventario",
@@ -188,7 +188,7 @@ export const es: Dictionary = {
     language: "Idioma del recibo",
     sample: "Recibo de ejemplo",
     customer: "Cliente",
-    customerPlaceholder: "Nombre, si quieres",
+    customerPlaceholder: "Opcional",
     savedClients: "Elegir un cliente",
     isClient: "Está en tus clientes",
     willBeClient: "Nuevo: se guardará en tus clientes",
@@ -196,7 +196,7 @@ export const es: Dictionary = {
     seeClient: "Ver cliente",
   },
   dashboard: {
-    title: "Dashboard",
+    title: "Panel",
     period: "Periodo",
     periods: { week: "7 días", month: "4 semanas", year: "12 meses" },
     sold: "Vendido",
@@ -681,6 +681,8 @@ export const es: Dictionary = {
     businessText: "Los recibos y facturas ya creados conservan los datos con los que se hicieron.",
     receiptsText:
       "Para los recibos nuevos y también para las facturas nuevas. Lo que ya creaste no cambia.",
+    documentLanguages:
+      "La ley de Aruba pide neerlandés, papiamento o inglés, sea cual sea el idioma de la app.",
     closing: "Frase de cierre",
     closingHint: "Se imprime al final en lugar del agradecimiento de siempre",
     template: "Diseño",
