@@ -38,7 +38,8 @@ import { G, Path, type PathProps } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
 import { resolve } from "./css";
 import { pathLength } from "./pathLength";
-import { themed, useValues } from "./scope.native";
+import { Ground } from "./primitives.native";
+import { ScopeContext, themed, useValues } from "./scope.native";
 import { BEAT, EASE, TIME } from "./timing";
 
 export { BEAT, EASE, TIME };
@@ -72,6 +73,8 @@ export type MotionViewProps = Omit<ViewProps, "style" | "children"> & {
   ref?: Ref<ComponentRef<typeof View>>;
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
+  /** From alwaysLight and onNight. */
+  dataSet?: { theme?: "light" | "night" };
   initial?: Look | string | false;
   animate?: Look | string;
   whileInView?: Look;
@@ -128,10 +131,13 @@ export function MotionView({
   exit,
   transition,
   variants,
+  dataSet,
   children,
   ...props
 }: MotionViewProps) {
-  const values = useValues();
+  const scope = use(ScopeContext);
+  const theme = dataSet?.theme;
+  const values = theme ? scope[theme] : scope.values;
   const still = useReducedMotion();
   const turns = use(Turns);
   const leads = typeof animate === "string";
@@ -164,7 +170,8 @@ export function MotionView({
       {children}
     </Animated.View>
   );
-  return leads ? <Leader variants={variants}>{view}</Leader> : view;
+  const placed = theme ? <Ground name={theme}>{view}</Ground> : view;
+  return leads ? <Leader variants={variants}>{placed}</Leader> : placed;
 }
 
 function Leader({ variants, children }: { variants?: Variants; children: ReactNode }) {

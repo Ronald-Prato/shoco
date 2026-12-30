@@ -308,48 +308,50 @@ function Editor(props: EditorProps) {
   return (
     <View style={styles.screen}>
       <PageTitle>{title}</PageTitle>
-      <Head
-        compact
-        width="all"
-        collapse={collapse}
-        title={title}
-        back={{
-          onPress: () =>
-            guard.ask(() => (router.canGoBack() ? router.back() : router.replace("/invoices"))),
-        }}
-        status={
-          <SaveStatus
-            state={autosave.state}
-            problem={invalid}
-            onRetry={() => void autosave.retry()}
-          />
-        }
-        actions={
-          <>
-            {autosave.deletable ? (
-              <IconButton
-                framed
-                icon="trash-2"
-                label={e.delete}
-                onPress={() => setConfirmingDelete(true)}
-              />
-            ) : null}
-            {wide ? issueButton : null}
-          </>
-        }
-      >
-        {wide ? null : (
-          <Tabs
-            label={e.preview}
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: "details", label: e.details },
-              { value: "preview", label: e.preview },
-            ]}
-          />
-        )}
-      </Head>
+      <View style={styles.head}>
+        <Head
+          compact
+          width="all"
+          collapse={collapse}
+          title={title}
+          back={{
+            onPress: () =>
+              guard.ask(() => (router.canGoBack() ? router.back() : router.replace("/invoices"))),
+          }}
+          status={
+            <SaveStatus
+              state={autosave.state}
+              problem={invalid}
+              onRetry={() => void autosave.retry()}
+            />
+          }
+          actions={
+            <>
+              {autosave.deletable ? (
+                <IconButton
+                  framed
+                  icon="trash-2"
+                  label={e.delete}
+                  onPress={() => setConfirmingDelete(true)}
+                />
+              ) : null}
+              {wide ? issueButton : null}
+            </>
+          }
+        >
+          {wide ? null : (
+            <Tabs
+              label={e.preview}
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: "details", label: e.details },
+                { value: "preview", label: e.preview },
+              ]}
+            />
+          )}
+        </Head>
+      </View>
       {autosave.state === "conflict" ? (
         <View style={styles.conflict}>
           <Notice tone="warning">
@@ -492,6 +494,8 @@ function SaveStatus({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   screen: { flex: 1, paddingTop: SAFE_TOP as never, backgroundColor: color.night },
+  // What the curve of the night lets through.
+  head: { zIndex: 2, backgroundColor: color.canvas },
   conflict: { padding: space.lg, paddingTop: space.xl, backgroundColor: color.canvas },
   choices: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   failed: { flexDirection: "row", alignItems: "center" },

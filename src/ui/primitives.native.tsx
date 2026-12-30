@@ -77,7 +77,13 @@ export function View({
 }
 
 /** What is in here takes the colours that fit there. */
-function Ground({ name, children }: { name: "light" | "night" | "page"; children: ReactNode }) {
+export function Ground({
+  name,
+  children,
+}: {
+  name: "light" | "night" | "page";
+  children: ReactNode;
+}) {
   const around = use(ScopeContext);
   const scope = useMemo(() => ({ ...around, values: around[name] }), [around, name]);
   return <ScopeContext value={scope}>{children}</ScopeContext>;

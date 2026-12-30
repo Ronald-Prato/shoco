@@ -253,6 +253,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: BAR,
+    // Folded, it is all there is of the night, and it has the same curve.
+    borderBottomLeftRadius: TIGHT,
     backgroundColor: color.night,
   },
   corner: {
