@@ -51,8 +51,8 @@ export function DashboardScreen() {
       >
         <PageTitle>{d.title}</PageTitle>
         <View role="main">
-          <View {...onNight} style={styles.night}>
-            <View style={[frame, styles.top]}>
+          <View style={styles.night}>
+            <View {...onNight} style={[frame, styles.top]}>
               <Rise style={styles.header}>
                 <View style={styles.heading}>
                   <Text style={styles.quiet} lines={1}>
@@ -116,6 +116,7 @@ export function DashboardScreen() {
                 </View>
               )}
             </View>
+            {/* Not on the night: it has the colour of the sheet it joins. */}
             <Wave />
           </View>
           {sales && latest && !none ? (
