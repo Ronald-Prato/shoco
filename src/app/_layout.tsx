@@ -4,6 +4,7 @@ import "@/global.css";
 import { useFonts } from "expo-font";
 import { type ErrorBoundaryProps, Slot } from "expo-router";
 import { useEffect } from "react";
+import { Opening } from "@/features/opening/Opening";
 import { ForgetUnsent } from "@/features/session/ForgetUnsent";
 import { I18nProvider, useI18n } from "@/i18n";
 import { paintBrowserBar } from "@/lib/appearance";
@@ -38,7 +39,16 @@ export default function RootLayout() {
     [font.monoBold]: monoBold,
   });
   useEffect(paintBrowserBar, []);
-  if (!loaded && !error) return null;
+  const ready = loaded || error !== null;
+  return (
+    <>
+      {ready ? <App /> : null}
+      <Opening named={ready} />
+    </>
+  );
+}
+
+function App() {
   return (
     <I18nProvider>
       <MotionProvider>

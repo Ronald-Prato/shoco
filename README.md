@@ -77,6 +77,10 @@ keep a copy of it.
 - **Google opens in the browser of the phone** and comes back through `/app/return` in
   `convex/http.ts`, because the sign-in only returns to addresses of the web. That page opens
   `shoco://signed-in`.
+- **It opens with a bird that becomes the owl of the logo**, in under three seconds and over the app
+  while it loads (`src/features/opening/`). `flight.ts` works out every moment of it. The screen of
+  the system before it, in `app.json`, is plain on purpose: it is its first frame. People who ask
+  their phone for less motion go straight to the app.
 - Links for customers go to `EXPO_PUBLIC_SITE_URL`, or to the live site without it.
 - The logo of the invoices is chosen on the web: the settings of the phone say so. There, a colour is
   one of the suggested ones or its code.
