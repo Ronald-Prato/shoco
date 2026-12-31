@@ -3,7 +3,7 @@
     "name": "Shoco",
     "slug": "shoco",
     "scheme": "shoco",
-    "version": "0.3.1",
+    "version": "0.3.2",
     "userInterfaceStyle": "automatic",
     "web": {
       "bundler": "metro",
@@ -17,6 +17,12 @@
         "expo-audio",
         {
           "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": false
         }
       ],
       "expo-sharing",
@@ -40,7 +46,7 @@
     "icon": "./assets/icon.png",
     "android": {
       "package": "com.shoco.app",
-      "versionCode": 4,
+      "versionCode": 5,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon.png",

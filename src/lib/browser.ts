@@ -27,9 +27,9 @@ export async function shareFile(blob: Blob, name: string): Promise<boolean> {
   }
 }
 
-export const canPickImages = () => true;
+export type PickedImage = File;
 
-export function pickImage(): Promise<File | null> {
+export function pickImage(): Promise<PickedImage | null> {
   return new Promise((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
@@ -45,7 +45,7 @@ const MAX_SIDE = 800;
 export type LogoImage = { bytes: ArrayBuffer; url: string; width: number; height: number };
 
 /** Any image the browser can show, as a PNG small enough for a crisp logo. Null if unreadable. */
-export async function toLogoPng(file: File): Promise<LogoImage | null> {
+export async function toLogoPng(file: PickedImage): Promise<LogoImage | null> {
   const source = URL.createObjectURL(file);
   try {
     const image = new Image();

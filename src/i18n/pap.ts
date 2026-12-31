@@ -696,7 +696,6 @@ export const pap: Dictionary = {
     papers: { a4: "A4", letter: "Letter" },
     logo: "Logo",
     logoHint: "PNG of JPG. Un PNG transparente ta mustra mihor.",
-    logoOnWeb: "Pa awor, bo ta scoge e logo riba e website di Shoco.",
     uploadLogo: "Upload logo",
     changeLogo: "Cambia logo",
     removeLogo: "Kita logo",

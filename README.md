@@ -82,8 +82,10 @@ keep a copy of it.
   the system before it, in `app.json`, is plain on purpose: it is its first frame. People who ask
   their phone for less motion go straight to the app.
 - Links for customers go to `EXPO_PUBLIC_SITE_URL`, or to the live site without it.
-- The logo of the invoices is chosen on the web: the settings of the phone say so. There, a colour is
-  one of the suggested ones or its code.
+- The logo of the invoices comes from the list of photos of Android, which gives the app only the one
+  that was chosen, so it asks for no permission. `cameraPermission` is off in `app.json`; the one of
+  the microphone has to stay, for voice notes.
+- A colour is one of the suggested ones or its code.
 - `patches/` has a change to react-native-svg: it parsed the whole font again for every text, and
   a receipt took seconds to appear on a slow phone.
 

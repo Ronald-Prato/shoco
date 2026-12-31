@@ -700,7 +700,6 @@ export const en = {
     papers: { a4: "A4", letter: "Letter" },
     logo: "Logo",
     logoHint: "PNG or JPG. A transparent PNG looks best.",
-    logoOnWeb: "For now, the logo is chosen on the Shoco website.",
     uploadLogo: "Upload logo",
     changeLogo: "Change logo",
     removeLogo: "Remove logo",

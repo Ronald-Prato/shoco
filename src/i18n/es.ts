@@ -697,7 +697,6 @@ export const es: Dictionary = {
     papers: { a4: "A4", letter: "Carta" },
     logo: "Logo",
     logoHint: "PNG o JPG. Queda mejor un PNG transparente.",
-    logoOnWeb: "Por ahora, el logo se elige en la web de Shoco.",
     uploadLogo: "Subir logo",
     changeLogo: "Cambiar logo",
     removeLogo: "Quitar logo",
