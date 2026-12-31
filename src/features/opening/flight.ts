@@ -15,6 +15,9 @@ const BEAK = 4 * BEAT;
 const LAST = 5.5 * BEAT;
 const LEAVES = 154;
 const GONE = 168;
+/** It is the logo and nothing moves: a page can take over. */
+const RESTS = 146;
+export const RESTS_SECONDS = (LEAD + RESTS) / 60;
 export const OPENING_SECONDS = (LEAD + GONE) / 60;
 
 /** The logo, in the 32 × 32 of ui/Logo.tsx. */
@@ -52,11 +55,11 @@ export function placeOn(width: number, height: number): Place {
   };
 }
 
-const mix = (from: number, to: number, part: number) => {
+export const mix = (from: number, to: number, part: number) => {
   "worklet";
   return from + (to - from) * part;
 };
-const part = (now: number, from: number, to: number) => {
+export const part = (now: number, from: number, to: number) => {
   "worklet";
   return Math.min(1, Math.max(0, (now - from) / (to - from)));
 };
@@ -76,7 +79,7 @@ const bezier = (x: number, ax: number, ay: number, bx: number, by: number) => {
   }
   return 3 * ay * t * (1 - t) ** 2 + 3 * by * t * t * (1 - t) + t ** 3;
 };
-const arriving = (x: number) => {
+export const arriving = (x: number) => {
   "worklet";
   return bezier(x, 0.16, 1, 0.3, 1);
 };
@@ -84,7 +87,7 @@ const falling = (x: number) => {
   "worklet";
   return bezier(x, 0.7, 0, 0.95, 0.45);
 };
-const soft = (x: number) => {
+export const soft = (x: number) => {
   "worklet";
   return bezier(x, 0.7, 0, 0.2, 1);
 };

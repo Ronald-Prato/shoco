@@ -60,6 +60,7 @@ export const en = {
     text: "Write what you sold right on the paper and hand it over. Shoco numbers every sale and keeps it for you.",
     google: "Continue with Google",
     starting: "Opening Google",
+    begin: "Tap the screen to begin",
     agree: "By continuing you will be asked to accept the terms before you start.",
     terms: "Terms",
     privacy: "Privacy",

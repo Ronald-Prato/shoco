@@ -58,6 +58,7 @@ export const pap: Dictionary = {
     text: "Skirbi loke bo a bende riba e papel mes y entreg'e. Shoco ta number cada benta y ta ward'e pa bo.",
     google: "Sigui cu Google",
     starting: "Ta habri Google",
+    begin: "Mishi e pantaya pa cuminsa",
     agree: "Si bo sigui, nos ta pidi bo aceptacion di e condicionnan prome cu bo cuminsa.",
     terms: "Condicionnan",
     privacy: "Privacidad",

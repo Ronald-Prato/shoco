@@ -60,6 +60,7 @@ export const es: Dictionary = {
     text: "Escribe lo que vendiste sobre el mismo papel y entrégalo. Shoco numera cada venta y te la guarda.",
     google: "Continuar con Google",
     starting: "Abriendo Google",
+    begin: "Toca la pantalla para empezar",
     agree: "Antes de empezar te pediremos que aceptes los términos.",
     terms: "Términos",
     privacy: "Privacidad",

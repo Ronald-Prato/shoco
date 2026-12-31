@@ -1,5 +1,5 @@
 import * as SplashScreen from "expo-splash-screen";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedProps } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
@@ -16,7 +16,9 @@ import {
   type Place,
   placeOn,
   PUPIL,
+  RESTS_SECONDS,
 } from "./flight";
+import { isAwaited, openingIsOver } from "./handover";
 
 /** The same in both themes. The night is also the screen of the system before it, in app.json. */
 const NIGHT = "#0a1d33";
@@ -33,6 +35,10 @@ export function Opening({ named }: { named: boolean }) {
   const still = useStill();
   const [place, setPlace] = useState<Place | null>(null);
   const [over, setOver] = useState(still);
+  const end = useCallback(() => setOver(true), []);
+  useEffect(() => {
+    if (over) openingIsOver();
+  }, [over]);
   if (over) return null;
   return (
     <View
@@ -44,7 +50,7 @@ export function Opening({ named }: { named: boolean }) {
         setPlace(placeOn(nativeEvent.layout.width, nativeEvent.layout.height));
       }}
     >
-      {place ? <Scene place={place} named={named} onEnd={() => setOver(true)} /> : null}
+      {place ? <Scene place={place} named={named} onEnd={end} /> : null}
     </View>
   );
 }
@@ -88,6 +94,14 @@ function Scene({ place, named, onEnd }: { place: Place; named: boolean; onEnd: (
     ),
     { seconds: OPENING_SECONDS, running, onEnd },
   );
+  useEffect(() => {
+    if (!running) return;
+    // A page that is not ready yet finds the opening fading, or gone.
+    const rest = setTimeout(() => {
+      if (isAwaited()) onEnd();
+    }, RESTS_SECONDS * 1000);
+    return () => clearTimeout(rest);
+  }, [running, onEnd]);
   const { unit, left, top, sun } = place;
   const at = useMemo(() => {
     const round = (x: number, y: number, radius: number) => ({
