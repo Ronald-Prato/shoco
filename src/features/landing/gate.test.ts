@@ -10,11 +10,12 @@ const phones = [
 
 describe("the way in on a phone", () => {
   it.each(phones)("starts as the opening ends: only the logo, on the night ($height)", (gate) => {
-    const { frame, night, logo, coloured, white, hint, button } = gateAt(gate, 0, 0);
+    const { frame, night, rim, logo, coloured, white, hint, button } = gateAt(gate, 0, 0);
     expect(frame).toEqual({ left: 0, top: 0, width: gate.width, height: gate.height, radius: 0 });
     expect(night.opacity).toBe(1);
     expect(logo.y).toBeCloseTo(0);
     expect([logo.scaleX, logo.scaleY]).toEqual([1, 1]);
+    expect(rim.opacity).toBe(0);
     expect([coloured, white, hint, button].map(({ opacity }) => opacity)).toEqual([1, 0, 0, 0]);
   });
 

@@ -1,4 +1,3 @@
-import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -113,6 +112,7 @@ function Way({ gate }: { gate: Gate }) {
     const { radius, ...place } = scene.get().frame;
     return { ...place, borderRadius: radius };
   });
+  const rim = useAnimatedStyle(() => ({ opacity: scene.get().rim.opacity }));
   /** What covers the photo moves with it, and does not grow with it. */
   const cover = useAnimatedStyle(() => {
     const { left: x, top: y } = scene.get().frame;
@@ -120,7 +120,6 @@ function Way({ gate }: { gate: Gate }) {
   });
   return (
     <>
-      <StatusBar style={open ? "dark" : "light"} />
       <Animated.View style={[styles.frame, frame]}>
         <FrameView frames={scene} pose={POSES.photo} style={screen}>
           <Image
@@ -141,6 +140,7 @@ function Way({ gate }: { gate: Gate }) {
           />
         </Animated.View>
       </Animated.View>
+      <Animated.View style={[styles.rim, frame, rim]} />
       <FrameView
         frames={scene}
         pose={POSES.logo}
@@ -248,9 +248,10 @@ function Owl({ size, eyes, fill }: { size: number; eyes: string[]; fill: string 
 }
 
 const styles = StyleSheet.create({
-  /** Behind the frame. It only shows when the frame draws back. */
-  all: { flex: 1, backgroundColor: SUN, overflow: "hidden" },
+  /** The night is around the photo when it draws back, as it is around every page. */
+  all: { flex: 1, backgroundColor: NIGHT, overflow: "hidden" },
   frame: { position: "absolute", overflow: "hidden", backgroundColor: NIGHT },
+  rim: { position: "absolute", borderWidth: 3, borderColor: SUN },
   name: {
     position: "absolute",
     left: 0,
@@ -275,9 +276,9 @@ const styles = StyleSheet.create({
     inset: -1.5,
     borderRadius: 20,
     borderWidth: 1.5,
-    borderColor: WHITE,
+    borderColor: SUN,
   },
-  dot: { width: 15, height: 15, borderRadius: 8, backgroundColor: WHITE },
+  dot: { width: 15, height: 15, borderRadius: 8, backgroundColor: SUN },
   begin: { fontFamily: font.medium, fontSize: 15, lineHeight: 22, color: WHITE },
   ripple: {
     position: "absolute",
@@ -285,7 +286,7 @@ const styles = StyleSheet.create({
     height: 2 * RIPPLE,
     borderRadius: RIPPLE,
     borderWidth: 2,
-    borderColor: WHITE,
+    borderColor: SUN,
   },
   button: { position: "absolute", gap: 12 },
 });

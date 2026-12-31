@@ -57,6 +57,8 @@ export type Scene = {
   /** On the screen, wherever the frame is. */
   photo: Pose;
   night: Pose;
+  /** The line around the frame. */
+  rim: Pose;
   logo: Pose;
   /** The logo in its colours, and in white. */
   coloured: Pose;
@@ -102,6 +104,7 @@ export function gateAt(gate: Gate, came: number, opened: number): Scene {
     frame,
     photo: { x: -frame.left, y: -frame.top, scaleX: wide, scaleY: wide },
     night: { opacity: mix(mix(1, DUSK, come), 0, lift) },
+    rim: { opacity: part(opened, 0.04, 0.2) },
     logo: {
       y: (mix(waits, rests, back) - middle) * come,
       scaleX: size,

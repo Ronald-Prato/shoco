@@ -96,7 +96,7 @@ keep a copy of it.
   the system before it, in `app.json`, is plain on purpose: it is its first frame. People who ask
   their phone for less motion go straight to the app.
 - **On a phone nobody reads a page before they sign in**: `Landing.native.tsx` takes over from the last
-  frame of the opening, with a photo (`assets/sign-in.jpg`, made with AI: that person does not exist)
+  frame of the opening, with a photo (`assets/sign-in.jpg`, made with AI: that person does not exist, and the sky has the blues of the app)
   that waits for a touch and then draws back around the button of Google. `gate.ts` works out every
   moment of it. The page with the example and the terms is only on the web.
 - Links for customers go to `EXPO_PUBLIC_SITE_URL`, or to the live site without it.
