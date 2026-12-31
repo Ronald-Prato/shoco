@@ -2,6 +2,7 @@ import { vGoogleProfile } from "@convex-dev/auth/methods/google/server";
 import { v } from "convex/values";
 import { TERMS_VERSION } from "../shared/legal";
 import { env, internalMutation } from "./_generated/server";
+import { giveWallet } from "./lib/credits";
 import { fail } from "./lib/errors";
 import { companyOf, userMutation, visitorQuery } from "./lib/functions";
 
@@ -10,12 +11,15 @@ const vGoogleMethod = v.object({ name: v.literal("google"), profile: vGoogleProf
 export const createFromGoogle = internalMutation({
   args: { method: vGoogleMethod },
   returns: v.id("users"),
-  handler: async (ctx, { method: { profile } }) =>
-    await ctx.db.insert("users", {
+  handler: async (ctx, { method: { profile } }) => {
+    const userId = await ctx.db.insert("users", {
       email: profile.email,
       name: profile.name,
       picture: profile.picture,
-    }),
+    });
+    await giveWallet(ctx, userId, profile.id);
+    return userId;
+  },
 });
 
 /** Google is the source of truth for the name, email and picture. */
@@ -28,6 +32,7 @@ export const refreshFromGoogle = internalMutation({
       name: profile.name,
       picture: profile.picture,
     });
+    await giveWallet(ctx, userId, profile.id);
     return null;
   },
 });

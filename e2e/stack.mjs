@@ -112,6 +112,24 @@ async function setBackendEnv(env) {
   await run(CONVEX, ["env", "set", "--force", "--from-file", file], { cwd: BACKEND, env });
 }
 
+/** Runs a function of the backend that the app cannot call. */
+export const runInternal = async (name, args) =>
+  JSON.parse(
+    await run(CONVEX, ["run", name, JSON.stringify(args)], {
+      cwd: BACKEND,
+      env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" },
+    }),
+  );
+
+/** The rows of a table, newest first. */
+export const rowsOf = async (table) =>
+  JSON.parse(
+    await run(CONVEX, ["data", table, "--limit", "1000", "--format", "jsonArray"], {
+      cwd: BACKEND,
+      env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" },
+    }),
+  );
+
 async function buildWeb() {
   await run(
     join(ROOT, "node_modules/.bin/expo"),

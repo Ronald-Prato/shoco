@@ -25,6 +25,7 @@ export const APP_ERROR_CODES = [
   "tooFast",
   "offline",
   "voiceFailed",
+  "noCredits",
   "testSignInDisabled",
 ] as const;
 

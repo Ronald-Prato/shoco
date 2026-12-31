@@ -1,10 +1,13 @@
 import { useAction } from "convex/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@convex/_generated/api";
+import type { Id } from "@convex/_generated/dataModel";
+import { creditsFor, secondsFor } from "@shared/credits";
 import { changedFields, type ReceiptField } from "@shared/receipt/fields";
 import { MAX_NOTE_SECONDS, type NoteChanges, type Sale } from "@shared/receipt/note";
-import { useI18n } from "@/i18n";
-import { useRequireConnection } from "@/lib/online";
+import { appErrorCode, useI18n } from "@/i18n";
+import { newKey } from "@/lib/key";
+import { useMutation, useRequireConnection } from "@/lib/online";
 import { MicrophoneError, type Recorder, startRecorder } from "@/lib/recorder";
 import { useToast } from "@/ui/Toast";
 import { useLivePointer } from "./useLivePointer";
@@ -18,6 +21,8 @@ export type VoiceNote = {
   send: () => void;
   cancel: () => void;
   level: () => number;
+  /** What it would cost if it was sent now. */
+  cost: () => number;
   /** The blanks it is about: found while it is being said, and sure right before they change. */
   fields: ReadonlySet<ReceiptField>;
 };
@@ -25,47 +30,67 @@ export type VoiceNote = {
 /** Records what a person says and turns it into changes for the receipt. */
 export function useVoiceNote({
   sale,
+  credits,
   onHeard,
+  onNoCredits,
 }: {
   /** What is on the paper when the note is sent. */
   sale: () => Sale;
   onHeard: (changes: NoteChanges) => void;
+  /** How many are left, or undefined until it is known. The note ends when they do. */
+  credits: number | undefined;
+  onNoCredits: () => void;
 }): VoiceNote {
   const { t } = useI18n();
   const { notify, reportError } = useToast();
   const listen = useAction(api.voice.listen);
+  const openNote = useMutation(api.voice.start);
+  const cancelNote = useMutation(api.voice.cancel);
   const requireConnection = useRequireConnection();
   const [phase, setPhase] = useState<VoiceNote["phase"]>("off");
   const recorder = useRef<Recorder | null>(null);
   const startedAt = useRef(0);
+  /** Of the note that is being recorded or read. It holds a credit until it is settled. */
+  const note = useRef<Promise<Id<"voiceNotes">> | null>(null);
+  const longest = useRef(MAX_NOTE_SECONDS);
   /** Changes when the note is cancelled or the page left: what arrives later is ignored. */
   const turn = useRef(0);
   const pointer = useLivePointer(sale);
   const { stop: stopPointing } = pointer;
 
+  /** Gives the credit back. Without this, the backend does it after a while. */
+  const letGo = useCallback(() => {
+    const open = note.current;
+    note.current = null;
+    void open?.then((id) => cancelNote({ note: id })).catch(() => {});
+  }, [cancelNote]);
   const cancel = useCallback(() => {
     turn.current++;
+    letGo();
     recorder.current?.cancel();
     recorder.current = null;
     stopPointing();
     setPhase("off");
-  }, [stopPointing]);
+  }, [letGo, stopPointing]);
   useEffect(
     () => () => {
       turn.current++;
+      letGo();
       recorder.current?.cancel();
     },
-    [],
+    [letGo],
   );
 
   const fail = (error: unknown) => {
     cancel();
-    if (error instanceof MicrophoneError) notify(t.voice[error.problem], "error");
+    if (appErrorCode(error) === "noCredits") onNoCredits();
+    else if (error instanceof MicrophoneError) notify(t.voice[error.problem], "error");
     else reportError(error);
   };
 
   const start = async () => {
     if (phase !== "off") return;
+    if (credits === 0) return onNoCredits();
     const mine = ++turn.current;
     setPhase("starting");
     try {
@@ -73,7 +98,14 @@ export function useVoiceNote({
       if (turn.current !== mine) return opened.cancel();
       recorder.current = opened;
       startedAt.current = Date.now();
-      pointer.start(opened);
+      longest.current = credits === undefined ? MAX_NOTE_SECONDS : secondsFor(credits);
+      const opening = openNote({ key: newKey() });
+      note.current = opening;
+      // It records meanwhile, so nobody waits to talk.
+      opening.catch((error: unknown) => {
+        if (turn.current === mine) fail(error);
+      });
+      pointer.start(opened, opening);
       setPhase("recording");
     } catch (error) {
       if (turn.current === mine) fail(error);
@@ -92,11 +124,14 @@ export function useVoiceNote({
     setPhase("working");
     pointer.finish();
     try {
-      const note = await recording.stop();
+      const recorded = await recording.stop();
       await requireConnection();
+      const id = await note.current;
+      if (turn.current !== mine || !id) return;
       const before = sale();
-      const { transcript, changes } = await listen({ ...note, sale: before });
+      const { transcript, changes } = await listen({ note: id, ...recorded, sale: before });
       if (turn.current !== mine) return;
+      note.current = null;
       if (changes) await pointer.announce(changedFields(before, changes));
       if (turn.current !== mine) return;
       stopPointing();
@@ -114,7 +149,7 @@ export function useVoiceNote({
   });
   useEffect(() => {
     if (phase !== "recording") return;
-    const timer = setTimeout(() => void latestSend.current(), MAX_NOTE_SECONDS * 1000);
+    const timer = setTimeout(() => void latestSend.current(), longest.current * 1000);
     return () => clearTimeout(timer);
   }, [phase]);
 
@@ -124,6 +159,7 @@ export function useVoiceNote({
     send: () => void send(),
     cancel,
     level: useCallback(() => recorder.current?.level() ?? 0, []),
+    cost: useCallback(() => creditsFor((Date.now() - startedAt.current) / 1000), []),
     fields: pointer.fields,
   };
 }

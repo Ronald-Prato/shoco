@@ -1630,7 +1630,6 @@ describe("voice notes", () => {
   it("points at what a note is about while it is said, and at nothing without a key", async () => {
     const t = backend();
     const { user } = await business(t);
-    const said = { transcript: "Sorry, the haircut", sale: SALE, lit: [] as string[] };
     let sure: Record<string, number> = { "a.price": 0.9, "a.quantity": 0.5, currency: 0.1 };
     const requests: { questions: Record<string, unknown>; state: object }[] = [];
     vi.stubEnv("OPENAI_API_KEY", "test");
@@ -1645,14 +1644,18 @@ describe("voice notes", () => {
       ]);
       return Response.json({ answers: Object.fromEntries(answers) });
     });
-    expect(await user.action(api.voice.follow, {})).toBeNull();
+    const note = await user.mutation(api.voice.start, { key: key() });
+    const said = { note, transcript: "Sorry, the haircut", sale: SALE, lit: [] as string[] };
+    expect(await user.action(api.voice.follow, { note })).toBeNull();
     expect(await user.action(api.voice.point, said)).toEqual([]);
     expect(requests).toEqual([]);
 
     vi.stubEnv("JEV_API_KEY", "test");
-    await expect(t.action(api.voice.follow, {})).rejects.toThrow(/signedOut/);
+    await expect(t.action(api.voice.follow, { note })).rejects.toThrow(/signedOut/);
+    // An app from before there were credits goes without the live text.
+    expect(await user.action(api.voice.follow, {})).toBeNull();
     await expect(t.action(api.voice.point, said)).rejects.toThrow(/signedOut/);
-    expect(await user.action(api.voice.follow, {})).toBe("ek_1");
+    expect(await user.action(api.voice.follow, { note })).toBe("ek_1");
     expect(await user.action(api.voice.point, said)).toEqual(["a.price"]);
     expect(requests[0]).toMatchObject({ state: { voice_note: "Sorry, the haircut" } });
     // What shimmers already needs less to go on.
@@ -1695,6 +1698,273 @@ describe("voice notes", () => {
     openAI("A haircut", []);
     await expect(user.action(api.voice.listen, note())).rejects.toThrow(/voiceFailed/);
     vi.restoreAllMocks();
+  });
+});
+
+describe("credits", () => {
+  const SALE = { customer: "", currency: "AWG" as const, method: "cash" as const, lines: [] };
+  const RECORDING = { bytes: new ArrayBuffer(60_000), type: "audio/webm", sale: SALE };
+  const HEARD = {
+    ...{ customer: "Jon", currency: null, method: null },
+    ...{ add: [], change: [], remove: [] },
+  };
+  const AGENT = {
+    input_tokens: 1326,
+    output_tokens: 118,
+    input_tokens_details: { cached_tokens: 0, cache_write_tokens: 1204 },
+  };
+  /** The providers, with what they said for a real note of 12 seconds. */
+  function providers({
+    seconds = 13,
+    says = "update_receipt",
+    during = async () => {},
+    refuses = false,
+  }: {
+    seconds?: number;
+    says?: string;
+    during?: () => Promise<unknown>;
+    refuses?: boolean;
+  } = {}) {
+    vi.stubEnv("OPENAI_API_KEY", "test");
+    vi.stubEnv("JEV_API_KEY", "test");
+    vi.stubGlobal("fetch", async (request: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(request instanceof Request ? request.url : request);
+      if (url.startsWith("data:")) return new Response("");
+      if (url.endsWith("/client_secrets")) return Response.json({ value: "ek_1" });
+      if (url.endsWith("/systemone")) {
+        return Response.json({ answers: {}, usage: { input_tokens: 774, output_tokens: 172 } });
+      }
+      if (url.endsWith("/audio/transcriptions")) {
+        await during();
+        if (refuses) return Response.json({ error: {} }, { status: 400 });
+        return Response.json({ text: "For Jon", usage: { type: "duration", seconds } });
+      }
+      const call = { id: "fc", call_id: "c", name: says, status: "completed" };
+      const args = JSON.stringify(says === "update_receipt" ? HEARD : {});
+      expect(String(init?.body)).toContain("For Jon");
+      return Response.json({
+        id: "resp",
+        object: "response",
+        status: "completed",
+        output: [{ type: "function_call", ...call, arguments: args }],
+        usage: { ...AGENT, total_tokens: 1444 },
+      });
+    });
+  }
+  const notes = (t: Backend) => t.run((ctx) => ctx.db.query("voiceNotes").collect());
+  const left = async (user: User) => (await user.query(api.credits.get, {})).left;
+  /** Leaves the account with this many. */
+  const leave = async (t: Backend, user: User, credits: number) => {
+    const { _id } = await user.query(api.companies.get, {});
+    await t.mutation(internal.credits.grant, { companyId: _id, credits: credits - 100 });
+  };
+  const open = (user: User) => user.mutation(api.voice.start, { key: key() });
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.useRealTimers();
+  });
+
+  it("starts with a hundred, and a note takes one for every 30 seconds", async () => {
+    const t = backend();
+    const { user } = await business(t);
+    expect(await user.query(api.credits.get, {})).toEqual({
+      left: 100,
+      granted: 100,
+      requested: false,
+    });
+    // It is set aside from the start. The same request twice is one note.
+    const again = { key: key() };
+    const note = await user.mutation(api.voice.start, again);
+    expect(await user.mutation(api.voice.start, again)).toBe(note);
+    expect(await left(user)).toBe(99);
+    providers();
+    await user.action(api.voice.listen, { note, ...RECORDING });
+    expect(await left(user)).toBe(99);
+    providers({ seconds: 31 });
+    await user.action(api.voice.listen, { note: await open(user), ...RECORDING });
+    expect(await left(user)).toBe(98);
+    providers({ seconds: 62 });
+    await user.action(api.voice.listen, { note: await open(user), ...RECORDING });
+    expect(await left(user)).toBe(95);
+    // A recording sent twice, or by an app without credits, is another note.
+    providers();
+    await user.action(api.voice.listen, { note, ...RECORDING });
+    await user.action(api.voice.listen, RECORDING);
+    expect(await left(user)).toBe(93);
+    expect((await notes(t)).map(({ credits }) => credits)).toEqual([1, 1, 3, 1, 1]);
+  });
+
+  it("gives the credit back when the note was of no use", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const t = backend();
+    const { user } = await business(t);
+    const other = await business(t);
+    providers({ says: "nothing_to_do" });
+    await user.action(api.voice.listen, { note: await open(user), ...RECORDING });
+    expect(await left(user)).toBe(100);
+
+    const cancelled = await open(user);
+    await other.user.mutation(api.voice.cancel, { note: cancelled });
+    expect(await left(user)).toBe(99);
+    await user.mutation(api.voice.cancel, { note: cancelled });
+    await user.mutation(api.voice.cancel, { note: cancelled });
+    expect(await left(user)).toBe(100);
+
+    // Cancelled while it was read: free, and without the changes.
+    const late = await open(user);
+    providers({ during: () => user.mutation(api.voice.cancel, { note: late }) });
+    expect(await user.action(api.voice.listen, { note: late, ...RECORDING })).toMatchObject({
+      changes: null,
+    });
+    expect(await left(user)).toBe(100);
+
+    const failed = await open(user);
+    providers({ refuses: true });
+    await expect(user.action(api.voice.listen, { note: failed, ...RECORDING })).rejects.toThrow(
+      /voiceFailed/,
+    );
+    expect(await left(user)).toBe(100);
+
+    // The app closed and never said.
+    await open(user);
+    expect(await left(user)).toBe(99);
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await left(user)).toBe(100);
+    expect((await notes(t)).map(({ outcome }) => outcome)).toEqual([
+      "nothing",
+      "cancelled",
+      "cancelled",
+      "failed",
+      "lost",
+    ]);
+    vi.restoreAllMocks();
+  });
+
+  it("never goes below zero, and then takes a request for more", async () => {
+    const t = backend();
+    const { user } = await business(t);
+    providers({ seconds: 90 });
+    await expect(user.mutation(api.credits.request, {})).rejects.toThrow(/invalidInput/);
+    await leave(t, user, 2);
+    // The second device cannot spend the credit of the first.
+    const first = await open(user);
+    const second = await open(user);
+    await expect(open(user)).rejects.toThrow(/noCredits/);
+    await user.mutation(api.voice.cancel, { note: second });
+    await user.action(api.voice.listen, { note: first, ...RECORDING });
+    expect(await left(user)).toBe(0);
+    await expect(open(user)).rejects.toThrow(/noCredits/);
+    await expect(user.action(api.voice.listen, RECORDING)).rejects.toThrow(/noCredits/);
+
+    await user.mutation(api.credits.request, {});
+    await user.mutation(api.credits.request, {});
+    expect(await user.query(api.credits.get, {})).toMatchObject({ left: 0, requested: true });
+    const requests = await t.run((ctx) => ctx.db.query("creditRequests").collect());
+    expect(requests).toMatchObject([{ left: 0 }]);
+    await t.mutation(internal.credits.grant, { companyId: requests[0]!.companyId, credits: 50 });
+    expect(await user.query(api.credits.get, {})).toMatchObject({ left: 50, requested: false });
+    await expect(t.query(api.credits.get, {})).rejects.toThrow(/signedOut/);
+  });
+
+  it("counts what each provider said, once, in the day of the note", async () => {
+    const t = backend();
+    const { user } = await business(t);
+    providers();
+    const note = await open(user);
+    expect(await user.action(api.voice.follow, { note })).toBe("ek_1");
+    // One live text for each note.
+    expect(await user.action(api.voice.follow, { note })).toBeNull();
+    const said = { note, transcript: "For", sale: SALE, lit: [] };
+    await user.action(api.voice.point, said);
+    await user.action(api.voice.point, said);
+    await user.action(api.voice.listen, { note, ...RECORDING });
+    await user.mutation(api.voice.followed, { note, seconds: 13, source: "openai" });
+    await user.mutation(api.voice.followed, { note, seconds: 1, source: "app" });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    await t.mutation(internal.voice.finish, { note });
+
+    const { total, days } = await t.query(internal.credits.costs, {});
+    expect(days).toHaveLength(1);
+    expect(days[0]).toMatchObject({ day: "2026-12-20", notes: 1, credits: 1 });
+    expect(total.usage).toMatchObject({
+      transcribe: { calls: 1, seconds: 13 },
+      live: { calls: 1, seconds: 13 },
+      agent: { calls: 1, input: 1326, cached: 0, cacheWrite: 1204, output: 118 },
+      jev: { calls: 2, input: 1548 },
+      estimated: { calls: 0, cost: 0 },
+    });
+    // 13 s at $0.0045 and at $0.017 a minute, 122 new and 1,204 written tokens, 118 out, and Jev.
+    const dollars =
+      (13 * 0.0045) / 60 +
+      (13 * 0.017) / 60 +
+      (122 * 0.2 + 1204 * 0.25 + 118 * 1.2 + 1548 * 0.042) / 1e6;
+    expect(total.dollars).toBeCloseTo(dollars, 12);
+  });
+
+  it("estimates the live text that nobody told, and says so", async () => {
+    const t = backend();
+    const { user } = await business(t);
+    providers();
+    const sent = await open(user);
+    await user.action(api.voice.follow, { note: sent });
+    await user.action(api.voice.listen, { note: sent, ...RECORDING });
+    const lost = await open(user);
+    await user.action(api.voice.follow, { note: lost });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    // As long as the recording, or as the longest note.
+    expect((await notes(t)).map(({ usage }) => usage.live.seconds)).toEqual([13, 120]);
+    const { total } = await t.query(internal.credits.costs, {});
+    expect(total.usage.estimated.calls).toBe(2);
+    expect(total.estimatedDollars).toBeCloseTo((133 * 0.017) / 60, 12);
+  });
+
+  it("stops the live text of who cancels all the time", async () => {
+    const t = backend();
+    const { user } = await business(t);
+    providers();
+    for (let index = 0; index < 20; index++) {
+      const note = await open(user);
+      expect(await user.action(api.voice.follow, { note })).toBe("ek_1");
+      await user.mutation(api.voice.cancel, { note });
+      vi.advanceTimersByTime(60_000);
+    }
+    expect(await user.action(api.voice.follow, { note: await open(user) })).toBeNull();
+  });
+
+  it("does not start again for who deletes the account and comes back", async () => {
+    const t = backend();
+    const { user } = await business(t);
+    const profile = { id: "1234567890", emailVerified: true };
+    const method = { name: "google" as const, profile };
+    const userId = (await t.run((ctx) => ctx.db.query("users").first()))!._id;
+    await t.mutation(internal.users.refreshFromGoogle, { method, userId });
+    providers();
+    await user.action(api.voice.listen, RECORDING);
+    await user.mutation(api.account.remove, {});
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    expect(await notes(t)).toEqual([]);
+    // What it cost is still known, and not whose it was.
+    expect((await t.query(internal.credits.costs, {})).total).toMatchObject({
+      notes: 1,
+      credits: 1,
+    });
+    const kept = await t.run((ctx) => ctx.db.query("credits").collect());
+    expect(kept).toMatchObject([{ granted: 100, used: 1 }]);
+    expect(kept[0]!.userId).toBeUndefined();
+    expect(JSON.stringify(kept)).not.toContain(profile.id);
+
+    const back = await t.mutation(internal.users.createFromGoogle, { method });
+    const wallets = await t.run((ctx) => ctx.db.query("credits").collect());
+    expect(wallets).toMatchObject([{ userId: back, used: 1 }]);
+    await t.mutation(internal.users.createFromGoogle, {
+      method: { ...method, profile: { ...profile, id: "another" } },
+    });
+    expect(await t.run((ctx) => ctx.db.query("credits").collect())).toHaveLength(2);
   });
 });
 

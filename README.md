@@ -48,6 +48,20 @@ backend and the production build at http://localhost:4173, with a test sign-in.
 `E2E_PORT` and `E2E_CONVEX_PORT` move it to other ports. Its OpenAI and its Jev are not real:
 they say what the tests tell them to (`e2e/openai.mjs`).
 
+## Credits
+
+What people ask for with "Ask for more credits" is in the table `creditRequests`, open while it has
+no `answeredAt`. To give some, which also answers the request, and to see what the notes cost, in
+dollars, by day in UTC as in the bills:
+
+```sh
+bunx convex run credits:grant '{"companyId": "<id>", "credits": 50}'
+bunx convex run credits:costs '{"from": "2027-01-01", "to": "2027-01-31"}'
+```
+
+A note counts there ten minutes after it starts. If a provider changes a price, change it in
+`convex/lib/meter.ts`.
+
 ## The printer
 
 A new receipt comes out of a printer, and it is heard. `src/features/receipts/printRun.ts` plans it
@@ -182,6 +196,16 @@ A colour has one job, and screens use its name in `theme.ts`, never a value:
   what the note says, by line, so what was typed by hand stays. The amounts are worked out in
   code, not by the model. Nothing is stored until “Make receipt”, and each business has a limit
   of notes per hour (`lib/limits.ts`).
+- **Voice notes spend credits, and nobody buys them.** An account starts with 100
+  (`shared/credits.ts`). A note sets one aside when it starts and is charged when it is understood,
+  one for every 30 seconds by the length that OpenAI measured. It costs none if it fails, is
+  cancelled or says nothing for a receipt. The balance never goes below zero, and deleting the
+  account does not give the first credits again (`convex/lib/credits.ts`).
+- **What a note costs us is measured, not guessed.** The meter (`convex/lib/meter.ts`) sits on every
+  request to OpenAI and Jev, retries included, and keeps the seconds and the tokens that they
+  report: new, read from the cache, written to it, and output. The live text goes from the app
+  straight to OpenAI, so there the app passes on what OpenAI reported. What nobody reported is
+  estimated on the high side and marked as `estimated`. See "Credits" below.
 - **Issued means frozen.** Issuing checks the document, takes the next number and
   copies the business, client and design in one transaction. Corrections are credit
   notes. The original PDF is archived by the backend.

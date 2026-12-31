@@ -6,6 +6,7 @@
 import { QUANTITY_SCALE } from "../../shared/money";
 import { LINE_FIELDS, lineField, NEW_LINE, type ReceiptField } from "../../shared/receipt/fields";
 import type { Sale } from "../../shared/receipt/note";
+import { type Meter, meteredJev } from "./meter";
 
 /** Pinned: the threshold was chosen with it. */
 const MODEL = "jev-1.16.0";
@@ -61,7 +62,7 @@ function questionsFor({ lines, currency, method }: Sale): Record<string, Questio
 }
 
 export async function pointAt(
-  { apiKey, url = URL }: { apiKey: string; url?: string },
+  { apiKey, url = URL, meter }: { apiKey: string; url?: string; meter: Meter },
   transcript: string,
   sale: Sale,
   /** What it found the last time. */
@@ -74,7 +75,7 @@ export async function pointAt(
     quantity: quantityMilli === null ? null : quantityMilli / QUANTITY_SCALE,
     price: unitPriceCents === null ? null : unitPriceCents / 100,
   }));
-  const response = await fetch(url, {
+  const response = await meteredJev(meter)(url, {
     method: "POST",
     headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
     body: JSON.stringify({

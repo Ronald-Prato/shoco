@@ -1,5 +1,5 @@
 /** Bump when the terms change in substance: users are asked to accept them again. */
-export const TERMS_VERSION = "2026-12-26";
+export const TERMS_VERSION = "2026-12-31";
 
 /**
  * Who offers the service. Article 5 of the ordinance on electronic contracts

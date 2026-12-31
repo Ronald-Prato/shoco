@@ -22,7 +22,7 @@ export function VoiceBar({ voice, hint }: { voice: VoiceNote; hint: string }) {
       <View style={styles.bar} role="group" aria-label={v.button}>
         <IconButton icon="x" label={v.cancel} onPress={voice.cancel} />
         {phase === "recording" ? (
-          <Waves level={voice.level} />
+          <Waves level={voice.level} cost={voice.cost} />
         ) : (
           <View style={styles.status}>
             <ActivityIndicator size="small" color={color.sun} />
@@ -50,18 +50,21 @@ export function VoiceBar({ voice, hint }: { voice: VoiceNote; hint: string }) {
   );
 }
 
-/** How loud it was, moving to the left, and for how long it has been recording. */
-function Waves({ level }: { level: () => number }) {
+/** For how long it has been recording, how loud it was, moving to the left, and what it costs. */
+function Waves({ level, cost }: Pick<VoiceNote, "level" | "cost">) {
+  const { t } = useI18n();
   const [levels, setLevels] = useState<readonly number[]>(() => Array(BARS).fill(0));
   const [steps, setSteps] = useState(0);
+  const [credits, setCredits] = useState(1);
   useEffect(() => {
     const started = Date.now();
     const timer = setInterval(() => {
       setLevels((before) => [...before.slice(1), level()]);
       setSteps(Math.floor((Date.now() - started) / 1000));
+      setCredits(cost());
     }, STEP);
     return () => clearInterval(timer);
-  }, [level]);
+  }, [level, cost]);
   const time = `${Math.floor(steps / 60)}:${String(steps % 60).padStart(2, "0")}`;
   return (
     <>
@@ -78,6 +81,9 @@ function Waves({ level }: { level: () => number }) {
           <View key={index} style={[styles.wave, { height: 3 + value * 25 }]} />
         ))}
       </View>
+      <Text variant="small" tone="onDark">
+        {t.credits.count(credits)}
+      </Text>
     </>
   );
 }

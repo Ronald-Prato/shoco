@@ -21,6 +21,7 @@ export const privacyEs: LegalText = {
           "Tu negocio: nombre legal y comercial, dirección, persoonsnummer, número de la Cámara de Comercio, datos de contacto, logo y datos bancarios. Los usamos para hacer tus facturas.",
           "Tus clientes, facturas y cobros: lo que escribes para hacer facturas y darles seguimiento, y un historial de lo que pasó con cada documento.",
           "Tus recibos y notas de voz: lo que escribes para hacer un recibo, el nombre del cliente si lo añades, que también se guarda en tus clientes, y lo que dices cuando grabas una nota de voz. La nota se pasa a texto y completa el recibo. No guardamos la grabación ni el texto, solo el recibo que apruebas.",
+          "Tus créditos: cuántos tienes, si pediste más y, de cada nota de voz, la fecha, la duración, lo que usó de los servicios que la leen y lo que costó. Los usamos para contar tus créditos y nuestros costos. Nunca incluyen lo que dijiste.",
           "Tu aceptación de los términos: la versión, la fecha y la hora, como prueba del acuerdo.",
           "Datos técnicos: nuestros proveedores de alojamiento registran datos como la dirección IP, el tipo de navegador y la hora de cada solicitud, para prestar el servicio, protegerlo y resolver fallos.",
         ],
@@ -76,6 +77,7 @@ export const privacyEs: LegalText = {
       title: "8. Cuánto tiempo los guardamos",
       body: [
         "Guardamos tus datos mientras tengas una cuenta. Cuando la eliminas, tu negocio, clientes, facturas, cobros y archivos se borran de la base de datos activa en poco tiempo, y de las copias de seguridad de nuestros proveedores cuando estas caducan. Solo guardamos datos más tiempo si la ley lo exige.",
+        "Queda una cosa: cuántos créditos usaste, junto a un código hecho a partir de tu cuenta de Google, sin tu nombre ni tu correo. Así, quien elimina su cuenta y vuelve encuentra los mismos créditos.",
         "La ley fiscal de Aruba pide a los negocios conservar sus propios registros durante diez años. Esa obligación es tuya, también después de cerrar tu cuenta, así que descarga antes tus registros.",
       ],
     },

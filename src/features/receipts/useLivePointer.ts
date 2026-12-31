@@ -1,9 +1,11 @@
 import { useAction } from "convex/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@convex/_generated/api";
+import type { Id } from "@convex/_generated/dataModel";
 import type { ReceiptField } from "@shared/receipt/fields";
 import { MAX_LIVE_TEXT, type Sale } from "@shared/receipt/note";
 import { transcribeLive } from "@/lib/liveTranscript";
+import { useMutation } from "@/lib/online";
 import type { Recorder } from "@/lib/recorder";
 
 /** Between two looks at what was said. */
@@ -21,6 +23,7 @@ const pause = (time: number) => new Promise((done) => setTimeout(done, time));
 export function useLivePointer(sale: () => Sale) {
   const follow = useAction(api.voice.follow);
   const point = useAction(api.voice.point);
+  const followed = useMutation(api.voice.followed);
   const [fields, setFields] = useState(NONE);
   const shown = useRef(NONE);
   const live = useRef<{ finish: () => void; close: () => void } | null>(null);
@@ -36,7 +39,8 @@ export function useLivePointer(sale: () => Sale) {
   }, [show]);
   useEffect(() => () => live.current?.close(), []);
 
-  const start = (recorder: Recorder) => {
+  /** The note is what all of it is counted on. */
+  const start = (recorder: Recorder, note: Promise<Id<"voiceNotes">>) => {
     let text = "";
     let asked = "";
     let busy = false;
@@ -49,6 +53,7 @@ export function useLivePointer(sale: () => Sale) {
           asked = text;
           const lit = [...shown.current];
           const found = await point({
+            note: await note,
             transcript: asked.slice(-MAX_LIVE_TEXT),
             sale: sale(),
             lit,
@@ -63,9 +68,14 @@ export function useLivePointer(sale: () => Sale) {
         busy = false;
       }
     };
-    const transcript = transcribeLive(recorder, follow({}), (said) => {
-      text = said;
-      void look();
+    const secret = note.then((id) => follow({ note: id }));
+    const transcript = transcribeLive(recorder, secret, {
+      onText: (said) => {
+        text = said;
+        void look();
+      },
+      // If this does not arrive, the backend counts the length of the note.
+      onUse: (use) => void note.then((id) => followed({ note: id, ...use })).catch(() => {}),
     });
     const close = () => {
       over = true;

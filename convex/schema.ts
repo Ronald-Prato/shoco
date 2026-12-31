@@ -17,6 +17,7 @@ import { vItemKind } from "../shared/items";
 import { vReceiptLine } from "../shared/receipt/model";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { vUsage } from "./lib/meter";
 
 export const vLogo = v.object({
   storageId: v.id("_storage"),
@@ -57,6 +58,23 @@ export const vEventType = v.union(
   v.literal("credited"),
 );
 
+export const vNoteStatus = v.union(
+  /** One credit is set aside while it is recorded and read. */
+  v.literal("open"),
+  v.literal("charged"),
+  v.literal("free"),
+);
+
+export const vNoteOutcome = v.union(
+  v.literal("heard"),
+  /** It said nothing for a receipt. */
+  v.literal("nothing"),
+  v.literal("failed"),
+  v.literal("cancelled"),
+  /** The app never came back to say how it ended. */
+  v.literal("lost"),
+);
+
 export default defineSchema({
   users: defineTable({
     email: v.optional(v.string()),
@@ -71,6 +89,65 @@ export default defineSchema({
     version: v.string(),
     acceptedAt: v.number(),
   }).index("by_user", ["userId", "document", "version"]),
+
+  /** What each account can spend. It has `granted - used` left. See lib/credits.ts. */
+  credits: defineTable({
+    /** Absent once the account is deleted. */
+    userId: v.optional(v.id("users")),
+    /** A digest of the Google account, so coming back does not give the first credits again. */
+    holder: v.optional(v.string()),
+    granted: v.number(),
+    /** With those set aside for the notes that are open. */
+    used: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_holder", ["holder"]),
+
+  /** Somebody asked for more credits. Open until some are given. */
+  creditRequests: defineTable({
+    companyId: v.id("companies"),
+    userId: v.id("users"),
+    /** What was left when they asked. */
+    left: v.number(),
+    answeredAt: v.optional(v.number()),
+  }).index("by_company", ["companyId", "answeredAt"]),
+
+  /** What each voice note used. Never what it said. */
+  voiceNotes: defineTable({
+    companyId: v.id("companies"),
+    userId: v.id("users"),
+    /** Made by the app, so a repeated request opens one note. */
+    key: v.string(),
+    status: vNoteStatus,
+    outcome: v.optional(vNoteOutcome),
+    /** Set aside while it is open, and then what it cost. */
+    credits: v.number(),
+    /** When the recording arrived. */
+    sentAt: v.optional(v.number()),
+    /** Cancelled after it was sent. */
+    cancelled: v.optional(v.boolean()),
+    /** The live text goes from the app to OpenAI, so the app says how much it was. */
+    live: v.optional(
+      v.object({
+        /** Absent until the app says it. */
+        seconds: v.optional(v.number()),
+        source: v.optional(v.union(v.literal("openai"), v.literal("app"))),
+      }),
+    ),
+    usage: vUsage,
+    /** Counted in its day. Nothing changes after that. */
+    finished: v.boolean(),
+  })
+    .index("by_company", ["companyId"])
+    .index("by_company_key", ["companyId", "key"]),
+
+  /** What all the notes of a day used, in UTC as the bills. It outlives the accounts. */
+  voiceDays: defineTable({
+    day: v.string(),
+    notes: v.number(),
+    credits: v.number(),
+    usage: vUsage,
+  }).index("by_day", ["day"]),
 
   companies: defineTable({
     ownerId: v.id("users"),

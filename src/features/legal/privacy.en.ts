@@ -21,6 +21,7 @@ export const privacyEn: LegalText = {
           "Your business: legal and trade name, address, persoonsnummer, Chamber of Commerce number, contact details, logo and bank details. We use them to make your invoices.",
           "Your clients, invoices and payments: what you enter to make invoices and keep track of them, and a history of what happened to each document.",
           "Your receipts and voice notes: what you enter to make a receipt, the name of the customer if you add it, which is also saved in your clients, and what you say when you record a voice note. A voice note is turned into text and fills in the receipt. We keep neither the recording nor the text, only the receipt that you approve.",
+          "Your credits: how many you have, whether you asked for more, and for each voice note its date, its length, what it used of the services that read it and what it cost. We use it to count your credits and our costs. It never includes what you said.",
           "Your acceptance of the terms: the version, the date and the time, as proof of the agreement.",
           "Technical data: our hosting providers record data such as the IP address, the type of browser and the time of a request, to deliver the service, keep it secure and solve faults.",
         ],
@@ -76,6 +77,7 @@ export const privacyEn: LegalText = {
       title: "8. How long we keep it",
       body: [
         "We keep your data for as long as you have an account. When you delete your account, your business, clients, invoices, payments and files are erased from the live database within a short time, and from the backups of our providers when those expire. We keep data longer only if the law requires it.",
+        "One thing stays: how many credits you used, next to a code made from your Google account, without your name or email address. With it, whoever deletes an account and comes back finds the same credits.",
         "Aruban tax law asks businesses to keep their own records for ten years. That duty is yours, also after you close your account, so download your records first.",
       ],
     },

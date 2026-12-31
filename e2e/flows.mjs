@@ -24,7 +24,7 @@ import {
   visit,
 } from "./helpers.mjs";
 import { willHear, willPointAt } from "./openai.mjs";
-import { APP_URL } from "./stack.mjs";
+import { APP_URL, rowsOf, runInternal } from "./stack.mjs";
 
 /** A red square: the smallest useful logo. */
 const LOGO = Buffer.from(
@@ -51,14 +51,21 @@ export const flows = {
     await page.routeWebSocket(/^wss:\/\/api\.openai\.com\//, (socket) => {
       let heard = false;
       socket.onMessage((message) => {
-        if (heard || JSON.parse(message).type !== "input_audio_buffer.append") return;
-        heard = true;
-        const type = "conversation.item.input_audio_transcription.delta";
-        socket.send(JSON.stringify({ type, delta: "Sorry" }));
+        const { type } = JSON.parse(message);
+        if (type === "input_audio_buffer.append" && !heard) {
+          heard = true;
+          const delta = "conversation.item.input_audio_transcription.delta";
+          socket.send(JSON.stringify({ type: delta, delta: "Sorry" }));
+        }
+        if (type !== "input_audio_buffer.commit") return;
+        // At the end it says how much sound it charges.
+        const completed = "conversation.item.input_audio_transcription.completed";
+        socket.send(JSON.stringify({ type: completed, usage: { type: "duration", seconds: 2 } }));
       });
     });
     await signIn(page);
-    await setUpBusiness(page);
+    const shop = `Voice Shop ${Date.now()}`;
+    await setUpBusiness(page, shop);
     // One way in: the microphone is next to the receipt, not in the list.
     const main = page.getByRole("main");
     await main.getByRole("link", { name: "Make receipt" }).waitFor();
@@ -76,10 +83,13 @@ export const flows = {
     await willHear("Hello, testing");
     await speak(page, "Voice note");
     await page.getByText("We heard “Hello, testing”, but nothing for a receipt.").waitFor();
+    // What was of no use costs nothing.
+    await button(page, "100 credits for voice notes").waitFor();
     // Cancelled: nothing is sent.
     await button(page, "Voice note").click();
     await button(page, "Cancel voice note").click();
     await button(page, "Send").waitFor({ state: "detached" });
+    await button(page, "100 credits for voice notes").waitFor();
 
     await willHear("A receipt for Jon Doe, a haircut for 30 florins, and a shampoo", {
       customer: "Jon Doe",
@@ -89,6 +99,7 @@ export const flows = {
     await speak(page, "Voice note");
     // The paper has what was said, and asks for what was not.
     await button(page, "Say what to change").waitFor();
+    await button(page, "99 credits for voice notes").waitFor();
     assert.equal(await field(page, "Customer").inputValue(), "Jon Doe");
     assert.equal(await field(page, "Description, line 1").inputValue(), "Haircut");
     assert.equal(await field(page, "Price, line 1").inputValue(), "30.00");
@@ -126,6 +137,40 @@ export const flows = {
     const paper = receiptPaper(page, "R-00001");
     await paper.getByText("CUSTOMER: Jon Doe", { exact: true }).waitFor();
     await paper.getByText("CARD", { exact: true }).waitFor();
+
+    // The last credit, and after it a way to ask for more.
+    const companies = await rowsOf("companies");
+    const { _id: companyId } = companies.find(({ issuer }) => issuer.legalName === shop);
+    await runInternal("credits:grant", { companyId, credits: -96 });
+    await visit(page, "/receipts/new");
+    await button(page, "1 credit for voice notes").waitFor();
+    await willHear("A comb for 5", { add: [{ description: "Comb", price: 5 }] });
+    await speak(page, "Voice note");
+    await button(page, "No credits for voice notes").waitFor();
+    assert.equal(await field(page, "Description, line 1").inputValue(), "Comb");
+    await button(page, "Say what to change").click();
+    const dialog = page.getByRole("dialog", { name: "You have no credits left" });
+    await button(dialog, "Ask for more credits").click();
+    await dialog.getByText("We have your request.", { exact: false }).waitFor();
+    assert.equal(await button(dialog, "Ask for more credits").count(), 0);
+    assert.equal(await button(page, "Send").count(), 0);
+    const asked = await rowsOf("creditRequests");
+    assert.deepEqual(
+      asked.filter((row) => row.companyId === companyId).map(({ left }) => left),
+      [0],
+    );
+    // The new ones show up without doing anything.
+    await runInternal("credits:grant", { companyId, credits: 25 });
+    await page.getByRole("dialog", { name: "25 credits left" }).waitFor();
+    // OpenAI said how much sound it charges. A note sent at once may end before it is live.
+    const notes = (await rowsOf("voiceNotes")).filter((row) => row.companyId === companyId);
+    const charged = notes.filter(({ status }) => status === "charged");
+    assert.equal(charged.length, 4);
+    const live = charged.flatMap((note) => note.live ?? []);
+    assert.ok(live.length > 0);
+    for (const use of live) assert.deepEqual(use, { seconds: 2, source: "openai" });
+    await visit(page, "/settings?section=account");
+    await page.getByText("25 of 29 left").waitFor();
   },
 
   async "makes a receipt that the customer opens with the QR code"({ browser, page }) {

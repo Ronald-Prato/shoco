@@ -57,12 +57,18 @@ export function useI18n(): I18n {
 export const documentLanguage = (locale: Locale): DocumentLanguage =>
   locale === "es" ? "en" : locale;
 
+/** What the backend said that was wrong, if it is one of its errors. */
+export function appErrorCode(error: unknown): AppErrorCode | undefined {
+  if (!(error instanceof ConvexError)) return undefined;
+  const { code } = (error.data ?? {}) as { code?: string };
+  return APP_ERROR_CODES.find((candidate) => candidate === code);
+}
+
 /** What to tell the person about anything thrown by the backend. Null if it was not expected. */
 export function errorText(error: unknown, t: Dictionary): string | null {
-  if (!(error instanceof ConvexError)) return null;
-  const { code, detail = "" } = (error.data ?? {}) as { code?: string; detail?: string };
-  const known: AppErrorCode | undefined = APP_ERROR_CODES.find((candidate) => candidate === code);
+  const known = appErrorCode(error);
   if (!known) return null;
+  const { detail = "" } = (error as ConvexError<{ detail?: string }>).data;
   const field = known === "invalidInput" && (t.fields as Partial<Record<string, string>>)[detail];
   return field ? t.invalidField(field) : t.errors[known];
 }

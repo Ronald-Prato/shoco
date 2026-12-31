@@ -5,7 +5,7 @@
  */
 import "./customEvent";
 import { Agent, OpenAIProvider, RunContext, Runner, tool } from "@openai/agents";
-import OpenAI from "openai";
+import OpenAI, { type ClientOptions } from "openai";
 import { z } from "zod";
 import { LIMITS } from "../../shared/limits";
 import { convert, QUANTITY_SCALE } from "../../shared/money";
@@ -40,8 +40,8 @@ export type NoteSource = {
   usdRate: number;
 };
 
-export const openAI = (apiKey: string, baseURL?: string) =>
-  new OpenAI({ apiKey, baseURL, timeout: TIMEOUT, maxRetries: 1 });
+export const openAI = (apiKey: string, baseURL?: string, fetch?: ClientOptions["fetch"]) =>
+  new OpenAI({ apiKey, baseURL, timeout: TIMEOUT, maxRetries: 1, fetch });
 
 /** The API refuses the whole request if a keyword has one of these. */
 const keyword = (text: string) => text.replace(/[<>\r\n]+/g, " ").trim();

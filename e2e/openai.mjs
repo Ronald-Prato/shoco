@@ -38,12 +38,15 @@ export function startOpenAI() {
         const blank = line ? `${line.number}.${name.split(".").at(-1)}` : name;
         return [name, { type: "noul", noul: pointed.includes(blank) ? 0.98 : 0.02 }];
       };
-      return { answers: Object.fromEntries(Object.entries(questions).map(answer)) };
+      return {
+        answers: Object.fromEntries(Object.entries(questions).map(answer)),
+        usage: { input_tokens: 774, output_tokens: 172 },
+      };
     },
     "/v1/audio/transcriptions": (body) => {
       // A form with a recording in it, and not only its fields.
       if (body.length < 1500) throw new Error("There is no recording");
-      return { text: next.text };
+      return { text: next.text, usage: { type: "duration", seconds: 2 } };
     },
     "/v1/responses": () => ({
       id: "resp_test",

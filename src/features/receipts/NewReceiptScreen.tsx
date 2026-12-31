@@ -7,6 +7,9 @@ import { LIMITS } from "@shared/limits";
 import { centsToInput, convert, formatMoney } from "@shared/money";
 import { LINE_FIELDS, lineField, NEW_LINE } from "@shared/receipt/fields";
 import { useCompany } from "@/features/company/CompanyContext";
+import { CreditsDialog } from "@/features/credits/CreditsDialog";
+import { CreditsLine } from "@/features/credits/CreditsLine";
+import { useCredits } from "@/features/credits/useCredits";
 import { ItemPicker } from "@/features/editor/Pickers";
 import { useI18n } from "@/i18n";
 import { focusFirstError } from "@/lib/fields";
@@ -65,8 +68,12 @@ export function NewReceiptScreen() {
     store.write(next);
   };
   const update = (change: Partial<ReceiptForm>) => show({ ...latest.current, ...change });
+  const credits = useCredits();
+  const [explaining, setExplaining] = useState(false);
   const voice = useVoiceNote({
     sale: () => toSale(latest.current),
+    credits: credits?.left,
+    onNoCredits: () => setExplaining(true),
     onHeard: (changes) => {
       show(applyNote(latest.current, changes));
       setAdded("");
@@ -233,8 +240,12 @@ export function NewReceiptScreen() {
               />
             </View>
           </View>
+          {credits ? <CreditsLine credits={credits} onPress={() => setExplaining(true)} /> : null}
         </View>
       </PageDock>
+      {explaining && credits ? (
+        <CreditsDialog credits={credits} onClose={() => setExplaining(false)} />
+      ) : null}
       {picking ? (
         <ItemPicker
           currency={form.currency}

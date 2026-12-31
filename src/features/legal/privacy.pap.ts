@@ -21,6 +21,7 @@ export const privacyPap: LegalText = {
           "Bo negoshi: nomber legal y comercial, adres, persoonsnummer, number di Camara di Comercio, datonan di contacto, logo y datonan di banco. Nos ta usa nan pa traha bo facturanan.",
           "Bo clientenan, facturanan y pagonan: loke bo ta yena pa traha factura y tene cuenta di nan, y un historia di loke a pasa cu cada documento.",
           "Bo recibonan y notanan di voz: loke bo ta yena pa traha un recibo, e nomber di e cliente si bo agreg'e, cu tambe ta keda warda den bo clientenan, y loke bo ta bisa ora bo graba un nota di voz. Un nota di voz ta bira texto y ta yena e recibo. Nos no ta warda ni e grabacion ni e texto, solamente e recibo cu bo aproba.",
+          "Bo creditonan: cuanto bo tin, si bo a pidi mas y, di cada nota di voz, e fecha, e duracion, loke e a usa di e servicionan cu ta les e y loke e a costa. Nos ta usa nan pa conta bo creditonan y nos gastonan. Nunca nan ta inclui loke bo a bisa.",
           "Bo aceptacion di e condicionnan: e version, e fecha y e ora, como prueba di e acuerdo.",
           "Dato tecnico: nos proveedornan di hosting ta registra dato manera e adres IP, e tipo di browser y e ora di un peticion, pa duna e servicio, ten'e safe y drecha fayo.",
         ],
@@ -76,6 +77,7 @@ export const privacyPap: LegalText = {
       title: "8. Cuanto tempo nos ta warda nan",
       body: [
         "Nos ta warda bo datonan tanto tempo cu bo tin un cuenta. Ora bo elimina bo cuenta, bo negoshi, clientenan, facturanan, pagonan y filenan ta wordo elimina for di e database activo den poco tempo, y for di e backupnan di nos proveedornan ora esakinan vence. Nos ta warda dato mas tempo solamente si ley ta exigi'e.",
+        "Un cos ta keda: cuanto credito bo a usa, hunto cu un code traha for di bo cuenta di Google, sin bo nomber ni bo adres di email. Asina, esun cu elimina su cuenta y bin bek ta haya e mesun creditonan.",
         "Ley di impuesto di Aruba ta pidi negoshi warda nan propio administracion pa dies aña. E obligacion ey ta di bo, tambe despues cu bo cera bo cuenta, pues download bo administracion prome.",
       ],
     },

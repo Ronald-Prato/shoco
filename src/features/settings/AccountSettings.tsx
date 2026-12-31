@@ -3,6 +3,7 @@ import { useConvex, useQuery } from "convex/react";
 import { useState } from "react";
 import { View } from "@/ui/primitives";
 import { api } from "@convex/_generated/api";
+import { CreditsSection } from "@/features/credits/CreditsSection";
 import { SignOutButton } from "@/features/session/SignOutButton";
 import { useI18n } from "@/i18n";
 import { saveFile } from "@/lib/browser";
@@ -30,6 +31,7 @@ export function AccountSettings() {
           <SignOutButton />
         </View>
       </Section>
+      <CreditsSection />
       <Records />
       <Section title={s.legal}>
         <View style={{ flexDirection: "row", gap: space.xl }}>

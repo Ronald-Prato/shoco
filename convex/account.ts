@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
+import { finishNote, leaveWallet } from "./lib/credits";
 import { companyOf, companyQuery, userMutation } from "./lib/functions";
 import { forgetOwed } from "./lib/ledger";
 
@@ -92,6 +93,7 @@ export const remove = userMutation({
     await ctx.runMutation(components.auth.public.revokeSessions, {
       sessionIds: sessions.map(({ sessionId }) => sessionId),
     });
+    await leaveWallet(ctx, userId);
     await ctx.db.delete("users", userId);
     return null;
   },
@@ -117,7 +119,17 @@ export const purgeCompany = internalMutation({
       await ctx.db.delete("invoices", invoice._id);
       deleted++;
     }
-    for (const table of ["clients", "items", "events", "receipts"] as const) {
+    const notes = await ctx.db
+      .query("voiceNotes")
+      .withIndex("by_company", (q) => q.eq("companyId", companyId))
+      .take(PURGE_BATCH);
+    for (const { _id } of notes) {
+      // What they cost stays in the total of the day, which says nothing about who.
+      await finishNote(ctx, _id);
+      await ctx.db.delete("voiceNotes", _id);
+    }
+    deleted += notes.length;
+    for (const table of ["clients", "items", "events", "receipts", "creditRequests"] as const) {
       const rows = await ctx.db
         .query(table)
         .withIndex("by_company", (q) => q.eq("companyId", companyId))
