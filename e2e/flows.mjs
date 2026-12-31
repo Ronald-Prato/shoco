@@ -848,6 +848,38 @@ export const flows = {
     await page.getByText("AWG 1,850.00").first().waitFor();
   },
 
+  async "keeps the photo and the buttons of a step over the keyboard"({ page }) {
+    await page.setViewportSize(PHONE);
+    await signIn(page);
+    await page.getByText("Step 1 of 4", { exact: true }).waitFor();
+    const photo = page.getByTestId("step-photo");
+    const settled = (check) =>
+      page.waitForFunction(check, null, { polling: 100 }).then((result) => result.jsonValue());
+    await settled(() => {
+      const { height } = document
+        .querySelector('[data-testid="step-photo"]')
+        .getBoundingClientRect();
+      return height > 180;
+    });
+    // On a phone the keyboard goes over the page, and only this says how much it covers.
+    const seen = PHONE.height - 330;
+    await field(page, "Trade name").focus();
+    await page.evaluate((height) => {
+      Object.defineProperty(visualViewport, "height", { configurable: true, get: () => height });
+      visualViewport.dispatchEvent(new Event("resize"));
+    }, seen);
+    await settled(() => {
+      const { height } = document
+        .querySelector('[data-testid="step-photo"]')
+        .getBoundingClientRect();
+      return height === 44;
+    });
+    for (const place of [photo, field(page, "Trade name"), button(page, "Continue")]) {
+      const { x, y, width, height } = await place.boundingBox();
+      assert.ok(x >= 0 && y >= 0 && x + width <= PHONE.width && y + height <= seen);
+    }
+  },
+
   async "asks a new business a few things at a time"({ page }) {
     await signIn(page);
     const step = (number) => page.getByText(`Step ${number} of 4`, { exact: true }).waitFor();

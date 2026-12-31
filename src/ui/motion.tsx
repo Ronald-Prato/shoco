@@ -40,6 +40,11 @@ export const fade = transition(
   TIME.quick,
 );
 export const glide = transition("transform, opacity", TIME.move);
+/** For what takes another size or place on the page. */
+export const morph = transition(
+  "width, height, left, top, border-radius, transform, opacity",
+  TIME.morph,
+);
 
 /** Gives in a little under the finger. For any Pressable; global.css has the sizes. */
 export const press = (size: "button" | "icon" | "row" = "button") =>
@@ -114,6 +119,9 @@ export function Thumb({ group, at, style }: { group: string; at: string; style: 
     />
   );
 }
+
+/** AnimatePresence waits until the last one is gone, and on a phone the next one has to. */
+export const LEAVING = 0;
 
 /** Around rows with a `key`: they open and close their room instead of jumping. */
 export function Rows({ children }: { children: ReactNode }) {

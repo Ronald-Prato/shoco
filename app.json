@@ -3,7 +3,7 @@
     "name": "Shoco",
     "slug": "shoco",
     "scheme": "shoco",
-    "version": "0.4.1",
+    "version": "0.5.0",
     "userInterfaceStyle": "automatic",
     "web": {
       "bundler": "metro",
@@ -46,7 +46,7 @@
     "icon": "./assets/icon.png",
     "android": {
       "package": "com.shoco.app",
-      "versionCode": 7,
+      "versionCode": 8,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/android-icon.png",

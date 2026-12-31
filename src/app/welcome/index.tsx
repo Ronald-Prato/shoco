@@ -1,16 +1,4 @@
-import { Redirect } from "expo-router";
-import { useSession } from "@/features/session/useSession";
-import { Welcome } from "@/features/welcome/Welcome";
-import { LoadingPage } from "@/ui/Page";
-
+/** Each question is a visit to this route, for the Back button. The layout shows them. */
 export default function WelcomeRoute() {
-  const session = useSession();
-  switch (session.state) {
-    case "loading":
-      return <LoadingPage />;
-    case "signedOut":
-      return <Redirect href="/" />;
-    default:
-      return <Welcome me={session.me} />;
-  }
+  return null;
 }

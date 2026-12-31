@@ -54,6 +54,12 @@ export const glide = {
   transitionTimingFunction: cubicBezier(...EASE),
 } as object;
 
+export const morph = {
+  transitionProperty: ["width", "height", "left", "top", "borderRadius", "transform", "opacity"],
+  transitionDuration: TIME.morph * 1000,
+  transitionTimingFunction: cubicBezier(...EASE),
+} as object;
+
 /** Gives in a little under the finger. primitives.native.tsx has the sizes. */
 export const press = (size: "button" | "icon" | "row" = "button") =>
   ({ dataSet: { press: size } }) as object;
@@ -65,7 +71,7 @@ export function MotionProvider({ children }: { children: ReactNode }) {
 
 type Value = number | string | readonly number[];
 /** What Motion can move here. */
-type Look = { opacity?: Value; y?: Value; scale?: Value; width?: Value };
+type Look = { opacity?: Value; x?: Value; y?: Value; scale?: Value; width?: Value };
 type Timing = { duration?: number; delay?: number; ease?: unknown; repeat?: number };
 type Variants = Record<string, Look | { transition: { delayChildren: number } }>;
 
@@ -88,8 +94,9 @@ const at = (value: Value | undefined, step: number) =>
   typeof value === "object" ? value[step] : value;
 
 /** As React Native writes it. `step` is for what goes through several values. */
-function styleOf({ opacity, y, scale, width }: Look, step = 0): ViewStyle {
+function styleOf({ opacity, x, y, scale, width }: Look, step = 0): ViewStyle {
   const transform = [
+    ...(x === undefined ? [] : [{ translateX: at(x, step) }]),
     ...(y === undefined ? [] : [{ translateY: at(y, step) }]),
     ...(scale === undefined ? [] : [{ scale: at(scale, step) }]),
   ];
@@ -295,6 +302,9 @@ export function OpeningRow({ children }: { children: ReactNode }) {
     </Animated.View>
   );
 }
+
+/** How long what is in AnimatePresence is still there when the next one starts. */
+export const LEAVING = TIME.quick;
 
 /** What leaves says so itself, with `exit`. With the page it leaves at once. */
 export function AnimatePresence({ children }: { children: ReactNode; mode?: "wait" }) {

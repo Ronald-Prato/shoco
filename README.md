@@ -164,6 +164,11 @@ A colour has one job, and screens use its name in `theme.ts`, never a value:
   anything new. A new screen goes inside one of those places before it gets one of its own.
   Making a receipt or an invoice has the whole screen, without the menu: their routes are outside
   of `(main)`.
+- **A new account gets four questions, each with a photo.** The photos (`assets/welcome/`) were made
+  with AI: those people do not exist. `src/features/welcome/stage.ts` works out where each one goes
+  from what the keyboard and the questions leave free, so it gets smaller instead of being cut, and
+  ends in the bar while somebody types. The page is in the layout of the route, around the steps, or
+  the photo could not go from one shape to the next.
 - **The home and the taxes are put away.** They keep working at their addresses (`/home`, `/taxes`,
   `/settings?section=taxes`), but nothing links to them, because they only know about invoices. To
   bring them back, list them in `Shell.tsx` and `SettingsScreen.tsx`.

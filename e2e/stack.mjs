@@ -151,6 +151,7 @@ const TYPES = {
   ".css": "text/css",
   ".json": "application/json",
   ".ttf": "font/ttf",
+  ".jpg": "image/jpeg",
   ".png": "image/png",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",

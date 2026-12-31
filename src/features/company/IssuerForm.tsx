@@ -5,6 +5,7 @@ import { unprintable } from "@shared/invoice/text";
 import { LIMITS } from "@shared/limits";
 import { useI18n } from "@/i18n";
 import { TextField, type TextFieldProps } from "@/ui/Field";
+import { MotionView, type MotionViewProps } from "@/ui/motion";
 import { Column, Row } from "@/ui/Section";
 import { space } from "@/ui/theme";
 import { useTextError } from "./useTextError";
@@ -68,6 +69,7 @@ export function IssuerForm({
   fields = ALL_FIELDS,
   focusFirst = false,
   onSubmit,
+  arrival,
 }: {
   value: IssuerFields;
   onChange: (value: IssuerFields) => void;
@@ -78,6 +80,8 @@ export function IssuerForm({
   focusFirst?: boolean;
   /** Enter was pressed in a field of one line. */
   onSubmit?: () => void;
+  /** How each row comes in, by its turn. Without it they are just there. */
+  arrival?: (turn: number) => MotionViewProps;
 }) {
   const { t } = useI18n();
   const textError = useTextError();
@@ -119,19 +123,21 @@ export function IssuerForm({
     <View style={{ gap: space.lg }}>
       {rows
         .filter((row) => row.length > 0)
-        .map((row) => (
-          <Row key={row[0]}>
-            {row.map((name) => (
-              <Column key={name}>
-                <TextField
-                  {...field(name)}
-                  {...extras[name]}
-                  autoFocus={focusFirst && name === fields[0]}
-                  onSubmitEditing={onSubmit}
-                />
-              </Column>
-            ))}
-          </Row>
+        .map((row, turn) => (
+          <MotionView key={row[0]} {...(arrival?.(turn) ?? { initial: false })}>
+            <Row>
+              {row.map((name) => (
+                <Column key={name}>
+                  <TextField
+                    {...field(name)}
+                    {...extras[name]}
+                    autoFocus={focusFirst && name === fields[0]}
+                    onSubmitEditing={onSubmit}
+                  />
+                </Column>
+              ))}
+            </Row>
+          </MotionView>
         ))}
     </View>
   );

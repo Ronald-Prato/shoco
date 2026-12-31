@@ -40,12 +40,17 @@ export type ButtonProps = {
   loading?: boolean;
   disabled?: boolean;
   small?: boolean;
+  /** For the one thing to do on a whole screen. */
+  large?: boolean;
   stretch?: boolean;
   /** For screen readers, when the label alone does not say what it does. */
   spoken?: string;
   /** Of what it opens, such as a menu. */
   expanded?: boolean;
 };
+
+/** How tall a large one is. */
+export const LARGE = 52;
 
 /** What a Pressable reports in a browser. */
 export type WebState = { pressed: boolean; hovered?: boolean };
@@ -60,6 +65,7 @@ export function Button({
   loading = false,
   disabled = false,
   small = false,
+  large = false,
   stretch = false,
   spoken,
   expanded,
@@ -79,6 +85,7 @@ export function Button({
       style={StyleSheet.flatten([
         styles.button,
         small && styles.small,
+        large && styles.large,
         stretch && styles.stretch,
         { backgroundColor: look.background, borderColor: look.border },
         off && styles.disabled,
@@ -123,6 +130,8 @@ type IconButtonProps = Pick<PressableProps, "onPress" | "disabled"> & {
   expanded?: boolean;
   /** With a round surface of its own, where nothing else holds it. The sun is for making something. */
   framed?: boolean | "sun";
+  /** Next to a large button. */
+  large?: boolean;
 };
 
 export function IconButton({
@@ -132,6 +141,7 @@ export function IconButton({
   onPress,
   disabled,
   framed = false,
+  large = false,
   tint = framed === "sun" ? color.onSun : framed ? color.ink : color.muted,
   expanded,
 }: IconButtonProps) {
@@ -148,6 +158,7 @@ export function IconButton({
         styles.iconButton,
         framed && styles.framed,
         framed === "sun" && styles.sun,
+        large && styles.largeIcon,
         disabled && styles.disabled,
       ])}
     >
@@ -188,6 +199,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   small: { minHeight: 38, paddingHorizontal: space.lg - 2 },
+  large: { minHeight: LARGE },
   stretch: { alignSelf: "stretch" },
   hover: { position: "absolute", inset: 0, opacity: 0, ...fade },
   hovered: { opacity: 1 },
@@ -201,5 +213,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   framed: { backgroundColor: color.surface },
+  largeIcon: { width: LARGE, height: LARGE, borderWidth: 1, borderColor: color.lineStrong },
   sun: { backgroundColor: color.sun },
 });
