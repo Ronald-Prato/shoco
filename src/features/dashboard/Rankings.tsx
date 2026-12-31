@@ -6,6 +6,7 @@ import { BEAT, MotionView, TIME } from "@/ui/motion";
 import { Text } from "@/ui/Text";
 import { color, radius, space } from "@/ui/theme";
 import { Card } from "./Card";
+import type { Source } from "./useSales";
 
 const PLACES = 5;
 
@@ -24,7 +25,8 @@ export function TopProducts({ products }: { products: SalesSummary["products"] }
   const { t, locale } = useI18n();
   const d = t.dashboard;
   const money = (cents: number) => formatMoney(cents, "AWG", locale);
-  const { top, others, othersCents } = rank(products);
+  // Credit notes may take off all of a product.
+  const { top, others, othersCents } = rank(products.filter(({ cents }) => cents > 0));
   const largest = Math.max(1, top[0]?.cents ?? 0);
   return (
     <Card title={d.products} text={d.productsText}>
@@ -74,9 +76,11 @@ function initials(name: string): string {
 export function TopCustomers({
   customers,
   totalCents,
+  source,
 }: {
   customers: SalesSummary["customers"];
   totalCents: number;
+  source: Source;
 }) {
   const { t, locale } = useI18n();
   const d = t.dashboard;
@@ -84,7 +88,7 @@ export function TopCustomers({
   const named = customers.reduce((sum, { cents }) => sum + cents, 0);
   const unnamed = Math.round(((totalCents - named) / totalCents) * 100);
   return (
-    <Card title={d.customers} text={d.customersText}>
+    <Card title={d.customers} text={d.customersText[source]}>
       {top.length > 0 ? (
         <View role="list" aria-label={d.customers}>
           {top.map(({ key, name, cents, count }) => (
@@ -99,7 +103,7 @@ export function TopCustomers({
                   {name}
                 </Text>
                 <Text variant="small" tone="muted">
-                  {d.receipts(count)}
+                  {d.sales[source](count)}
                 </Text>
               </View>
               <Text variant="strong" style={styles.amount}>

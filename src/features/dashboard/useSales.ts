@@ -4,26 +4,35 @@ import { useMemo, useState } from "react";
 import { api } from "@convex/_generated/api";
 import { joinSpans, mergeSales, type Period, periodSpans } from "@shared/receipt/sales";
 
-type Part = FunctionReturnType<typeof api.receipts.sales>;
+/** Which sales are on screen. */
+export const SOURCES = ["all", "receipts", "invoices"] as const;
+export type Source = (typeof SOURCES)[number];
 
-const keyOf = ({ from, to }: { from: string; to: string }) => `${from} ${to}`;
+const QUERIES = { receipts: api.receipts.sales, invoices: api.invoices.sales };
+const KINDS = ["receipts", "invoices"] as const;
+
+type Part = FunctionReturnType<(typeof QUERIES)[(typeof KINDS)[number]]>;
 
 /**
  * What was sold in a period and in the one before it. While another period is on its way,
- * the one on screen stays.
+ * the one on screen stays. Receipts and invoices always come together, so going from one to
+ * the other does not wait.
  */
-export function useSales(period: Period, today: string) {
+export function useSales(period: Period, source: Source, today: string) {
   const plan = useMemo(() => {
     const spans = periodSpans(period, today);
-    const now = joinSpans(spans.now);
-    const before = joinSpans(spans.before);
-    const requests = Object.fromEntries(
-      [...now, ...before].map((span) => [keyOf(span), { query: api.receipts.sales, args: span }]),
+    const pieces = (["now", "before"] as const).flatMap((time) =>
+      joinSpans(spans[time]).flatMap((span) =>
+        KINDS.map((kind) => ({ time, kind, span, key: `${kind} ${span.from} ${span.to}` })),
+      ),
     );
-    return { period, today, spans, now, before, requests };
+    const requests = Object.fromEntries(
+      pieces.map(({ key, kind, span }) => [key, { query: QUERIES[kind], args: span }]),
+    );
+    return { period, spans, pieces, requests };
   }, [period, today]);
   const answers = useQueries(plan.requests);
-  const parts = Object.keys(plan.requests).map((key) => {
+  const parts = plan.pieces.map(({ key }) => {
     const answer = answers[key] as Part | Error | undefined;
     if (answer instanceof Error) throw answer;
     return answer;
@@ -34,14 +43,16 @@ export function useSales(period: Period, today: string) {
   if (ready && changed) setHeld({ plan, parts });
   const sales = useMemo(() => {
     if (!held) return null;
-    const { period, spans, now } = held.plan;
-    return {
-      period,
-      spans,
-      now: mergeSales(held.parts.slice(0, now.length)),
-      before: mergeSales(held.parts.slice(now.length)),
-    };
-  }, [held]);
+    const { period, spans, pieces } = held.plan;
+    const sum = (wanted: "now" | "before") =>
+      mergeSales(
+        held.parts.filter((_, index) => {
+          const { time, kind } = pieces[index]!;
+          return time === wanted && (source === "all" || source === kind);
+        }),
+      );
+    return { period, source, spans, now: sum("now"), before: sum("before") };
+  }, [held, source]);
   return { sales, stale: !ready };
 }
 

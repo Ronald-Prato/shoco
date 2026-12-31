@@ -10,6 +10,7 @@ import { Text } from "@/ui/Text";
 import { color, font, radius, space } from "@/ui/theme";
 import { Card } from "./Card";
 import { arc } from "./plot";
+import type { Source } from "./useSales";
 
 const METHODS: readonly PaymentMethod[] = ["cash", "card", "bank", "other"];
 
@@ -28,16 +29,27 @@ const STROKE = 16;
 const CAP = STROKE / 2 / (2 * Math.PI * RING);
 const GAP = 3 / (2 * Math.PI * RING);
 
+/** With more refunds than payments, there is no part to draw. */
+export const isPaid = ({ cents }: { cents: number }) => cents > 0;
+
 /** How customers paid. The largest part is in the middle, or the one that is pointed at. */
-export function MethodDial({ methods }: { methods: SalesSummary["methods"] }) {
+export function MethodDial({
+  methods,
+  source,
+}: {
+  methods: SalesSummary["methods"];
+  source: Source;
+}) {
   const { t, locale } = useI18n();
   const d = t.dashboard;
   const [chosen, setChosen] = useState<PaymentMethod | null>(null);
-  const total = methods.reduce((sum, { cents }) => sum + cents, 0);
-  const parts = METHODS.flatMap((method) => methods.filter((row) => row.method === method));
+  const paid = methods.filter(isPaid);
+  const total = paid.reduce((sum, { cents }) => sum + cents, 0);
+  const parts = METHODS.flatMap((method) => paid.filter((row) => row.method === method));
   const largest = [...parts].sort((one, other) => other.cents - one.cents)[0];
   const shown = parts.find(({ method }) => method === chosen) ?? largest;
   if (!shown) return null;
+  const counted = source === "receipts" ? d.sales.receipts : d.payments;
   const share = (cents: number) => d.percent(Math.round((cents / total) * 100));
   const ring = parts.map((part, index) => {
     const from = parts.slice(0, index).reduce((sum, { cents }) => sum + cents, 0) / total;
@@ -49,7 +61,7 @@ export function MethodDial({ methods }: { methods: SalesSummary["methods"] }) {
     return { method: part.method, round, path: arc(SIZE / 2, RING, from + inset, end) };
   });
   return (
-    <Card title={d.methods} text={d.methodsText}>
+    <Card title={d.methods} text={d.methodsText[source]}>
       <View style={styles.body}>
         <View style={styles.dial} aria-hidden>
           <Svg width={SIZE} height={SIZE}>
@@ -104,7 +116,7 @@ export function MethodDial({ methods }: { methods: SalesSummary["methods"] }) {
               <View style={styles.name}>
                 <Text variant="strong">{t.receipts.methods[method]}</Text>
                 <Text variant="small" tone="muted">
-                  {`${share(cents)} · ${d.receipts(count)}`}
+                  {`${share(cents)} · ${counted(count)}`}
                 </Text>
               </View>
               <Text variant="strong" style={styles.amount}>

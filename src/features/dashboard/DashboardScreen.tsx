@@ -19,28 +19,32 @@ import { Text } from "@/ui/Text";
 import { color, CONTROL_HEIGHT, onNight, radius, SAFE_TOP, space, TAB_BAR } from "@/ui/theme";
 import { BusyHours } from "./BusyHours";
 import { HistoryDialog } from "./HistoryDialog";
-import { MethodDial } from "./MethodDial";
+import { isPaid, MethodDial } from "./MethodDial";
+import { PaidShare } from "./PaidShare";
 import { TopCustomers, TopProducts } from "./Rankings";
 import { TrendChart } from "./TrendChart";
-import { type Sales, useSales } from "./useSales";
+import { type Sales, type Source, SOURCES, useSales } from "./useSales";
 import { Wave } from "./Wave";
 
 const LABEL_WIDTH: Record<Period, number> = { week: 34, month: 52, year: 30 };
 
-/** How the business is doing, from the receipts it has made. */
+/** How the business is doing, from the receipts and the invoices it has made. */
 export function DashboardScreen() {
   const { t } = useI18n();
   const d = t.dashboard;
-  const { issuer } = useCompany();
+  const { issuer, lastInvoiceDate } = useCompany();
   const wide = useWide();
   const room = useMenuRoom();
   const today = useToday();
   const [period, setPeriod] = useState<Period>("month");
+  const [source, setSource] = useState<Source>("all");
   const [exporting, setExporting] = useState(false);
-  const { sales, stale } = useSales(period, today);
+  const { sales, stale } = useSales(period, source, today);
   const latest = useQuery(api.receipts.list, { paginationOpts: { numItems: 1, cursor: null } });
-  const none = latest?.page.length === 0;
-  const sold = sales && sales.now.days.length > 0 ? sales.now : null;
+  const none = latest?.page.length === 0 && !lastInvoiceDate;
+  // An invoice from before may be paid in a period without any sales.
+  const some = sales && (sales.now.days.length > 0 || sales.now.methods.some(isPaid));
+  const sold = some ? sales.now : null;
   const frame = [styles.frame, wide ? styles.frameWide : styles.frameNarrow];
   return (
     <View style={styles.screen}>
@@ -98,12 +102,20 @@ export function DashboardScreen() {
                 </Rise>
               ) : sales && latest ? (
                 <>
-                  <Tabs
-                    label={d.period}
-                    value={period}
-                    onChange={setPeriod}
-                    options={PERIODS.map((value) => ({ value, label: d.periods[value] }))}
-                  />
+                  <View style={styles.choices}>
+                    <Tabs
+                      label={d.source}
+                      value={source}
+                      onChange={setSource}
+                      options={SOURCES.map((value) => ({ value, label: d.sources[value] }))}
+                    />
+                    <Tabs
+                      label={d.period}
+                      value={period}
+                      onChange={setPeriod}
+                      options={PERIODS.map((value) => ({ value, label: d.periods[value] }))}
+                    />
+                  </View>
                   <Rise order={1}>
                     <View style={[styles.overview, stale && styles.stale]} aria-busy={stale}>
                       <Overview sales={sales} />
@@ -123,13 +135,19 @@ export function DashboardScreen() {
             <View style={[frame, styles.sheet, stale && styles.stale]}>
               {sold ? (
                 <>
-                  <MethodDial methods={sold.methods} />
-                  <BusyHours hours={sold.hours} />
-                  <TopProducts products={sold.products} />
-                  <TopCustomers
-                    customers={sold.customers}
-                    totalCents={sold.days.reduce((sum, { cents }) => sum + cents, 0)}
-                  />
+                  <MethodDial methods={sold.methods} source={source} />
+                  {source === "invoices" ? <PaidShare {...sold} /> : null}
+                  {sold.hours.length > 0 ? <BusyHours hours={sold.hours} /> : null}
+                  {sold.days.length > 0 ? (
+                    <>
+                      <TopProducts products={sold.products} />
+                      <TopCustomers
+                        customers={sold.customers}
+                        totalCents={sold.days.reduce((sum, { cents }) => sum + cents, 0)}
+                        source={source}
+                      />
+                    </>
+                  ) : null}
                 </>
               ) : (
                 <Text tone="muted" align="center" style={styles.nothing}>
@@ -149,7 +167,7 @@ function Overview({ sales }: { sales: Sales }) {
   const { t, locale } = useI18n();
   const d = t.dashboard;
   const wide = useWide();
-  const { period, spans, now, before } = sales;
+  const { period, source, spans, now, before } = sales;
   const money = (cents: number) => formatMoney(cents, "AWG", locale);
   const dayName = (day: string) => `${d.weekdays[weekdayOf(day)]} ${formatDay(day, locale)}`;
   const points = spans.now.map((span, index) => {
@@ -173,12 +191,13 @@ function Overview({ sales }: { sales: Sales }) {
   const best = [...now.days].sort((one, other) => other.cents - one.cents)[0];
   const notes = [
     now.voided > 0 ? d.voided(now.voided) : "",
+    now.credited ? d.credited : "",
     now.dollars || before.dollars ? d.dollars : "",
   ].filter(Boolean);
   return (
     <>
       <View>
-        <Text style={styles.quiet}>{d.sold}</Text>
+        <Text style={styles.quiet}>{d.sold[source]}</Text>
         <Headline tone="onDark">{money(total.cents)}</Headline>
         <View style={styles.comparison}>
           <Change now={total.cents} before={earlier.cents} />
@@ -189,10 +208,13 @@ function Overview({ sales }: { sales: Sales }) {
       </View>
       <TrendChart points={points} height={wide ? 300 : 230} labelWidth={LABEL_WIDTH[period]} />
       <View style={styles.tiles}>
-        <Tile label={d.count} change={<Change now={total.count} before={earlier.count} />}>
+        <Tile label={d.count[source]} change={<Change now={total.count} before={earlier.count} />}>
           {formatQuantity(total.count * QUANTITY_SCALE, locale)}
         </Tile>
-        <Tile label={d.average} change={<Change now={average(total)} before={average(earlier)} />}>
+        <Tile
+          label={d.average[source]}
+          change={<Change now={average(total)} before={average(earlier)} />}
+        >
           {money(average(total))}
         </Tile>
         <View style={[styles.tile, styles.best]}>
@@ -283,6 +305,7 @@ const styles = StyleSheet.create({
   },
   hover: { position: "absolute", inset: 0, backgroundColor: color.glass, opacity: 0, ...fade },
   hovered: { opacity: 1 },
+  choices: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
   overview: { gap: space.lg, ...fade },
   stale: { opacity: 0.55 },
   comparison: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: space.sm },

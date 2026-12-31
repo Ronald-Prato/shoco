@@ -30,7 +30,9 @@ import {
   creditProblem,
   formatNumber,
 } from "../shared/invoice/totals";
+import { summarizeInvoices } from "../shared/invoice/sales";
 import { toAwg } from "../shared/money";
+import { MAX_SPAN_DAYS, spanDays } from "../shared/receipt/sales";
 import { saleMonthsOn, taxDateOf } from "../shared/tax";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -859,6 +861,51 @@ export const documents = companyQuery({
     };
   },
 });
+
+/**
+ * What was invoiced in a month at most, and the payments that came in, for the dashboard. The
+ * same as receipts.sales, so the app can add both up.
+ */
+export const sales = companyQuery({
+  args: { from: v.string(), to: v.string() },
+  handler: async (ctx, { from, to }) => {
+    if (!isIsoDate(from) || !isIsoDate(to) || from > to) fail("invalidInput");
+    if (spanDays({ from, to }) > MAX_SPAN_DAYS) fail("invalidInput");
+    const companyId = ctx.company._id;
+    const [invoices, payments] = await Promise.all([
+      ctx.db
+        .query("invoices")
+        .withIndex("by_company_issue_date", (q) =>
+          q.eq("companyId", companyId).gte("issueDate", from).lte("issueDate", to),
+        )
+        .filter((q) => q.and(q.neq(q.field("status"), "draft"), q.eq(q.field("kind"), "invoice")))
+        .collect(),
+      ctx.db
+        .query("payments")
+        .withIndex("by_company_date", (q) =>
+          q.eq("companyId", companyId).gte("date", from).lte("date", to),
+        )
+        .filter((q) => q.neq(q.field("kind"), "credit"))
+        .collect(),
+    ]);
+    const sold = await Promise.all(
+      invoices.map(async (invoice) => ({
+        ...invoice,
+        client: invoice.client?.name ?? "",
+        credits: invoice.creditedCents > 0 ? await creditsOf(ctx, invoice._id) : [],
+      })),
+    );
+    return summarizeInvoices(sold, payments);
+  },
+});
+
+/** The credit notes of an invoice, without the drafts. */
+const creditsOf = (ctx: CompanyQueryCtx, id: Id<"invoices">) =>
+  ctx.db
+    .query("invoices")
+    .withIndex("by_credited_invoice", (q) => q.eq("creditOf.invoiceId", id))
+    .filter((q) => q.neq(q.field("status"), "draft"))
+    .collect();
 
 /** Documents that count in a month, for sales on the invoice basis. */
 export const listByMonth = companyQuery({

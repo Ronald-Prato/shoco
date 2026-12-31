@@ -304,6 +304,50 @@ export const flows = {
     assert.match(rows[3], /^R-00003,.*,1000,0,Void,Pan bati$/);
   },
 
+  async "sees invoices in the dashboard, on their own and with the receipts"({ page }) {
+    await firstInvoice(page);
+    await page.setViewportSize(PHONE);
+    // With an invoice and no receipts, there is something to show already.
+    await visit(page, "/dashboard");
+    const main = page.getByRole("main");
+    await main.getByText("AWG 2,150.00", { exact: true }).first().waitFor();
+    await visit(page, "/invoices");
+    await page.getByRole("link", { name: /INV-00001/ }).click();
+    await recordPayment(page, "1000");
+    await visit(page, "/receipts/new");
+    await field(page, "Customer").fill("Jon Doe");
+    await fillLine(page, 1, "Pan bati", "2", "5");
+    await button(page, /^Make receipt/).click();
+    await page.getByRole("heading", { name: "R-00001", level: 1 }).waitFor();
+
+    await visit(page, "/dashboard");
+    await main.getByText("AWG 2,160.00", { exact: true }).first().waitFor();
+    const customers = page.getByRole("region", { name: "Who spends the most" });
+    await customers.getByText("Playa Kitchen NV").waitFor();
+    await customers.getByText("Jon Doe").waitFor();
+    await page.getByRole("region", { name: "When you sell the most" }).waitFor();
+
+    await page.getByRole("radio", { name: "Invoices" }).click();
+    await main.getByText("Invoiced", { exact: true }).waitFor();
+    await main.getByText("AWG 2,150.00", { exact: true }).first().waitFor();
+    const paid = page.getByRole("region", { name: "How much is paid" });
+    await paid.getByText("AWG 1,000.00").waitFor();
+    await paid.getByText("AWG 1,150.00").waitFor();
+    await page.getByRole("region", { name: "How you get paid" }).getByText("1 payment").waitFor();
+    assert.equal(await customers.getByText("Jon Doe").count(), 0);
+    // An invoice has a date, not an hour.
+    assert.equal(await page.getByRole("region", { name: "When you sell the most" }).count(), 0);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    assert.ok(overflow <= 0, `The page is ${overflow}px too wide`);
+
+    await page.getByRole("radio", { name: "Receipts" }).click();
+    await main.getByText("AWG 10.00", { exact: true }).first().waitFor();
+    await customers.getByText("Jon Doe").waitFor();
+    assert.equal(await customers.getByText("Playa Kitchen NV").count(), 0);
+  },
+
   async "downloads every receipt and invoice as a PDF, in one file"({ page }) {
     await firstInvoice(page);
     await visit(page, "/receipts/new");

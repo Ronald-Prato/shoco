@@ -45,7 +45,7 @@ export function BusyHours({ hours }: { hours: SalesSummary["hours"] }) {
   };
   const valueOf = (index: number) => {
     const { cents, count } = cells[index]!;
-    return `${formatMoney(cents, "AWG", locale)} · ${d.receipts(count)}`;
+    return `${formatMoney(cents, "AWG", locale)} · ${d.sales.receipts(count)}`;
   };
   const { shown, active, props } = useScrub({
     label: d.hours,

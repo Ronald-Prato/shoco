@@ -1,4 +1,4 @@
-/** What the receipts of some days add up to. Everything is in florins. */
+/** What the sales of some days add up to. Everything is in florins. For invoices, see ../invoice/sales.ts. */
 import { addDays, addMonths, monthOf, timeInAruba, todayInAruba } from "../dates";
 import { awgRateOf, type Currency, type PaymentMethod } from "../invoice/model";
 import { lineTotal, toAwg } from "../money";
@@ -12,14 +12,32 @@ export type SalesSummary = {
   /** Only the days, methods and hours with sales. */
   days: (Sold & { day: string })[];
   methods: (Sold & { method: PaymentMethod })[];
-  /** Hours of the week, from Monday at midnight: 25 is Tuesday at one. */
+  /** Hours of the week, from Monday at midnight: 25 is Tuesday at one. Only receipts have one. */
   hours: (Sold & { hour: number })[];
   products: (Named & { quantityMilli: number })[];
   customers: Named[];
-  /** They are not in any of the sums. */
+  /** Void receipts. They are not in any of the sums. */
   voided: number;
-  /** Some of it was paid in dollars. */
+  /** Credit notes took something off the invoices. It is not in the sums. */
+  credited: boolean;
+  /** Some of it was in dollars. */
   dollars: boolean;
+  /** Of what was invoiced in those days: what is paid by now, and what is not. */
+  paidCents: number;
+  owedCents: number;
+};
+
+export const NO_SALES: SalesSummary = {
+  days: [],
+  methods: [],
+  hours: [],
+  products: [],
+  customers: [],
+  voided: 0,
+  credited: false,
+  dollars: false,
+  paidCents: 0,
+  owedCents: 0,
 };
 
 export type SoldReceipt = {
@@ -39,12 +57,12 @@ export function weekdayOf(day: string): number {
 
 function ofReceipt(receipt: SoldReceipt): SalesSummary {
   const { issuedAt, currency, method, customer = "", lines } = receipt;
-  const none = { days: [], methods: [], hours: [], products: [], customers: [], dollars: false };
-  if (receipt.voidedAt !== undefined) return { ...none, voided: 1 };
+  if (receipt.voidedAt !== undefined) return { ...NO_SALES, voided: 1 };
   const rate = awgRateOf(currency);
   const day = todayInAruba(issuedAt);
   const sold = { cents: toAwg(receipt.totalCents, rate), count: 1 };
   return {
+    ...NO_SALES,
     days: [{ day, ...sold }],
     methods: [{ method, ...sold }],
     hours: [{ hour: weekdayOf(day) * 24 + Number(timeInAruba(issuedAt).slice(0, 2)), ...sold }],
@@ -56,7 +74,6 @@ function ofReceipt(receipt: SoldReceipt): SalesSummary {
       quantityMilli,
     })),
     customers: customer.trim() ? [{ key: nameKey(customer), name: customer.trim(), ...sold }] : [],
-    voided: 0,
     dollars: currency === "USD",
   };
 }
@@ -107,7 +124,10 @@ export function mergeSales(parts: readonly SalesSummary[]): SalesSummary {
       ({ key }) => key,
     ),
     voided: parts.reduce((sum, { voided }) => sum + voided, 0),
+    credited: parts.some(({ credited }) => credited),
     dollars: parts.some(({ dollars }) => dollars),
+    paidCents: parts.reduce((sum, { paidCents }) => sum + paidCents, 0),
+    owedCents: parts.reduce((sum, { owedCents }) => sum + owedCents, 0),
   };
 }
 

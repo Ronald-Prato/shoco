@@ -3,7 +3,7 @@
 Receipts for businesses in Aruba. Type what you sold right on the paper, and the
 receipt gets a consecutive number and a QR code the customer opens on a phone. Or say it:
 a voice note in Papiamento, Spanish or English fills in the receipt, and you approve it. The
-dashboard shows what those receipts add up to, and downloads their history for Excel or as CSV,
+dashboard shows what receipts and invoices add up to, and downloads the receipts for Excel or as CSV,
 or every receipt and invoice as a PDF, together in a ZIP.
 
 It also writes invoices for customers who pay later: with a due date, a design of their own, a
@@ -155,8 +155,8 @@ A colour has one job, and screens use its name in `theme.ts`, never a value:
   invoices have a language of their own, for the customer: Dutch, Papiamento or English, never
   Spanish, because article 48(3) of the general tax ordinance asks for one of those. A business that
   signs up in Papiamento starts with documents in Papiamento.
-- **Receipts and invoices are apart.** Each has its own numbers, and the dashboard adds up receipts
-  only. A paid invoice does not make a receipt. They share the clients, the inventory and, in
+- **Receipts and invoices are apart.** Each has its own numbers, and the dashboard shows either of
+  them or both added up. A paid invoice does not make a receipt. They share the clients, the inventory and, in
   the settings, the language, the currency and the last line.
 - **A receipt is made once.** It copies the details of the business and takes the next number
   in one transaction. It can be voided, never edited or deleted. Receipts are not part of the
@@ -167,9 +167,11 @@ A colour has one job, and screens use its name in `theme.ts`, never a value:
 - **A receipt saves its customer.** If no client has that name, one is made in the same transaction
   (`convex/lib/clients.ts`). Capitals, accents and spaces do not make another person. The receipt
   keeps the name as it was printed, and points to the client.
-- **The dashboard adds up receipts when it is read.** `receipts.sales` sums a month at most
-  (`shared/receipt/sales.ts`) and the app joins the months, so nothing has to be kept in
-  step when a receipt is voided. Months that are over come from the cache of Convex. A
+- **The dashboard adds up the sales when it is read.** `receipts.sales` and `invoices.sales` sum a
+  month at most (`shared/receipt/sales.ts`, `shared/invoice/sales.ts`) and the app joins the
+  months, so nothing has to be kept in step when a receipt is voided. An invoice counts on its
+  date, less its credit notes, whether it is paid or not. Its payments count on their own dates,
+  and only for how customers pay. The hours are those of the receipts. Months that are over come from the cache of Convex. A
   business with more than ten thousand receipts a month would need running totals instead.
   Receipts are sales: the app does not record what the business spends.
 - **One layout for the preview and the PDF.** `layoutInvoice` turns a document into

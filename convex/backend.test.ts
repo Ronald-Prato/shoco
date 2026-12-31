@@ -1714,3 +1714,69 @@ describe("coming back to the app for phones", () => {
     );
   });
 });
+
+describe("sales with invoices", () => {
+  const DECEMBER = { from: "2026-12-01", to: "2026-12-31" };
+
+  it("adds up what was invoiced, and the payments of the same days", async () => {
+    const t = backend();
+    const { user, clientId } = await business(t);
+    const other = await business(t);
+    await issue(other.user, other.clientId);
+    const { id } = await issue(user, clientId);
+    const before = await issue(user, clientId, { issueDate: "2026-11-30" });
+    const gone = await issue(user, clientId);
+    await user.mutation(api.invoices.saveDraft, {
+      key: key(),
+      base: null,
+      draft: draft(clientId),
+    });
+    await pay(user, id, 30_000);
+    await pay(user, before.id, 10_000, { method: "cash" });
+    await credit(user, id, (index) => index === 1);
+    await credit(user, gone.id, () => true);
+    // One that is only a draft takes nothing off.
+    await user.mutation(api.invoices.startCredit, { id, key: key() });
+
+    const sales = await user.query(api.invoices.sales, DECEMBER);
+    expect(sales.days).toEqual([{ day: "2026-12-01", cents: 60_000, count: 1 }]);
+    expect(sales.products.filter(({ cents }) => cents !== 0)).toMatchObject([
+      { name: "Work", cents: 60_000 },
+    ]);
+    expect(sales.customers).toMatchObject([{ name: CLIENT.name, cents: 60_000, count: 1 }]);
+    expect(sales.methods).toEqual([
+      { method: "bank", cents: 30_000, count: 1 },
+      { method: "cash", cents: 10_000, count: 1 },
+    ]);
+    expect(sales).toMatchObject({ credited: true, paidCents: 30_000, owedCents: 30_000 });
+  });
+
+  it("counts a replaced invoice once", async () => {
+    const { user, clientId } = await business(backend());
+    const { id } = await issue(user, clientId, { issueDate: "2026-12-10" });
+    await pay(user, id, 40_000);
+    await user.mutation(api.invoices.replace, {
+      id,
+      creditKey: key(),
+      invoiceKey: key(),
+      expected: { paidOn: "2026-12-05", paidCents: 40_000 },
+      reviewed: await reviewedReplacement(user),
+    });
+    const sales = await user.query(api.invoices.sales, DECEMBER);
+    expect(sales.days).toEqual([{ day: "2026-12-20", cents: 100_000, count: 1 }]);
+    expect(sales.methods).toEqual([{ method: "bank", cents: 40_000, count: 1 }]);
+  });
+
+  it("takes a month at most, from whoever is signed in", async () => {
+    const t = backend();
+    const { user } = await business(t);
+    for (const days of [
+      { from: "2026-12-01", to: "2027-01-01" },
+      { from: "2026-12-02", to: "2026-12-01" },
+      { from: "yesterday", to: "2026-12-01" },
+    ]) {
+      await expect(user.query(api.invoices.sales, days)).rejects.toThrow("invalidInput");
+    }
+    await expect(t.query(api.invoices.sales, DECEMBER)).rejects.toThrow("signedOut");
+  });
+});
