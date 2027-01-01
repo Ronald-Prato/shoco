@@ -85,6 +85,17 @@ export async function addClient(page, name = "Playa Kitchen NV", contact = {}) {
 export const faded = (page) =>
   page.locator("body > [inert]").first().waitFor({ state: "detached" });
 
+/** What comes into the page rises while it appears: it is in its place once all of it is seen. */
+export const arrived = async (locator) =>
+  locator.page().waitForFunction(
+    (element) => {
+      for (let each = element; each; each = each.parentElement)
+        if (getComputedStyle(each).opacity !== "1") return false;
+      return true;
+    },
+    await locator.elementHandle(),
+  );
+
 /** From the page of the client. */
 export async function editClient(page) {
   await button(page, "More actions").click();

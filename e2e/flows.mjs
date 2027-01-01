@@ -4,6 +4,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
 import {
   addClient,
+  arrived,
   button,
   chooseLanguage,
   DESKTOP,
@@ -651,6 +652,7 @@ export const flows = {
       return y + height / 2;
     };
     const title = page.getByRole("heading", { name: "Settings", level: 1 });
+    await arrived(title);
     assert.ok(Math.abs((await middle(option("Dark mode"))) - (await middle(title))) < 1);
     await option("Dark mode").click();
     assert.equal(await option("Dark mode").getAttribute("aria-checked"), "true");
