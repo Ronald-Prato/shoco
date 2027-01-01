@@ -34,6 +34,16 @@ export async function creditsOf(ctx: QueryCtx, userId: Id<"users">) {
   return { granted, left: Math.max(0, granted - used) };
 }
 
+/** What the open notes of a business set aside. */
+export async function heldBy(ctx: QueryCtx, companyId: Id<"companies">): Promise<number> {
+  const open = ctx.db
+    .query("voiceNotes")
+    .withIndex("by_company_status", (q) => q.eq("companyId", companyId).eq("status", "open"));
+  let held = 0;
+  for await (const { credits } of open) held += credits;
+  return held;
+}
+
 async function digest(text: string): Promise<string> {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");

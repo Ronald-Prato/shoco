@@ -10,7 +10,8 @@ export function CreditsDialog({ credits, onClose }: { credits: Credits; onClose:
   const { t } = useI18n();
   const c = t.credits;
   const [ask, asking] = useAskForCredits();
-  const { left, few, requested } = credits;
+  // What a note on another device holds cannot be used for a new one.
+  const { free: left, few, requested } = credits;
   return (
     <Dialog
       visible

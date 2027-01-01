@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import { FEW_CREDITS } from "../shared/credits";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, type QueryCtx } from "./_generated/server";
-import { creditsOf, grant as grantTo } from "./lib/credits";
+import { creditsOf, grant as grantTo, heldBy } from "./lib/credits";
 import { fail } from "./lib/errors";
 import { companyMutation, companyQuery } from "./lib/functions";
 import { limit } from "./lib/limits";
@@ -17,9 +17,16 @@ const openRequest = (ctx: QueryCtx, companyId: Id<"companies">) =>
 
 export const get = companyQuery({
   args: {},
-  returns: v.object({ left: v.number(), granted: v.number(), requested: v.boolean() }),
+  returns: v.object({
+    left: v.number(),
+    granted: v.number(),
+    /** Set aside by the notes that are being recorded or read, and not in `left`. */
+    held: v.number(),
+    requested: v.boolean(),
+  }),
   handler: async (ctx) => ({
     ...(await creditsOf(ctx, ctx.userId)),
+    held: await heldBy(ctx, ctx.company._id),
     requested: (await openRequest(ctx, ctx.company._id)) !== null,
   }),
 });

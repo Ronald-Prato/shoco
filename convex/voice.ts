@@ -64,9 +64,7 @@ export const cancel = companyMutation({
   returns: v.null(),
   handler: async (ctx, { note: id }) => {
     const note = await ctx.db.get("voiceNotes", id);
-    if (note?.companyId !== ctx.company._id || note.status !== "open") return null;
-    if (note.sentAt === undefined) await settleNote(ctx, note, "cancelled");
-    else await ctx.db.patch("voiceNotes", id, { cancelled: true });
+    if (note?.companyId === ctx.company._id) await settleNote(ctx, note, "cancelled");
     return null;
   },
 });
@@ -208,6 +206,9 @@ export const allow = internalMutation({
   handler: async (ctx, { note: opened, key }) => {
     const owner = await caller(ctx);
     const { company, companyId } = owner;
+    // The app does not wait for this one any more.
+    const before = opened && (await ctx.db.get("voiceNotes", opened));
+    if (before && before.outcome === "cancelled") fail("voiceFailed");
     await limit(ctx, "voice", companyId);
     // Every note costs money, so all businesses together have a limit too.
     await limit(ctx, "voiceTotal", "all");
@@ -271,10 +272,10 @@ export const settle = internalMutation({
   handler: async (ctx, { note: id, outcome, seconds, usage }) => {
     await recordUsage(ctx, id, usage);
     const note = await ctx.db.get("voiceNotes", id);
-    // The account was deleted meanwhile.
-    if (!note) return false;
-    await settleNote(ctx, note, note.cancelled ? "cancelled" : outcome, seconds);
-    return !note.cancelled;
+    // It was cancelled, or the account was deleted meanwhile.
+    if (note?.status !== "open") return false;
+    await settleNote(ctx, note, outcome, seconds);
+    return true;
   },
 });
 

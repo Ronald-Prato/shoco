@@ -124,8 +124,6 @@ export default defineSchema({
     credits: v.number(),
     /** When the recording arrived. */
     sentAt: v.optional(v.number()),
-    /** Cancelled after it was sent. */
-    cancelled: v.optional(v.boolean()),
     /** The live text goes from the app to OpenAI, so the app says how much it was. */
     live: v.optional(
       v.object({
@@ -139,7 +137,8 @@ export default defineSchema({
     finished: v.boolean(),
   })
     .index("by_company", ["companyId"])
-    .index("by_company_key", ["companyId", "key"]),
+    .index("by_company_key", ["companyId", "key"])
+    .index("by_company_status", ["companyId", "status"]),
 
   /** What all the notes of a day used, in UTC as the bills. It outlives the accounts. */
   voiceDays: defineTable({

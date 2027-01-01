@@ -72,7 +72,7 @@ export function NewReceiptScreen() {
   const [explaining, setExplaining] = useState(false);
   const voice = useVoiceNote({
     sale: () => toSale(latest.current),
-    credits: credits?.left,
+    credits,
     onNoCredits: () => setExplaining(true),
     onHeard: (changes) => {
       show(applyNote(latest.current, changes));

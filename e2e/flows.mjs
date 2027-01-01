@@ -145,7 +145,17 @@ export const flows = {
     await visit(page, "/receipts/new");
     await button(page, "1 credit for voice notes").waitFor();
     await willHear("A comb for 5", { add: [{ description: "Comb", price: 5 }] });
-    await speak(page, "Voice note");
+    await button(page, "Voice note").click();
+    await button(page, "Send").waitFor();
+    // It does not say what it spends. Where the credit ends, what was said is sent by itself.
+    await page.getByText("0:25", { exact: true }).waitFor({ timeout: 30_000 });
+    assert.equal(
+      await page
+        .getByText(/\bcredits?\b/)
+        .and(page.locator(":visible"))
+        .count(),
+      0,
+    );
     await button(page, "No credits for voice notes").waitFor();
     assert.equal(await field(page, "Description, line 1").inputValue(), "Comb");
     await button(page, "Say what to change").click();

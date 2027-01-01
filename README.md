@@ -209,8 +209,9 @@ A colour has one job, and screens use its name in `theme.ts`, never a value:
 - **Voice notes spend credits, and nobody buys them.** An account starts with 100
   (`shared/credits.ts`). A note sets one aside when it starts and is charged when it is understood,
   one for every 30 seconds by the length that OpenAI measured. It costs none if it fails, is
-  cancelled or says nothing for a receipt. The balance never goes below zero, and deleting the
-  account does not give the first credits again (`convex/lib/credits.ts`).
+  cancelled or says nothing for a receipt. The balance on screen changes only when it is charged,
+  and a recording that reaches the end of the credits is sent as it is. The balance never goes
+  below zero, and deleting the account does not give the first credits again (`convex/lib/credits.ts`).
 - **What a note costs us is measured, not guessed.** The meter (`convex/lib/meter.ts`) sits on every
   request to OpenAI and Jev, retries included, and keeps the seconds and the tokens that they
   report: new, read from the cache, written to it, and output. The live text goes from the app

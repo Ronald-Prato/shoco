@@ -2,9 +2,10 @@ import { useAction } from "convex/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { creditsFor, secondsFor } from "@shared/credits";
+import { secondsFor } from "@shared/credits";
 import { changedFields, type ReceiptField } from "@shared/receipt/fields";
 import { MAX_NOTE_SECONDS, type NoteChanges, type Sale } from "@shared/receipt/note";
+import type { Credits } from "@/features/credits/useCredits";
 import { appErrorCode, useI18n } from "@/i18n";
 import { newKey } from "@/lib/key";
 import { useMutation, useRequireConnection } from "@/lib/online";
@@ -21,8 +22,6 @@ export type VoiceNote = {
   send: () => void;
   cancel: () => void;
   level: () => number;
-  /** What it would cost if it was sent now. */
-  cost: () => number;
   /** The blanks it is about: found while it is being said, and sure right before they change. */
   fields: ReadonlySet<ReceiptField>;
 };
@@ -37,8 +36,8 @@ export function useVoiceNote({
   /** What is on the paper when the note is sent. */
   sale: () => Sale;
   onHeard: (changes: NoteChanges) => void;
-  /** How many are left, or undefined until it is known. The note ends when they do. */
-  credits: number | undefined;
+  /** Undefined until they are known. The note ends when they do. */
+  credits: Credits | undefined;
   onNoCredits: () => void;
 }): VoiceNote {
   const { t } = useI18n();
@@ -52,7 +51,6 @@ export function useVoiceNote({
   const startedAt = useRef(0);
   /** Of the note that is being recorded or read. It holds a credit until it is settled. */
   const note = useRef<Promise<Id<"voiceNotes">> | null>(null);
-  const longest = useRef(MAX_NOTE_SECONDS);
   /** Changes when the note is cancelled or the page left: what arrives later is ignored. */
   const turn = useRef(0);
   const pointer = useLivePointer(sale);
@@ -90,7 +88,7 @@ export function useVoiceNote({
 
   const start = async () => {
     if (phase !== "off") return;
-    if (credits === 0) return onNoCredits();
+    if (credits?.free === 0) return onNoCredits();
     const mine = ++turn.current;
     setPhase("starting");
     try {
@@ -98,7 +96,6 @@ export function useVoiceNote({
       if (turn.current !== mine) return opened.cancel();
       recorder.current = opened;
       startedAt.current = Date.now();
-      longest.current = credits === undefined ? MAX_NOTE_SECONDS : secondsFor(credits);
       const opening = openNote({ key: newKey() });
       note.current = opening;
       // It records meanwhile, so nobody waits to talk.
@@ -147,11 +144,17 @@ export function useVoiceNote({
   useEffect(() => {
     latestSend.current = send;
   });
+  // The one that this note set aside is for it too. What another device spends meanwhile is not.
+  const longest = credits
+    ? secondsFor(Math.max(1, credits.free + Math.min(1, credits.held)))
+    : MAX_NOTE_SECONDS;
+  // Where the credits end, what was said until then is sent.
   useEffect(() => {
     if (phase !== "recording") return;
-    const timer = setTimeout(() => void latestSend.current(), longest.current * 1000);
+    const rest = startedAt.current + longest * 1000 - Date.now();
+    const timer = setTimeout(() => void latestSend.current(), rest);
     return () => clearTimeout(timer);
-  }, [phase]);
+  }, [phase, longest]);
 
   return {
     phase,
@@ -159,7 +162,6 @@ export function useVoiceNote({
     send: () => void send(),
     cancel,
     level: useCallback(() => recorder.current?.level() ?? 0, []),
-    cost: useCallback(() => creditsFor((Date.now() - startedAt.current) / 1000), []),
     fields: pointer.fields,
   };
 }

@@ -4,10 +4,13 @@ import { FEW_CREDITS } from "@shared/credits";
 import { useTask } from "@/lib/hooks";
 import { useMutation } from "@/lib/online";
 
-/** What is left for voice notes. It changes on screen as soon as a note is charged. */
+/** What is left for voice notes. It changes on screen once a note is charged, not before. */
 export function useCredits() {
   const credits = useQuery(api.credits.get);
-  return credits && { ...credits, few: credits.left <= FEW_CREDITS };
+  if (!credits) return undefined;
+  const { left: free, held } = credits;
+  const left = free + held;
+  return { ...credits, left, free, few: left <= FEW_CREDITS };
 }
 export type Credits = NonNullable<ReturnType<typeof useCredits>>;
 

@@ -1775,16 +1775,17 @@ describe("credits", () => {
     expect(await user.query(api.credits.get, {})).toEqual({
       left: 100,
       granted: 100,
+      held: 0,
       requested: false,
     });
     // It is set aside from the start. The same request twice is one note.
     const again = { key: key() };
     const note = await user.mutation(api.voice.start, again);
     expect(await user.mutation(api.voice.start, again)).toBe(note);
-    expect(await left(user)).toBe(99);
+    expect(await user.query(api.credits.get, {})).toMatchObject({ left: 99, held: 1 });
     providers();
     await user.action(api.voice.listen, { note, ...RECORDING });
-    expect(await left(user)).toBe(99);
+    expect(await user.query(api.credits.get, {})).toMatchObject({ left: 99, held: 0 });
     providers({ seconds: 31 });
     await user.action(api.voice.listen, { note: await open(user), ...RECORDING });
     expect(await left(user)).toBe(98);
@@ -1815,12 +1816,23 @@ describe("credits", () => {
     await user.mutation(api.voice.cancel, { note: cancelled });
     expect(await left(user)).toBe(100);
 
-    // Cancelled while it was read: free, and without the changes.
+    // Cancelled while it was read: free at once, and without the changes.
     const late = await open(user);
-    providers({ during: () => user.mutation(api.voice.cancel, { note: late }) });
+    const cancel = async () => {
+      await user.mutation(api.voice.cancel, { note: late });
+      expect(await user.query(api.credits.get, {})).toMatchObject({ left: 100, held: 0 });
+    };
+    providers({ during: cancel });
     expect(await user.action(api.voice.listen, { note: late, ...RECORDING })).toMatchObject({
       changes: null,
     });
+    expect(await left(user)).toBe(100);
+    // What it used is counted all the same.
+    expect((await notes(t)).at(-1)!.usage.transcribe).toMatchObject({ calls: 1, seconds: 13 });
+
+    // Cancelled right before the recording arrived.
+    const early = { note: cancelled, ...RECORDING };
+    await expect(user.action(api.voice.listen, early)).rejects.toThrow(/voiceFailed/);
     expect(await left(user)).toBe(100);
 
     const failed = await open(user);

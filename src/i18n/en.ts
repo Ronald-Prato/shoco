@@ -337,7 +337,6 @@ export const en = {
   },
   credits: {
     title: "Voice note credits",
-    count: (count: number) => plural(count, "credit", "credits"),
     left: (count: number) => `${plural(count, "credit", "credits")} left`,
     leftOf: (left: number, granted: number) => `${left} of ${granted} left`,
     forNotes: (count: number) => `${plural(count, "credit", "credits")} for voice notes`,

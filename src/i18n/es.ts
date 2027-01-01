@@ -336,7 +336,6 @@ export const es: Dictionary = {
   },
   credits: {
     title: "Créditos para notas de voz",
-    count: (count) => plural(count, "crédito", "créditos"),
     left: (count) => (count === 1 ? "Te queda 1 crédito" : `Te quedan ${count} créditos`),
     leftOf: (left, granted) => `Te quedan ${left} de ${granted}`,
     forNotes: (count) => `${plural(count, "crédito", "créditos")} para notas de voz`,

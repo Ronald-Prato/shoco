@@ -334,7 +334,6 @@ export const pap: Dictionary = {
   },
   credits: {
     title: "Credito pa nota di voz",
-    count: (count) => `${count} credito`,
     left: (count) => `Bo tin ${count} credito`,
     leftOf: (left, granted) => `Bo tin ${left} di ${granted} ainda`,
     forNotes: (count) => `${count} credito pa nota di voz`,
