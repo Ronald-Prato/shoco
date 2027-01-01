@@ -4,8 +4,8 @@ export type Place = { left: number; top: number; width: number; height: number }
 
 /** The bar with the logo, over the photo. */
 export const BAR = 60;
-/** Under the photo, before the sheet. */
-export const UNDER = 20;
+/** Between the photo and the question under it. */
+export const UNDER = 24;
 /**
  * With less than this it goes into the bar while somebody types. Without the keyboard, it stays
  * this tall and the questions scroll.
@@ -13,7 +13,7 @@ export const UNDER = 20;
 const LEAST = 112;
 /** A phone on its side has no room for it either. */
 const SHORT = 480;
-const TALLEST = 260;
+const TALLEST = 300;
 /** In the bar. */
 const SMALL = 44;
 /** Between the photo and the edges of the screen. */
@@ -46,17 +46,18 @@ export function photoAbove(
     typing,
   }: { width: number; height: number; needed: number; typing: boolean },
   aspect: number,
-): { place: Place; night: number; small: boolean } {
+): { place: Place; taken: number; small: boolean } {
   const room = height - BAR - UNDER - needed;
   if (room < LEAST && (typing || height < SHORT)) {
     const wide = Math.round(SMALL * Math.max(1, aspect));
     const left = width < ROOMY ? width - EDGE - wide : AFTER_LOGO;
     const place = { left, top: (BAR - SMALL) / 2, width: wide, height: SMALL };
-    return { place, night: BAR, small: true };
+    return { place, taken: BAR, small: true };
   }
-  const tall = Math.round(Math.max(LEAST, Math.min(room, TALLEST, height * 0.34)));
-  const box = { left: EDGE, top: BAR, width: width - 2 * EDGE, height: tall };
-  return { place: inside(box, aspect), night: BAR + tall + UNDER, small: false };
+  const tall = Math.round(Math.max(LEAST, Math.min(room, TALLEST, height * 0.36)));
+  const place = inside({ left: EDGE, top: BAR, width: width - 2 * EDGE, height: tall }, aspect);
+  // A wide one fills the width before it is that tall, and the question goes up.
+  return { place: { ...place, top: BAR }, taken: BAR + place.height + UNDER, small: false };
 }
 
 /** Beside the questions, on a wide screen. */
@@ -64,7 +65,7 @@ export function photoBeside(
   { width, height }: { width: number; height: number },
   aspect: number,
 ): Place {
-  const edge = Math.round(width * 0.1);
+  const edge = Math.round(width * 0.08);
   const tall = Math.max(LEAST, Math.min(560, height - 2 * (BAR + UNDER)));
   const box = { left: edge, top: (height - tall) / 2, width: width - 2 * edge, height: tall };
   return inside(box, aspect);

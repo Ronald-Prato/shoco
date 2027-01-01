@@ -44,7 +44,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => void setBackgroundColorAsync(canvas), [canvas]);
   return (
     <ScopeContext value={scope}>
-      {/* Every page starts with a night. */}
+      {/* Every page starts with a night, but for the ones with a CanvasTop. */}
       <StatusBar style="light" />
       <KeyboardAvoidingView
         behavior="padding"

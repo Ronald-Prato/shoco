@@ -14,6 +14,10 @@ body {
   background: var(--night);
   -webkit-font-smoothing: antialiased;
 }
+/* A page with a CanvasTop also has it behind, where the keyboard comes and goes. */
+[data-top="canvas"] body {
+  background: var(--canvas);
+}
 
 :focus-visible {
   outline: 2px solid var(--accent);

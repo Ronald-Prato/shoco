@@ -1,13 +1,12 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { keepFocusInSight } from "@/lib/fields";
 import { useWide } from "@/lib/hooks";
-import { SWEEP } from "@/ui/Head";
+import { CanvasTop } from "@/ui/CanvasTop";
 import { InSight, useKeyboardOpen } from "@/ui/InSight";
 import { Logo } from "@/ui/Logo";
 import { morph, MotionView, TIME, useStill } from "@/ui/motion";
 import { Image, ScrollView, StyleSheet, View } from "@/ui/primitives";
-import Svg, { Path } from "@/ui/svg";
-import { color, onNight, SAFE_TOP, space, TAB_BAR } from "@/ui/theme";
+import { color, SAFE_TOP, space, TAB_BAR } from "@/ui/theme";
 import { PHOTOS } from "./photos";
 import { BAR, photoAbove, photoBeside, type Place, ROOMY } from "./stage";
 
@@ -16,7 +15,8 @@ const HALF = 0.46;
 
 /**
  * A photo over a question, and beside it on a wide screen. What is in the page decides how big
- * the photo is, so with the keyboard open it gets out of the way without being cut.
+ * the photo is, so with the keyboard open it gets out of the way without being cut. There is
+ * nothing behind it, so the page does not start with a night.
  */
 export function Stage({
   step,
@@ -38,6 +38,7 @@ export function Stage({
   const [screen, setScreen] = useState<{ width: number; height: number } | null>(null);
   const [content, setContent] = useState<number | null>(null);
   const [dock, setDock] = useState<number | null>(null);
+  const [read, setRead] = useState(false);
   const moves = still ? null : morph;
   const { aspect } = PHOTOS[step]!;
 
@@ -55,7 +56,7 @@ export function Stage({
   const half = screen ? Math.round(screen.width * HALF) : 0;
   const place = wide ? screen && photoBeside({ ...screen, width: half }, aspect) : above?.place;
   /** The questions go on behind the buttons. */
-  const more = screen !== null && above !== null && content! > screen.height - above.night - dock!;
+  const more = screen !== null && above !== null && content! > screen.height - above.taken - dock!;
   /** A small photo takes the place of the rest of the bar when there is not enough for both. */
   const alone = !wide && above?.small === true && screen!.width < ROOMY;
 
@@ -69,6 +70,7 @@ export function Stage({
   );
   return (
     <InSight style={styles.page}>
+      <CanvasTop />
       <View
         style={[styles.all, wide && styles.beside]}
         onLayout={({ nativeEvent }) => {
@@ -77,14 +79,13 @@ export function Stage({
         }}
       >
         <View
-          {...onNight}
           style={[
-            styles.night,
-            wide ? { width: half } : [styles.curved, { height: above?.night ?? BAR }],
+            styles.top,
+            wide ? { width: half } : { height: above?.taken ?? BAR },
+            !wide && more && read && styles.overTop,
             moves,
           ]}
         >
-          <View aria-hidden style={styles.glow} />
           <View style={styles.bar}>
             <Logo />
             {wide || alone ? null : (
@@ -94,18 +95,15 @@ export function Stage({
             )}
           </View>
           {place ? <Photo step={step} place={place} moves={moves} /> : null}
-          {wide ? null : (
-            <Svg width={SWEEP} height={SWEEP + 1} aria-hidden style={styles.corner}>
-              <Path
-                d={`M0 0H${SWEEP}V${SWEEP + 1}A${SWEEP} ${SWEEP} 0 0 0 0 1Z`}
-                fill={color.night}
-              />
-            </Svg>
-          )}
         </View>
-        <View style={styles.sheet}>
+        <View style={styles.asked}>
           {wide ? <View style={styles.corners}>{bar}</View> : null}
-          <ScrollView style={styles.scroll} contentContainerStyle={styles.scrolled}>
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.scrolled}
+            scrollEventThrottle={16}
+            onScroll={({ nativeEvent }) => setRead(nativeEvent.contentOffset.y > 1)}
+          >
             <View
               role="main"
               onLayout={({ nativeEvent }) => setContent(nativeEvent.layout.height)}
@@ -148,26 +146,17 @@ function Photo({ step, place, moves }: { step: number; place: Place; moves: obje
             </View>
           ))}
         </View>
-        <View style={[styles.rim, { borderRadius: round + 5 }, moves]} />
       </MotionView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // The night goes on behind the bar of the phone.
-  page: { paddingTop: SAFE_TOP as never, backgroundColor: color.night },
-  all: { flex: 1, backgroundColor: color.canvas },
+  page: { paddingTop: SAFE_TOP as never, backgroundColor: color.canvas },
+  all: { flex: 1 },
   beside: { flexDirection: "row" },
-  night: { zIndex: 2, backgroundColor: color.night },
-  curved: { borderBottomLeftRadius: SWEEP },
-  glow: {
-    position: "absolute",
-    inset: 0,
-    borderBottomLeftRadius: SWEEP,
-    backgroundImage: color.nightGlow,
-  } as object,
-  corner: { position: "absolute", top: "100%", right: 0, marginTop: -1 },
+  top: { zIndex: 2, borderBottomWidth: 1, borderColor: "transparent" },
+  overTop: { borderColor: color.lineStrong },
   bar: {
     height: BAR,
     paddingHorizontal: space.lg,
@@ -187,25 +176,23 @@ const styles = StyleSheet.create({
   },
   place: { position: "absolute" },
   fill: { flex: 1 },
-  frame: { flex: 1, overflow: "hidden", backgroundColor: color.nightRaised },
-  // The line around the photo of the way in, on a phone.
-  rim: { position: "absolute", inset: -5, borderWidth: 2, borderColor: color.sun },
+  frame: { flex: 1, overflow: "hidden", backgroundColor: color.sunken },
   photo: { position: "absolute", inset: 0 },
   image: { width: "100%", height: "100%" },
   // One pushes the other out. Mixed, two faces would be on top of each other.
   shown: { transform: [{ translateX: "0%" }] },
   before: { transform: [{ translateX: "-100%" }] },
   after: { transform: [{ translateX: "100%" }] },
-  sheet: { flex: 1, minWidth: 0 },
-  // What gets the focus does not stop under the curve or against the buttons.
-  scroll: { flex: 1, scrollPaddingTop: SWEEP, scrollPaddingBottom: space.lg } as object,
+  asked: { flex: 1, minWidth: 0 },
+  // What gets the focus does not stop against the photo or the buttons.
+  scroll: { flex: 1, scrollPaddingTop: space.lg, scrollPaddingBottom: space.lg } as object,
   scrolled: { flexGrow: 1 },
   content: {
     width: "100%",
     maxWidth: 560,
     alignSelf: "center",
     paddingHorizontal: space.lg,
-    paddingTop: space.xl,
+    paddingTop: space.xs,
     paddingBottom: space.sm,
   },
   contentWide: { maxWidth: 520, marginVertical: "auto", paddingBottom: BAR },

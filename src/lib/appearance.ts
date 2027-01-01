@@ -23,8 +23,17 @@ export function chooseTheme(theme: Theme): void {
   document.startViewTransition(paint).ready.catch(() => {});
 }
 
-/** The bar of the browser goes on with the night at the top of every page. */
+let top: "night" | "canvas" = "night";
+
+/** The bar of the browser goes on with what is at the top of the page. So does global.css behind it. */
 export function paintBrowserBar(): void {
-  const night = getComputedStyle(document.documentElement).getPropertyValue("--night").trim();
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", night);
+  const color = getComputedStyle(document.documentElement).getPropertyValue(`--${top}`).trim();
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color);
+}
+
+/** Every page starts with a night, but for the ones that say so. */
+export function startPageWith(next: typeof top): void {
+  top = next;
+  document.documentElement.dataset.top = next;
+  paintBrowserBar();
 }
